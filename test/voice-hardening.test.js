@@ -696,8 +696,92 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
     }
   }
 
+  // 11. web-poc/sw.js offline navigate fallback, voice-spike shell precaching & #swStatus Vosk-cached differentiation (Issue #32)
+  {
+    delete require.cache[require.resolve(path.join(WEB_POC_DIR, "sw.js"))];
+    const pocSwMod = require(path.join(WEB_POC_DIR, "sw.js"));
+
+    // 11a. web-poc/sw.js precaches spike-voice shell assets so scope "/" SW can serve /web-poc/spike-voice/* offline
+    for (const spikeAsset of [
+      "./spike-voice/index.html",
+      "./spike-voice/styles.css",
+      "./spike-voice/manifest.webmanifest",
+      "./spike-voice/vocab-matcher.js",
+      "./spike-voice/app.js",
+    ]) {
+      assert.ok(
+        pocSwMod.PRECACHE_ASSETS.includes(spikeAsset),
+        `web-poc/sw.js PRECACHE_ASSETS must include ${spikeAsset} for offline /web-poc/spike-voice/ navigation`
+      );
+    }
+
+    // 11b. resolveNavigateFallbackUrl maps "/", "/web-poc/", and "/web-poc/spike-voice/*" deterministically
+    assert.strictEqual(
+      typeof pocSwMod.resolveNavigateFallbackUrl,
+      "function",
+      "web-poc/sw.js must export resolveNavigateFallbackUrl"
+    );
+    assert.strictEqual(
+      pocSwMod.resolveNavigateFallbackUrl("/"),
+      "./index.html",
+      "Root / navigation must fall back to ./index.html"
+    );
+    assert.strictEqual(
+      pocSwMod.resolveNavigateFallbackUrl("/web-poc"),
+      "./index.html",
+      "/web-poc navigation must fall back to ./index.html"
+    );
+    assert.strictEqual(
+      pocSwMod.resolveNavigateFallbackUrl("/web-poc/"),
+      "./index.html",
+      "/web-poc/ directory navigation must fall back to ./index.html"
+    );
+    assert.strictEqual(
+      pocSwMod.resolveNavigateFallbackUrl("/web-poc/index.html"),
+      "./index.html",
+      "/web-poc/index.html navigation must fall back to ./index.html"
+    );
+    assert.strictEqual(
+      pocSwMod.resolveNavigateFallbackUrl("/web-poc/spike-voice/"),
+      "./spike-voice/index.html",
+      "/web-poc/spike-voice/ navigation must fall back to ./spike-voice/index.html"
+    );
+    assert.strictEqual(
+      pocSwMod.resolveNavigateFallbackUrl("/web-poc/spike-voice/index.html"),
+      "./spike-voice/index.html",
+      "/web-poc/spike-voice/index.html navigation must fall back to ./spike-voice/index.html"
+    );
+
+    // 11c. web-poc/sw.js fetch listener includes mode === "navigate" fallback
+    const pocSwSrc = fs.readFileSync(path.join(WEB_POC_DIR, "sw.js"), "utf8");
+    assert.ok(
+      pocSwSrc.includes('event.request.mode === "navigate"') && pocSwSrc.includes("resolveNavigateFallbackUrl"),
+      "web-poc/sw.js fetch handler must use resolveNavigateFallbackUrl when event.request.mode === 'navigate'"
+    );
+
+    // 11d. whack-a-mole/app.js distinguishes Vosk-cached vs. dry-run-only in #swStatus while keeping SW_CACHE_NAME in lockstep
+    const whackAppSrc = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
+    assert.ok(
+      whackAppSrc.includes(`SW_CACHE_NAME = "${pocSwMod.CACHE_NAME}"`),
+      "whack-a-mole/app.js SW_CACHE_NAME must stay in lockstep with web-poc/sw.js CACHE_NAME"
+    );
+    assert.ok(
+      whackAppSrc.includes("Ready for Airplane Mode (Vosk cached)"),
+      "whack-a-mole/app.js must report 'Ready for Airplane Mode (Vosk cached)' when optional Vosk assets are cached"
+    );
+    assert.ok(
+      whackAppSrc.includes("Ready for Airplane Mode (dry-run only)"),
+      "whack-a-mole/app.js must report 'Ready for Airplane Mode (dry-run only)' when only shell/manifest assets are cached"
+    );
+    assert.ok(
+      whackAppSrc.includes("OPTIONAL_VOSK_URLS") &&
+        whackAppSrc.includes("./spike-voice/vendor/vosk/vosk-model-small-en-us-0.15.tar.gz"),
+      "whack-a-mole/app.js must check OPTIONAL_VOSK_URLS in Cache Storage"
+    );
+  }
+
   console.log(
-    "VOICE HARDENING TESTS PASSED | AudioWorkletNode, reusable 16kHz buffer, Web Audio SFX pre-decode, local HTTPS servers, missing-cert guard, quiet-window FP counter, CSP worker policy, createModel() fallback, same-origin Vosk modelUrl resolution, CSS [hidden] enforcement, manifest-driven SW precaching, and dev staging helper verified."
+    "VOICE HARDENING TESTS PASSED | AudioWorkletNode, reusable 16kHz buffer, Web Audio SFX pre-decode, local HTTPS servers, missing-cert guard, quiet-window FP counter, CSP worker policy, createModel() fallback, same-origin Vosk modelUrl resolution, offline SW navigate fallback, CSS [hidden] enforcement, manifest-driven SW precaching, and dev staging helper verified."
   );
 })().catch((err) => {
   console.error(err);

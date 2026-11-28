@@ -77,6 +77,18 @@
   }
 
   const SW_CACHE_NAME = "apps4kids-webpoc-v3";
+  const REQUIRED_SHELL_URLS = [
+    "./index.html",
+    "./styles.css",
+    "./launcher.js",
+    "./games/whack-a-mole/engine.js",
+    "./games/whack-a-mole/app.js",
+    "./spike-voice/index.html",
+  ];
+  const OPTIONAL_VOSK_URLS = [
+    "./spike-voice/vendor/vosk/vosk.js",
+    "./spike-voice/vendor/vosk/vosk-model-small-en-us-0.15.tar.gz",
+  ];
 
   function collectExpectedAssetUrls(manifest) {
     const urls = [];
@@ -116,24 +128,34 @@
 
   async function verifyOfflineCacheReady() {
     if (typeof caches === "undefined" || typeof caches.open !== "function") {
-      return false;
+      return { shellReady: false, voskCached: false };
     }
     const cache = await caches.open(SW_CACHE_NAME);
     const manifestUrl = new URL("../assets/manifest.json", window.location.href).href;
     const manifestRes = await cache.match(manifestUrl);
-    if (!manifestRes) return false;
+    if (!manifestRes) return { shellReady: false, voskCached: false };
     const manifest = await manifestRes.json();
     const expectedUrls = collectExpectedAssetUrls(manifest);
-    if (expectedUrls.length === 0) return false;
+    if (expectedUrls.length === 0) return { shellReady: false, voskCached: false };
     const cachedKeys = await cache.keys();
     const cachedSet = new Set(
       cachedKeys.map(function (req) {
         return req.url;
       })
     );
-    return expectedUrls.every(function (url) {
+    const shellValid = REQUIRED_SHELL_URLS.every(function (rel) {
+      return cachedSet.has(new URL(rel, window.location.href).href);
+    });
+    const manifestValid = expectedUrls.every(function (url) {
       return cachedSet.has(url);
     });
+    const voskCached = OPTIONAL_VOSK_URLS.every(function (rel) {
+      return cachedSet.has(new URL(rel, window.location.href).href);
+    });
+    return {
+      shellReady: shellValid && manifestValid,
+      voskCached,
+    };
   }
 
   function registerServiceWorker() {
@@ -144,8 +166,14 @@
     els.swStatus.textContent = "Caching offline pack...";
 
     function refreshOfflineStatus() {
-      return verifyOfflineCacheReady().then(function (ready) {
-        els.swStatus.textContent = ready ? "Ready for Airplane Mode" : "Caching offline pack...";
+      return verifyOfflineCacheReady().then(function (status) {
+        if (!status || !status.shellReady) {
+          els.swStatus.textContent = "Caching offline pack...";
+        } else if (status.voskCached) {
+          els.swStatus.textContent = "Ready for Airplane Mode (Vosk cached)";
+        } else {
+          els.swStatus.textContent = "Ready for Airplane Mode (dry-run only)";
+        }
       });
     }
 
