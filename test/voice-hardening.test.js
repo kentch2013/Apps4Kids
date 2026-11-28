@@ -552,8 +552,152 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
     }
   }
 
+  // 10. Vosk modelUrl same-origin absolute resolution & worker error hardening (Issue #30)
+  {
+    delete require.cache[require.resolve(path.join(SPIKE_DIR, "vosk-adapter.js"))];
+    const prevVosk = globalThis.Vosk;
+    const prevLocation = globalThis.location;
+    const prevCaches = globalThis.caches;
+    try {
+      require(path.join(SPIKE_DIR, "vosk-adapter.js"));
+      const adapter = globalThis.Apps4KidsVoskAdapter;
+      assert.strictEqual(
+        typeof adapter.resolveSameOriginUrl,
+        "function",
+        "vosk-adapter.js must export resolveSameOriginUrl"
+      );
+
+      // 10a. Resolves relative modelUrl against /web-poc/index.html and /web-poc/spike-voice/index.html
+      globalThis.location = {
+        href: "http://127.0.0.1:8444/web-poc/index.html",
+        origin: "http://127.0.0.1:8444",
+      };
+      assert.strictEqual(
+        adapter.resolveSameOriginUrl("./spike-voice/vendor/vosk/vosk-model-small-en-us-0.15.tar.gz"),
+        "http://127.0.0.1:8444/web-poc/spike-voice/vendor/vosk/vosk-model-small-en-us-0.15.tar.gz",
+        "Must resolve /web-poc/index.html relative modelUrl to full same-origin absolute URL"
+      );
+
+      globalThis.location = {
+        href: "http://127.0.0.1:8444/web-poc/spike-voice/index.html",
+        origin: "http://127.0.0.1:8444",
+      };
+      assert.strictEqual(
+        adapter.resolveSameOriginUrl("./vendor/vosk/vosk-model-small-en-us-0.15.tar.gz"),
+        "http://127.0.0.1:8444/web-poc/spike-voice/vendor/vosk/vosk-model-small-en-us-0.15.tar.gz",
+        "Must resolve /web-poc/spike-voice/index.html relative modelUrl to full same-origin absolute URL"
+      );
+
+      // 10b. Rejects cross-origin and protocol-relative external URLs
+      assert.throws(
+        () => adapter.resolveSameOriginUrl("https://cdn.example.com/vosk-model.tar.gz"),
+        /same-origin|external/i,
+        "Must reject cross-origin https:// modelUrl"
+      );
+      assert.throws(
+        () => adapter.resolveSameOriginUrl("//cdn.example.com/vosk-model.tar.gz"),
+        /same-origin|external/i,
+        "Must reject protocol-relative cross-origin modelUrl"
+      );
+
+      // 10c. createOfflineRecognizer passes resolved absolute URL to caches.match() and Vosk.createModel()
+      let cacheMatchedUrl = null;
+      let createModelUrl = null;
+      let errorListenerRegistered = false;
+      globalThis.caches = {
+        match: async (url) => {
+          cacheMatchedUrl = url;
+          return { headers: { get: () => "4096" } };
+        },
+      };
+      globalThis.Vosk = {
+        createModel: async (url) => {
+          createModelUrl = url;
+          return {
+            on(evt) {
+              if (evt === "error") errorListenerRegistered = true;
+            },
+            KaldiRecognizer: function MockRecognizer() {
+              this.on = function () {};
+              this.acceptWaveform = function () {
+                throw new Error("Simulated late worker crash");
+              };
+              this.remove = function () {};
+            },
+            terminate() {},
+          };
+        },
+      };
+
+      const okRec = await adapter.createOfflineRecognizer({
+        modelUrl: "./vendor/vosk/vosk-model-small-en-us-0.15.tar.gz",
+        grammar: ["red", "[unk]"],
+      });
+      assert.strictEqual(okRec.mode, "vosk-wasm", "Valid same-origin modelUrl must initialize vosk-wasm");
+      assert.strictEqual(
+        cacheMatchedUrl,
+        "http://127.0.0.1:8444/web-poc/spike-voice/vendor/vosk/vosk-model-small-en-us-0.15.tar.gz",
+        "caches.match() must receive resolved absolute same-origin URL"
+      );
+      assert.strictEqual(
+        createModelUrl,
+        "http://127.0.0.1:8444/web-poc/spike-voice/vendor/vosk/vosk-model-small-en-us-0.15.tar.gz",
+        "Vosk.createModel() must receive resolved absolute same-origin URL"
+      );
+      assert.strictEqual(okRec.modelBytes, 4096, "modelBytes must be read from resolved caches.match() response");
+      assert.strictEqual(errorListenerRegistered, true, "Adapter must attach defensive model error listener when available");
+      assert.doesNotThrow(
+        () => okRec.acceptWaveform({}),
+        "acceptWaveform() must catch late worker errors without throwing uncaught exceptions"
+      );
+      okRec.terminate();
+
+      // 10d. Cross-origin modelUrl falls back to dry-run without calling Vosk.createModel()
+      let externalCreateModelCalled = false;
+      globalThis.Vosk = {
+        createModel: async () => {
+          externalCreateModelCalled = true;
+          return {};
+        },
+      };
+      const extRec = await adapter.createOfflineRecognizer({
+        modelUrl: "https://cdn.example.com/vosk-model.tar.gz",
+        grammar: ["red", "[unk]"],
+      });
+      assert.strictEqual(extRec.mode, "dry-run", "Cross-origin modelUrl must fall back to dry-run");
+      assert.strictEqual(externalCreateModelCalled, false, "Cross-origin modelUrl must never call Vosk.createModel()");
+      assert.ok(
+        typeof extRec.fallbackReason === "string" && /same-origin|external/i.test(extRec.fallbackReason),
+        "Cross-origin fallback must expose same-origin rejection reason"
+      );
+
+      // 10e. Malformed/incomplete model object returned by createModel() falls back cleanly to dry-run
+      let terminatedMalformed = false;
+      globalThis.Vosk = {
+        createModel: async () => ({
+          terminate() {
+            terminatedMalformed = true;
+          },
+        }),
+      };
+      const badRec = await adapter.createOfflineRecognizer({
+        modelUrl: "./vendor/vosk/vosk-model-small-en-us-0.15.tar.gz",
+        grammar: ["red", "[unk]"],
+      });
+      assert.strictEqual(badRec.mode, "dry-run", "Incomplete model without KaldiRecognizer must fall back to dry-run");
+      assert.strictEqual(terminatedMalformed, true, "Incomplete model must be terminated on fallback");
+    } finally {
+      if (typeof prevVosk === "undefined") delete globalThis.Vosk;
+      else globalThis.Vosk = prevVosk;
+      if (typeof prevLocation === "undefined") delete globalThis.location;
+      else globalThis.location = prevLocation;
+      if (typeof prevCaches === "undefined") delete globalThis.caches;
+      else globalThis.caches = prevCaches;
+    }
+  }
+
   console.log(
-    "VOICE HARDENING TESTS PASSED | AudioWorkletNode, reusable 16kHz buffer, Web Audio SFX pre-decode, local HTTPS servers, missing-cert guard, quiet-window FP counter, CSP worker policy, createModel() fallback, CSS [hidden] enforcement, manifest-driven SW precaching, and dev staging helper verified."
+    "VOICE HARDENING TESTS PASSED | AudioWorkletNode, reusable 16kHz buffer, Web Audio SFX pre-decode, local HTTPS servers, missing-cert guard, quiet-window FP counter, CSP worker policy, createModel() fallback, same-origin Vosk modelUrl resolution, CSS [hidden] enforcement, manifest-driven SW precaching, and dev staging helper verified."
   );
 })().catch((err) => {
   console.error(err);
