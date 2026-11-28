@@ -10,10 +10,15 @@ const PRECACHE_ASSETS = [
   "./games.manifest.json",
   "./launcher.js",
   "./shared/voice-matcher.js",
+  "./spike-voice/index.html",
+  "./spike-voice/styles.css",
+  "./spike-voice/manifest.webmanifest",
   "./spike-voice/calibration.js",
   "./spike-voice/resampler.js",
+  "./spike-voice/vocab-matcher.js",
   "./spike-voice/vosk-adapter.js",
   "./spike-voice/pcm-worklet.js",
+  "./spike-voice/app.js",
   "./games/whack-a-mole/engine.js",
   "./games/whack-a-mole/app.js",
   "../assets/manifest.json",
@@ -24,6 +29,14 @@ const OPTIONAL_VOSK_ASSETS = [
   "./spike-voice/vendor/vosk/vosk.js",
   "./spike-voice/vendor/vosk/vosk-model-small-en-us-0.15.tar.gz",
 ];
+
+function resolveNavigateFallbackUrl(pathname) {
+  const clean = typeof pathname === "string" ? pathname.split("?")[0] : "/";
+  if (clean.indexOf("/spike-voice") !== -1) {
+    return "./spike-voice/index.html";
+  }
+  return "./index.html";
+}
 
 function extractManifestAssetUrls(manifest, prefix) {
   const basePrefix = typeof prefix === "string" ? prefix : "../";
@@ -172,12 +185,22 @@ if (typeof self !== "undefined" && typeof self.addEventListener === "function") 
       caches.open(CACHE_NAME).then(function (cache) {
         return cache.match(event.request).then(function (cached) {
           if (cached) return cached;
-          return fetch(event.request).then(function (networkRes) {
-            if (networkRes && networkRes.status === 200) {
-              cache.put(event.request, networkRes.clone());
-            }
-            return networkRes;
-          });
+          return fetch(event.request)
+            .then(function (networkRes) {
+              if (networkRes && networkRes.status === 200) {
+                cache.put(event.request, networkRes.clone());
+              }
+              return networkRes;
+            })
+            .catch(function (err) {
+              if (event.request.mode === "navigate") {
+                return cache.match(resolveNavigateFallbackUrl(reqUrl.pathname)).then(function (fallbackRes) {
+                  if (fallbackRes) return fallbackRes;
+                  throw err;
+                });
+              }
+              throw err;
+            });
         });
       })
     );
@@ -191,6 +214,7 @@ if (typeof module === "object" && module.exports) {
     MANIFEST_URL,
     PRECACHE_ASSETS,
     OPTIONAL_VOSK_ASSETS,
+    resolveNavigateFallbackUrl,
     extractManifestAssetUrls,
     cacheUrlsInBatches,
     cacheOptionalAssets,
