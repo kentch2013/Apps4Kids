@@ -5,6 +5,25 @@
   const DEFAULT_MODEL_URL = "./vendor/vosk/vosk-model-small-en-us-0.15.tar.gz";
   const DEFAULT_SCRIPT_URL = "./vendor/vosk/vosk.js";
 
+  function resolveSameOriginUrl(rawUrl) {
+    if (typeof rawUrl !== "string" || !rawUrl.trim()) {
+      throw new Error("Invalid model URL");
+    }
+    const trimmed = rawUrl.trim();
+    if (typeof root.location !== "undefined" && root.location && typeof root.location.href === "string") {
+      const resolved = new URL(trimmed, root.location.href);
+      const pageOrigin = root.location.origin || new URL(root.location.href).origin;
+      if ((resolved.protocol !== "http:" && resolved.protocol !== "https:") || resolved.origin !== pageOrigin) {
+        throw new Error("Disallowed external model URL (same-origin offline only): " + resolved.origin);
+      }
+      return resolved.href;
+    }
+    if (/^(?:https?:)?\/\//i.test(trimmed)) {
+      throw new Error("Disallowed external model URL (same-origin offline only)");
+    }
+    return trimmed;
+  }
+
   function tryLoadLocalVoskScript(scriptUrl) {
     if (typeof root.Vosk !== "undefined" && typeof root.Vosk.createModel === "function") {
       return Promise.resolve(true);
@@ -38,14 +57,12 @@
   async function createOfflineRecognizer(options) {
     const opts = options || {};
     const grammar = opts.grammar || [];
-    const modelUrl = opts.modelUrl || DEFAULT_MODEL_URL;
-    const scriptUrl = opts.scriptUrl || modelUrl.replace(/[^/]+$/, "vosk.js");
+    const rawModelUrl = opts.modelUrl || DEFAULT_MODEL_URL;
+    const scriptUrl = opts.scriptUrl || rawModelUrl.replace(/[^/]+$/, "vosk.js");
     const onResult = opts.onResult || function () {};
     const onStatus = opts.onStatus || function () {};
 
     const startTime = performance.now();
-
-    await tryLoadLocalVoskScript(scriptUrl);
 
     function buildDryRunRecognizer(fallbackReason) {
       const fallback = {
@@ -64,6 +81,17 @@
       return fallback;
     }
 
+    let resolvedModelUrl;
+    try {
+      resolvedModelUrl = resolveSameOriginUrl(rawModelUrl);
+    } catch (err) {
+      const reason = err && err.message ? err.message : String(err || "Invalid model URL");
+      onStatus("Offline voice engine unavailable (" + reason + ") — switched to Dry-Run mode.");
+      return buildDryRunRecognizer(reason);
+    }
+
+    await tryLoadLocalVoskScript(scriptUrl);
+
     if (typeof root.Vosk === "undefined" || typeof root.Vosk.createModel !== "function") {
       onStatus("Local Vosk WASM runtime not staged in ./vendor/vosk/ — running in Dry-Run/Calibration-Only mode.");
       return buildDryRunRecognizer("");
@@ -73,7 +101,7 @@
     let modelBytes = 0;
     try {
       if (typeof caches !== "undefined" && typeof caches.match === "function") {
-        const cachedRes = await caches.match(modelUrl);
+        const cachedRes = await caches.match(resolvedModelUrl);
         const len = cachedRes && cachedRes.headers ? cachedRes.headers.get("content-length") : null;
         if (len) modelBytes = parseInt(len, 10) || 0;
       }
@@ -85,7 +113,16 @@
     let model = null;
     let recognizer = null;
     try {
-      model = await root.Vosk.createModel(modelUrl);
+      model = await root.Vosk.createModel(resolvedModelUrl);
+      if (!model || typeof model.KaldiRecognizer !== "function") {
+        throw new Error("Vosk model did not initialize KaldiRecognizer");
+      }
+      if (typeof model.on === "function") {
+        model.on("error", function (errMsg) {
+          const detail = errMsg && errMsg.error ? errMsg.error : String(errMsg || "Worker error");
+          onStatus("Offline voice worker reported an error: " + detail);
+        });
+      }
       const grammarJson = JSON.stringify(grammar);
       recognizer = new model.KaldiRecognizer(TARGET_SAMPLE_RATE, grammarJson);
 
@@ -116,7 +153,11 @@
       modelBytes,
       acceptWaveform(audioBuffer) {
         if (recognizer && typeof recognizer.acceptWaveform === "function") {
-          recognizer.acceptWaveform(audioBuffer);
+          try {
+            recognizer.acceptWaveform(audioBuffer);
+          } catch (_err) {
+            // Suppress late worker frame errors to prevent uncaught AudioWorklet exceptions.
+          }
         }
       },
       simulateWord(word) {
@@ -137,6 +178,7 @@
     TARGET_SAMPLE_RATE,
     DEFAULT_MODEL_URL,
     DEFAULT_SCRIPT_URL,
+    resolveSameOriginUrl,
     tryLoadLocalVoskScript,
     createOfflineRecognizer,
   };
