@@ -423,6 +423,48 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   }
 }
 
+// 11. Whack-a-Mole continuous Vosk waveform streaming & audio/mic session lifecycle guards (Issue #31)
+{
+  const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
+
+  // 11a. Continuous waveform forwarding during stageB and playing (no frameStats.rms >= vadThreshold cutoff; gated on idle and promptMicGated)
+  assert.ok(
+    !whackApp.includes("frameStats.rms >= vadThreshold"),
+    "processAudioFrame must not gate recognizer.acceptWaveform on frameStats.rms >= vadThreshold (cuts off Vosk trailing silence)"
+  );
+  assert.ok(
+    whackApp.includes('(voicePhase === "stageB" || voicePhase === "playing")'),
+    "processAudioFrame must forward waveforms only during active stageB or playing voicePhase (stopping on idle/#screenWin)"
+  );
+  assert.ok(
+    whackApp.includes("!promptMicGated"),
+    "processAudioFrame and handleRecognizedPayload must gate microphone input while promptMicGated is true"
+  );
+
+  // 11b. Monotonic sessionToken cancellation guard across startCalibration, playHintSequence, and beginGameplay
+  assert.ok(
+    whackApp.includes("let sessionToken = 0;") && whackApp.includes("sessionToken += 1;"),
+    "whack-a-mole/app.js must maintain a monotonic sessionToken incremented on teardownSession and startCalibration"
+  );
+  assert.ok(
+    whackApp.includes("myToken !== sessionToken"),
+    "Async steps in startCalibration, playHintSequence, and beginGameplay must abort when myToken !== sessionToken"
+  );
+
+  // 11c. Close leaked audioCtx if getUserMedia or predecodeSfxBuffers rejects during startCalibration
+  assert.ok(
+    /catch\s*\(_err\)\s*\{[\s\S]*?if\s*\(audioCtx\)\s*\{[\s\S]*?audioCtx\.close\(\)/m.test(whackApp),
+    "startCalibration catch block must close audioCtx before nulling it when getUserMedia fails"
+  );
+
+  // 11d. teardownSession resolves any in-flight playAudioRel Promise via activeAudioFinish
+  assert.ok(
+    whackApp.includes("let activeAudioFinish = null;") &&
+      whackApp.includes("const finishFn = activeAudioFinish;"),
+    "teardownSession must invoke activeAudioFinish so pending playAudioRel Promises resolve cleanly on Exit/Back"
+  );
+}
+
 console.log(
-  "WHACK-A-MOLE POC TESTS PASSED | Launcher, anti-confusion spawner, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW, and >=44px mobile touch targets / compact fold verified."
+  "WHACK-A-MOLE POC TESTS PASSED | Launcher, anti-confusion spawner, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW, >=44px mobile touch targets / compact fold, and VAD/session lifecycle guards verified."
 );
