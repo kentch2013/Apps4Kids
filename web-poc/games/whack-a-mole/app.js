@@ -296,8 +296,11 @@
   }
 
   function renderSetup() {
-    els.flowSkillBtn.classList.toggle("active", launcherFlow === "skill_to_game");
-    els.flowGameBtn.classList.toggle("active", launcherFlow === "game_to_skill");
+    const isSkillFlow = launcherFlow === "skill_to_game";
+    els.flowSkillBtn.classList.toggle("active", isSkillFlow);
+    els.flowSkillBtn.setAttribute("aria-selected", String(isSkillFlow));
+    els.flowGameBtn.classList.toggle("active", !isSkillFlow);
+    els.flowGameBtn.setAttribute("aria-selected", String(!isSkillFlow));
     els.setupError.textContent = "";
 
     els.domainList.innerHTML = "";

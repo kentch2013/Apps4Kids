@@ -115,8 +115,23 @@ html, body {
   color: #475569;
   display: flex;
   align-items: center;
+  gap: 6px;
+  list-style: none;
   cursor: pointer;
   user-select: none;
+}
+.soon-summary::-webkit-details-marker {
+  display: none;
+}
+.soon-summary::before {
+  content: "\25B8";
+  display: inline-block;
+  font-size: 0.8rem;
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+.soon-domains[open] > .soon-summary::before {
+  transform: rotate(90deg);
 }
 .soon-chip-grid {
   margin-top: 6px;
