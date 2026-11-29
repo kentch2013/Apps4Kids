@@ -465,6 +465,48 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   );
 }
 
+// 12. Launcher .flow-toggle ARIA tab roles & .soon-summary disclosure indicator (Issue #33)
+{
+  const pocHtml = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
+  const pocCss = fs.readFileSync(path.join(WEB_POC_DIR, "styles.css"), "utf8");
+  const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
+
+  // 12a. Initial ARIA role="tab" and aria-selected on #flowSkillBtn / #flowGameBtn
+  const skillBtnTag = pocHtml.match(/<button[^>]*id="flowSkillBtn"[^>]*>/i);
+  const gameBtnTag = pocHtml.match(/<button[^>]*id="flowGameBtn"[^>]*>/i);
+  assert.ok(skillBtnTag, "web-poc/index.html must contain #flowSkillBtn");
+  assert.ok(gameBtnTag, "web-poc/index.html must contain #flowGameBtn");
+  assert.ok(
+    /\brole="tab"/i.test(skillBtnTag[0]) && /\baria-selected="true"/i.test(skillBtnTag[0]),
+    '#flowSkillBtn must declare role="tab" and aria-selected="true" initially'
+  );
+  assert.ok(
+    /\brole="tab"/i.test(gameBtnTag[0]) && /\baria-selected="false"/i.test(gameBtnTag[0]),
+    '#flowGameBtn must declare role="tab" and aria-selected="false" initially'
+  );
+
+  // 12b. Dynamic aria-selected updates inside renderSetup()
+  assert.ok(
+    whackApp.includes('els.flowSkillBtn.setAttribute("aria-selected"') &&
+      whackApp.includes('els.flowGameBtn.setAttribute("aria-selected"'),
+    'renderSetup() in whack-a-mole/app.js must dynamically update aria-selected on #flowSkillBtn and #flowGameBtn'
+  );
+
+  // 12c. Cross-browser .soon-summary disclosure chevron rotating when details[open]
+  assert.ok(
+    /\.soon-summary::before\s*\{[^}]*content\s*:/s.test(pocCss),
+    "web-poc/styles.css must render an explicit .soon-summary::before disclosure indicator"
+  );
+  assert.ok(
+    /\.soon-domains\[open\]\s*>\s*\.soon-summary::before\s*\{[^}]*rotate\(90deg\)/s.test(pocCss),
+    "web-poc/styles.css must rotate .soon-summary::before by 90deg when .soon-domains[open]"
+  );
+  assert.ok(
+    /\.soon-summary::-webkit-details-marker\s*\{[^}]*display\s*:\s*none\s*;/s.test(pocCss),
+    "web-poc/styles.css must suppress duplicate WebKit/Safari native marker via ::-webkit-details-marker"
+  );
+}
+
 console.log(
-  "WHACK-A-MOLE POC TESTS PASSED | Launcher, anti-confusion spawner, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW, >=44px mobile touch targets / compact fold, and VAD/session lifecycle guards verified."
+  "WHACK-A-MOLE POC TESTS PASSED | Launcher, anti-confusion spawner, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW, >=44px mobile touch targets / compact fold, VAD/session lifecycle guards, and ARIA tab / disclosure indicator verified."
 );
