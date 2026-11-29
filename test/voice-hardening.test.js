@@ -780,8 +780,29 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
     );
   }
 
+  // 12. Inline data-URI favicon & CSP img-src alignment to eliminate /favicon.ico HTTP 403 (Issue #37)
+  {
+    for (const rel of ["web-poc/index.html", "web-poc/spike-voice/index.html"]) {
+      const html = fs.readFileSync(path.join(ROOT, rel), "utf8");
+      assert.ok(
+        /<link\s+[^>]*rel="icon"[^>]*href="data:,"[^>]*>/i.test(html),
+        `${rel} must declare <link rel="icon" href="data:," /> to prevent origin-root /favicon.ico 403 requests`
+      );
+      assert.ok(
+        html.includes("img-src 'self' data:;"),
+        `${rel} CSP must include img-src 'self' data:; so the inline data-URI favicon never triggers a CSP violation`
+      );
+      const externalUrlMatch = html.match(/https?:\/\/[^\s"'`<>]+/i);
+      assert.strictEqual(
+        externalUrlMatch,
+        null,
+        `Disallowed external runtime URL in ${rel}: ${externalUrlMatch ? externalUrlMatch[0] : ""}`
+      );
+    }
+  }
+
   console.log(
-    "VOICE HARDENING TESTS PASSED | AudioWorkletNode, reusable 16kHz buffer, Web Audio SFX pre-decode, local HTTPS servers, missing-cert guard, quiet-window FP counter, CSP worker policy, createModel() fallback, same-origin Vosk modelUrl resolution, offline SW navigate fallback, CSS [hidden] enforcement, manifest-driven SW precaching, and dev staging helper verified."
+    "VOICE HARDENING TESTS PASSED | AudioWorkletNode, reusable 16kHz buffer, Web Audio SFX pre-decode, local HTTPS servers, missing-cert guard, quiet-window FP counter, CSP worker policy, createModel() fallback, same-origin Vosk modelUrl resolution, offline SW navigate fallback, CSS [hidden] enforcement, manifest-driven SW precaching, inline favicon / CSP img-src guard, and dev staging helper verified."
   );
 })().catch((err) => {
   console.error(err);
