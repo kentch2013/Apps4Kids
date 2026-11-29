@@ -69,6 +69,9 @@
   let vadThreshold = 0.02;
   let stageBSession = null;
   let activeAudioEl = null;
+  let activeAudioFinish = null;
+  let sessionToken = 0;
+  let promptMicGated = false;
 
   function showScreen(name) {
     Object.keys(screens).forEach(function (key) {
@@ -224,15 +227,24 @@
         resolve();
         return;
       }
+      if (activeAudioFinish) {
+        const prevFinish = activeAudioFinish;
+        activeAudioFinish = null;
+        prevFinish();
+      }
       const audio = new Audio("../" + relPath);
       activeAudioEl = audio;
       let done = false;
       function finish() {
         if (done) return;
         done = true;
-        if (activeAudioEl === audio) activeAudioEl = null;
+        if (activeAudioEl === audio) {
+          activeAudioEl = null;
+          activeAudioFinish = null;
+        }
         resolve();
       }
+      activeAudioFinish = finish;
       audio.addEventListener("ended", finish, { once: true });
       audio.addEventListener("error", finish, { once: true });
       const p = audio.play();
@@ -263,7 +275,9 @@
   }
 
   async function playHintSequence(audioSequence) {
+    const myToken = sessionToken;
     for (const token of audioSequence) {
+      if (myToken !== sessionToken || voicePhase !== "playing") return;
       if (token.startsWith("prompt:")) {
         const key = token.slice("prompt:".length);
         const entry = assetsManifest && assetsManifest.prompts && assetsManifest.prompts[key];
@@ -274,6 +288,7 @@
         if (entry) await playAudioRel(entry.audio);
       }
     }
+    if (myToken !== sessionToken || voicePhase !== "playing") return;
     if (engine) {
       engine.finishHintPlayback(Date.now());
       renderBoard();
@@ -391,12 +406,13 @@
   function renderBoard() {
     if (!engine) return;
     const state = engine.getState();
+    const isGated = Boolean(state.micGated || promptMicGated);
     renderStars(els.starBar, state.bops, state.roundTargetBops);
 
-    els.micIndicator.className = "mic-pill " + (state.micGated ? "gated" : "listening");
+    els.micIndicator.className = "mic-pill " + (isGated ? "gated" : "listening");
     els.micIndicator.setAttribute(
       "aria-label",
-      state.micGated ? "Playing hint" : "Listening for child voice"
+      isGated ? "Playing hint" : "Listening for child voice"
     );
 
     const moleByHole = new Map();
@@ -473,6 +489,7 @@
     }
 
     if (voicePhase === "playing" && engine) {
+      if (promptMicGated) return;
       const res = engine.handleUtterance(text, { nowMs: Date.now() });
       if (res.action === "bop") {
         playSfx("bop");
@@ -491,17 +508,26 @@
   }
 
   function beginGameplay() {
+    const myToken = sessionToken;
     voicePhase = "playing";
+    promptMicGated = false;
     showScreen("game");
-    if (assetsManifest && assetsManifest.prompts && assetsManifest.prompts.round_start) {
-      playAudioRel(assetsManifest.prompts.round_start.path);
-    }
     engine.start(Date.now());
     const initEvents = engine.tick(Date.now());
     initEvents.forEach(function (ev) {
       if (ev.sfx) playSfx(ev.sfx);
     });
-    renderBoard();
+    if (assetsManifest && assetsManifest.prompts && assetsManifest.prompts.round_start) {
+      promptMicGated = true;
+      renderBoard();
+      playAudioRel(assetsManifest.prompts.round_start.path).then(function () {
+        if (myToken !== sessionToken || voicePhase !== "playing") return;
+        promptMicGated = false;
+        renderBoard();
+      });
+    } else {
+      renderBoard();
+    }
 
     if (tickTimer) clearInterval(tickTimer);
     tickTimer = setInterval(function () {
@@ -522,6 +548,16 @@
       tickTimer = null;
     }
     voicePhase = "idle";
+    promptMicGated = false;
+    if (activeAudioEl) {
+      activeAudioEl.pause();
+      activeAudioEl = null;
+    }
+    if (activeAudioFinish) {
+      const finishFn = activeAudioFinish;
+      activeAudioFinish = null;
+      finishFn();
+    }
     playSfx("round_win");
     const st = engine.getState();
     renderStars(els.winStars, st.bops, st.roundTargetBops);
@@ -529,7 +565,9 @@
   }
 
   function teardownSession() {
+    sessionToken += 1;
     voicePhase = "idle";
+    promptMicGated = false;
     if (tickTimer) {
       clearInterval(tickTimer);
       tickTimer = null;
@@ -537,6 +575,11 @@
     if (activeAudioEl) {
       activeAudioEl.pause();
       activeAudioEl = null;
+    }
+    if (activeAudioFinish) {
+      const finishFn = activeAudioFinish;
+      activeAudioFinish = null;
+      finishFn();
     }
     if (captureNode) {
       captureNode.disconnect();
@@ -588,10 +631,11 @@
     }
 
     if (
+      (voicePhase === "stageB" || voicePhase === "playing") &&
+      !promptMicGated &&
       recognizer &&
       recognizer.mode === "vosk-wasm" &&
       audioCtx &&
-      frameStats.rms >= vadThreshold &&
       (!engine || !engine.getState().micGated)
     ) {
       const downsampled = Resampler.downsampleFloat32(input, audioCtx.sampleRate, 16000);
@@ -641,6 +685,8 @@
   }
 
   async function startCalibration() {
+    sessionToken += 1;
+    const myToken = sessionToken;
     els.calibStartBtn.disabled = true;
     if (els.calibError) {
       els.calibError.textContent = "";
@@ -664,14 +710,29 @@
 
     const grammar = Array.from(new Set(engine.getGrammar().concat(Cal.STAGE_B_WORDS)));
 
+    let localCtx = null;
+    let localStream = null;
     try {
       const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
-      audioCtx = new AudioContextCtor();
-      if (audioCtx.state === "suspended") {
-        await audioCtx.resume();
+      localCtx = new AudioContextCtor();
+      audioCtx = localCtx;
+      if (localCtx.state === "suspended") {
+        await localCtx.resume();
+      }
+      if (myToken !== sessionToken) {
+        try {
+          localCtx.close();
+        } catch (_e) {}
+        return;
       }
       await predecodeSfxBuffers();
-      mediaStream = await navigator.mediaDevices.getUserMedia({
+      if (myToken !== sessionToken) {
+        try {
+          localCtx.close();
+        } catch (_e) {}
+        return;
+      }
+      localStream = await navigator.mediaDevices.getUserMedia({
         audio: {
           channelCount: 1,
           echoCancellation: true,
@@ -679,18 +740,48 @@
           autoGainControl: true,
         },
       });
+      if (myToken !== sessionToken) {
+        localStream.getTracks().forEach(function (t) {
+          t.stop();
+        });
+        try {
+          localCtx.close();
+        } catch (_e) {}
+        return;
+      }
+      mediaStream = localStream;
     } catch (_err) {
+      if (localStream) {
+        localStream.getTracks().forEach(function (t) {
+          t.stop();
+        });
+      }
+      if (audioCtx) {
+        try {
+          audioCtx.close();
+        } catch (_closeErr) {}
+      }
       audioCtx = null;
       mediaStream = null;
     }
 
-    recognizer = await VoskAdapter.createOfflineRecognizer({
+    if (myToken !== sessionToken) return;
+
+    const createdRecognizer = await VoskAdapter.createOfflineRecognizer({
       grammar,
       modelUrl: "./spike-voice/vendor/vosk/vosk-model-small-en-us-0.15.tar.gz",
       scriptUrl: "./spike-voice/vendor/vosk/vosk.js",
       onResult: handleRecognizedPayload,
       onStatus: function () {},
     });
+
+    if (myToken !== sessionToken) {
+      if (createdRecognizer && typeof createdRecognizer.terminate === "function") {
+        createdRecognizer.terminate();
+      }
+      return;
+    }
+    recognizer = createdRecognizer;
 
     if (recognizer.fallbackReason && els.calibError) {
       els.calibError.textContent =
@@ -711,6 +802,13 @@
       stageAStart = performance.now();
       els.calibPrompt.textContent = "Quiet room check (2 seconds)...";
       await attachAudioCapture(source);
+      if (myToken !== sessionToken) {
+        if (captureNode) {
+          captureNode.disconnect();
+          captureNode = null;
+        }
+        return;
+      }
     } else {
       stageBSession = Cal.createStageBSession();
       voicePhase = "stageB";
