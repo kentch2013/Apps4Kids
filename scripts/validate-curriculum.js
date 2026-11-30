@@ -21,6 +21,7 @@ const DOMAIN_FILES = [
 
 const VERTICAL_SLICE_CORE_FILES = new Set([
   "02_numbers_quantities.json",
+  "04_shapes_spatial.json",
   "05_colors_measurement.json"
 ]);
 

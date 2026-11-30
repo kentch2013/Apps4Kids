@@ -144,10 +144,24 @@ assert.deepStrictEqual(
 assert.strictEqual(result.summary.domainCount, 9, "Manifest must declare all 9 curriculum domains");
 assert.deepStrictEqual(
   result.summary.activeDomains.slice().sort(),
-  ["02_numbers_quantities", "05_colors_measurement"],
-  "Active vertical slice must be Numbers and Colors"
+  ["02_numbers_quantities", "04_shapes_spatial", "05_colors_measurement"],
+  "Active vertical slice must be Numbers, Shapes & Spatial, and Colors"
 );
-assert.strictEqual(result.summary.itemCount, 95, "Expected 95 core items (61 Numbers + 34 Colors/Measurement)");
+const expectedItemCount = ["02_numbers_quantities", "04_shapes_spatial", "05_colors_measurement"].reduce(
+  (sum, domain) => {
+    const core = JSON.parse(
+      fs.readFileSync(path.join(ROOT, "preschool-curriculum", "core", `${domain}.json`), "utf8")
+    );
+    return sum + core.items.length;
+  },
+  0
+);
+assert.ok(expectedItemCount >= 131, `Expected >= 131 combined core items, got ${expectedItemCount}`);
+assert.strictEqual(
+  result.summary.itemCount,
+  expectedItemCount,
+  `Expected ${expectedItemCount} core items across Numbers, Shapes & Spatial, and Colors`
+);
 assert.ok(result.summary.sfxCount >= 4, "Expected at least 4 non-verbal SFX clips");
 assert.ok(result.summary.promptCount >= 5, "Expected at least 5 prerecorded prompt clips");
 assert.strictEqual(

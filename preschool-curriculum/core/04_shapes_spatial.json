@@ -18,7 +18,15 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "2d_shapes",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "direct_word",
+      "accepted_utterances": [
+        "circle"
+      ],
+      "confusable_with": [
+        "shape-2d-oval",
+        "shape-3d-sphere"
+      ]
     },
     {
       "id": "shape-2d-square",
@@ -35,7 +43,15 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "2d_shapes",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "direct_word",
+      "accepted_utterances": [
+        "square"
+      ],
+      "confusable_with": [
+        "shape-2d-rectangle",
+        "shape-3d-cube"
+      ]
     },
     {
       "id": "shape-2d-triangle",
@@ -52,7 +68,15 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "2d_shapes",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "direct_word",
+      "accepted_utterances": [
+        "triangle"
+      ],
+      "confusable_with": [
+        "shape-3d-cone",
+        "shape-3d-pyramid"
+      ]
     },
     {
       "id": "shape-2d-rectangle",
@@ -69,7 +93,14 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "2d_shapes",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "direct_word",
+      "accepted_utterances": [
+        "rectangle"
+      ],
+      "confusable_with": [
+        "shape-2d-square"
+      ]
     },
     {
       "id": "shape-2d-oval",
@@ -86,7 +117,14 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "2d_shapes",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "direct_word",
+      "accepted_utterances": [
+        "oval"
+      ],
+      "confusable_with": [
+        "shape-2d-circle"
+      ]
     },
     {
       "id": "shape-2d-diamond",
@@ -103,7 +141,12 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "2d_shapes",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "synonym_set",
+      "accepted_utterances": [
+        "diamond",
+        "rhombus"
+      ]
     },
     {
       "id": "shape-2d-star",
@@ -120,7 +163,11 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "2d_shapes",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "direct_word",
+      "accepted_utterances": [
+        "star"
+      ]
     },
     {
       "id": "shape-2d-heart",
@@ -137,7 +184,11 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "2d_shapes",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "direct_word",
+      "accepted_utterances": [
+        "heart"
+      ]
     },
     {
       "id": "shape-2d-pentagon",
@@ -154,7 +205,14 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "2d_shapes",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "direct_word",
+      "accepted_utterances": [
+        "pentagon"
+      ],
+      "confusable_with": [
+        "shape-2d-hexagon"
+      ]
     },
     {
       "id": "shape-2d-hexagon",
@@ -171,7 +229,15 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "2d_shapes",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "direct_word",
+      "accepted_utterances": [
+        "hexagon"
+      ],
+      "confusable_with": [
+        "shape-2d-octagon",
+        "shape-2d-pentagon"
+      ]
     },
     {
       "id": "shape-2d-octagon",
@@ -188,7 +254,14 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "2d_shapes",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "direct_word",
+      "accepted_utterances": [
+        "octagon"
+      ],
+      "confusable_with": [
+        "shape-2d-hexagon"
+      ]
     },
     {
       "id": "shape-2d-trapezoid",
@@ -205,7 +278,11 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "2d_shapes",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "direct_word",
+      "accepted_utterances": [
+        "trapezoid"
+      ]
     },
     {
       "id": "shape-2d-crescent",
@@ -222,7 +299,12 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "2d_shapes",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "synonym_set",
+      "accepted_utterances": [
+        "crescent",
+        "moon"
+      ]
     },
     {
       "id": "shape-2d-semicircle",
@@ -239,7 +321,12 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "2d_shapes",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "synonym_set",
+      "accepted_utterances": [
+        "semicircle",
+        "half circle"
+      ]
     },
     {
       "id": "shape-3d-sphere",
@@ -256,7 +343,15 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "3d_solids",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "synonym_set",
+      "accepted_utterances": [
+        "sphere",
+        "ball"
+      ],
+      "confusable_with": [
+        "shape-2d-circle"
+      ]
     },
     {
       "id": "shape-3d-cube",
@@ -273,7 +368,15 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "3d_solids",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "synonym_set",
+      "accepted_utterances": [
+        "cube",
+        "box"
+      ],
+      "confusable_with": [
+        "shape-2d-square"
+      ]
     },
     {
       "id": "shape-3d-cone",
@@ -290,7 +393,14 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "3d_solids",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "direct_word",
+      "accepted_utterances": [
+        "cone"
+      ],
+      "confusable_with": [
+        "shape-2d-triangle"
+      ]
     },
     {
       "id": "shape-3d-cylinder",
@@ -307,7 +417,11 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "3d_solids",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "direct_word",
+      "accepted_utterances": [
+        "cylinder"
+      ]
     },
     {
       "id": "shape-3d-pyramid",
@@ -324,7 +438,14 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "3d_solids",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "direct_word",
+      "accepted_utterances": [
+        "pyramid"
+      ],
+      "confusable_with": [
+        "shape-2d-triangle"
+      ]
     },
     {
       "id": "shape-3d-rectangular-prism",
@@ -341,7 +462,12 @@
         "ELOF.P-MATH.9"
       ],
       "distractor_group": "3d_solids",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "synonym_set",
+      "accepted_utterances": [
+        "rectangular prism",
+        "prism"
+      ]
     },
     {
       "id": "spatial-above",
@@ -358,7 +484,12 @@
         "ELOF.P-MATH.10"
       ],
       "distractor_group": "spatial_prepositions",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "synonym_set",
+      "accepted_utterances": [
+        "above",
+        "over"
+      ]
     },
     {
       "id": "spatial-below",
@@ -375,7 +506,15 @@
         "ELOF.P-MATH.10"
       ],
       "distractor_group": "spatial_prepositions",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "synonym_set",
+      "accepted_utterances": [
+        "below",
+        "under"
+      ],
+      "confusable_with": [
+        "spatial-under"
+      ]
     },
     {
       "id": "spatial-beside",
@@ -392,7 +531,12 @@
         "ELOF.P-MATH.10"
       ],
       "distractor_group": "spatial_prepositions",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "synonym_set",
+      "accepted_utterances": [
+        "beside",
+        "next to"
+      ]
     },
     {
       "id": "spatial-in-front",
@@ -409,7 +553,12 @@
         "ELOF.P-MATH.10"
       ],
       "distractor_group": "spatial_prepositions",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "synonym_set",
+      "accepted_utterances": [
+        "in front",
+        "in front of"
+      ]
     },
     {
       "id": "spatial-behind",
@@ -426,7 +575,11 @@
         "ELOF.P-MATH.10"
       ],
       "distractor_group": "spatial_prepositions",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "direct_word",
+      "accepted_utterances": [
+        "behind"
+      ]
     },
     {
       "id": "spatial-inside",
@@ -443,7 +596,12 @@
         "ELOF.P-MATH.10"
       ],
       "distractor_group": "spatial_prepositions",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "synonym_set",
+      "accepted_utterances": [
+        "inside",
+        "in"
+      ]
     },
     {
       "id": "spatial-outside",
@@ -460,7 +618,12 @@
         "ELOF.P-MATH.10"
       ],
       "distractor_group": "spatial_prepositions",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "synonym_set",
+      "accepted_utterances": [
+        "outside",
+        "out"
+      ]
     },
     {
       "id": "spatial-between",
@@ -477,7 +640,11 @@
         "ELOF.P-MATH.10"
       ],
       "distractor_group": "spatial_prepositions",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "direct_word",
+      "accepted_utterances": [
+        "between"
+      ]
     },
     {
       "id": "spatial-on-top",
@@ -494,7 +661,12 @@
         "ELOF.P-MATH.10"
       ],
       "distractor_group": "spatial_prepositions",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "synonym_set",
+      "accepted_utterances": [
+        "on top",
+        "on"
+      ]
     },
     {
       "id": "spatial-under",
@@ -511,7 +683,15 @@
         "ELOF.P-MATH.10"
       ],
       "distractor_group": "spatial_prepositions",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "synonym_set",
+      "accepted_utterances": [
+        "under",
+        "underneath"
+      ],
+      "confusable_with": [
+        "spatial-below"
+      ]
     },
     {
       "id": "spatial-left",
@@ -528,7 +708,12 @@
         "ELOF.P-MATH.10"
       ],
       "distractor_group": "spatial_prepositions",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "synonym_set",
+      "accepted_utterances": [
+        "left",
+        "on the left"
+      ]
     },
     {
       "id": "spatial-right",
@@ -545,7 +730,12 @@
         "ELOF.P-MATH.10"
       ],
       "distractor_group": "spatial_prepositions",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "synonym_set",
+      "accepted_utterances": [
+        "right",
+        "on the right"
+      ]
     },
     {
       "id": "pat-ab-color",
@@ -561,7 +751,9 @@
         "ELOF.P-MATH.7"
       ],
       "distractor_group": "visual_patterns",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "guided_only",
+      "accepted_utterances": []
     },
     {
       "id": "pat-ab-shape",
@@ -577,7 +769,9 @@
         "ELOF.P-MATH.7"
       ],
       "distractor_group": "visual_patterns",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "guided_only",
+      "accepted_utterances": []
     },
     {
       "id": "pat-aabb",
@@ -593,7 +787,9 @@
         "ELOF.P-MATH.7"
       ],
       "distractor_group": "visual_patterns",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "guided_only",
+      "accepted_utterances": []
     },
     {
       "id": "pat-abb",
@@ -609,7 +805,9 @@
         "ELOF.P-MATH.7"
       ],
       "distractor_group": "visual_patterns",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "guided_only",
+      "accepted_utterances": []
     },
     {
       "id": "pat-aab",
@@ -625,7 +823,9 @@
         "ELOF.P-MATH.7"
       ],
       "distractor_group": "visual_patterns",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "guided_only",
+      "accepted_utterances": []
     },
     {
       "id": "pat-abc",
@@ -641,7 +841,9 @@
         "ELOF.P-MATH.7"
       ],
       "distractor_group": "visual_patterns",
-      "in_core": true
+      "in_core": true,
+      "voice_recall_mode": "guided_only",
+      "accepted_utterances": []
     }
   ]
 }

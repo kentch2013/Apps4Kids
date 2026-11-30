@@ -2,6 +2,7 @@
   "schema_version": 1,
   "active_domains": [
     "02_numbers_quantities",
+    "04_shapes_spatial",
     "05_colors_measurement"
   ],
   "audio_budget": {
@@ -14,50 +15,50 @@
     "sfx_max_bytes": 131072
   },
   "domains": {
-    "01_letters_phonics": {
+    "01_letters": {
       "status": "planned",
-      "audio_dir": "assets/audio/items/01_letters_phonics",
-      "visuals_dir": "assets/visuals/01_letters_phonics"
+      "audio_dir": "assets/audio/items/01_letters",
+      "visuals_dir": "assets/visuals/01_letters"
     },
     "02_numbers_quantities": {
       "status": "populated",
       "audio_dir": "assets/audio/items/02_numbers_quantities",
       "visuals_dir": "assets/visuals/02_numbers_quantities"
     },
-    "03_shapes_spatial": {
+    "03_symbols_icons": {
       "status": "planned",
-      "audio_dir": "assets/audio/items/03_shapes_spatial",
-      "visuals_dir": "assets/visuals/03_shapes_spatial"
+      "audio_dir": "assets/audio/items/03_symbols_icons",
+      "visuals_dir": "assets/visuals/03_symbols_icons"
     },
-    "04_patterns_logic": {
-      "status": "planned",
-      "audio_dir": "assets/audio/items/04_patterns_logic",
-      "visuals_dir": "assets/visuals/04_patterns_logic"
+    "04_shapes_spatial": {
+      "status": "populated",
+      "audio_dir": "assets/audio/items/04_shapes_spatial",
+      "visuals_dir": "assets/visuals/04_shapes_spatial"
     },
     "05_colors_measurement": {
       "status": "populated",
       "audio_dir": "assets/audio/items/05_colors_measurement",
       "visuals_dir": "assets/visuals/05_colors_measurement"
     },
-    "06_animals_nature": {
+    "06_time_money": {
       "status": "planned",
-      "audio_dir": "assets/audio/items/06_animals_nature",
-      "visuals_dir": "assets/visuals/06_animals_nature"
+      "audio_dir": "assets/audio/items/06_time_money",
+      "visuals_dir": "assets/visuals/06_time_money"
     },
-    "07_everyday_objects": {
+    "07_science_nature": {
       "status": "planned",
-      "audio_dir": "assets/audio/items/07_everyday_objects",
-      "visuals_dir": "assets/visuals/07_everyday_objects"
+      "audio_dir": "assets/audio/items/07_science_nature",
+      "visuals_dir": "assets/visuals/07_science_nature"
     },
-    "08_emotions_social": {
+    "08_social_community": {
       "status": "planned",
-      "audio_dir": "assets/audio/items/08_emotions_social",
-      "visuals_dir": "assets/visuals/08_emotions_social"
+      "audio_dir": "assets/audio/items/08_social_community",
+      "visuals_dir": "assets/visuals/08_social_community"
     },
-    "09_time_weather_seasons": {
+    "09_emotions_everyday": {
       "status": "planned",
-      "audio_dir": "assets/audio/items/09_time_weather_seasons",
-      "visuals_dir": "assets/visuals/09_time_weather_seasons"
+      "audio_dir": "assets/audio/items/09_emotions_everyday",
+      "visuals_dir": "assets/visuals/09_emotions_everyday"
     }
   },
   "sfx": {
@@ -884,6 +885,462 @@
           "position": 3
         },
         "svg": "assets/visuals/02_numbers_quantities/num-ordinal-3rd.svg"
+      }
+    },
+    "shape-2d-circle": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "circle",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-2d-circle.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-2d-circle"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-2d-circle.svg"
+      }
+    },
+    "shape-2d-square": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "square",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-2d-square.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-2d-square"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-2d-square.svg"
+      }
+    },
+    "shape-2d-triangle": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "triangle",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-2d-triangle.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-2d-triangle"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-2d-triangle.svg"
+      }
+    },
+    "shape-2d-rectangle": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "rectangle",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-2d-rectangle.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-2d-rectangle"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-2d-rectangle.svg"
+      }
+    },
+    "shape-2d-oval": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "oval",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-2d-oval.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-2d-oval"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-2d-oval.svg"
+      }
+    },
+    "shape-2d-diamond": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "diamond",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-2d-diamond.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-2d-diamond"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-2d-diamond.svg"
+      }
+    },
+    "shape-2d-star": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "star",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-2d-star.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-2d-star"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-2d-star.svg"
+      }
+    },
+    "shape-2d-heart": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "heart",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-2d-heart.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-2d-heart"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-2d-heart.svg"
+      }
+    },
+    "shape-2d-pentagon": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "pentagon",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-2d-pentagon.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-2d-pentagon"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-2d-pentagon.svg"
+      }
+    },
+    "shape-2d-hexagon": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "hexagon",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-2d-hexagon.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-2d-hexagon"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-2d-hexagon.svg"
+      }
+    },
+    "shape-2d-octagon": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "octagon",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-2d-octagon.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-2d-octagon"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-2d-octagon.svg"
+      }
+    },
+    "shape-2d-trapezoid": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "trapezoid",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-2d-trapezoid.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-2d-trapezoid"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-2d-trapezoid.svg"
+      }
+    },
+    "shape-2d-crescent": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "crescent",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-2d-crescent.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-2d-crescent"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-2d-crescent.svg"
+      }
+    },
+    "shape-2d-semicircle": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "semicircle",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-2d-semicircle.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-2d-semicircle"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-2d-semicircle.svg"
+      }
+    },
+    "shape-3d-sphere": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "sphere",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-3d-sphere.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-3d-sphere"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-3d-sphere.svg"
+      }
+    },
+    "shape-3d-cube": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "cube",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-3d-cube.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-3d-cube"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-3d-cube.svg"
+      }
+    },
+    "shape-3d-cone": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "cone",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-3d-cone.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-3d-cone"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-3d-cone.svg"
+      }
+    },
+    "shape-3d-cylinder": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "cylinder",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-3d-cylinder.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-3d-cylinder"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-3d-cylinder.svg"
+      }
+    },
+    "shape-3d-pyramid": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "pyramid",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-3d-pyramid.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-3d-pyramid"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-3d-pyramid.svg"
+      }
+    },
+    "shape-3d-rectangular-prism": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "rectangular prism",
+      "audio": "assets/audio/items/04_shapes_spatial/shape-3d-rectangular-prism.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "shape-3d-rectangular-prism"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/shape-3d-rectangular-prism.svg"
+      }
+    },
+    "spatial-above": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "above",
+      "audio": "assets/audio/items/04_shapes_spatial/spatial-above.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "spatial-above"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/spatial-above.svg"
+      }
+    },
+    "spatial-below": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "below",
+      "audio": "assets/audio/items/04_shapes_spatial/spatial-below.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "spatial-below"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/spatial-below.svg"
+      }
+    },
+    "spatial-beside": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "beside",
+      "audio": "assets/audio/items/04_shapes_spatial/spatial-beside.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "spatial-beside"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/spatial-beside.svg"
+      }
+    },
+    "spatial-in-front": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "in front",
+      "audio": "assets/audio/items/04_shapes_spatial/spatial-in-front.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "spatial-in-front"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/spatial-in-front.svg"
+      }
+    },
+    "spatial-behind": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "behind",
+      "audio": "assets/audio/items/04_shapes_spatial/spatial-behind.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "spatial-behind"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/spatial-behind.svg"
+      }
+    },
+    "spatial-inside": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "inside",
+      "audio": "assets/audio/items/04_shapes_spatial/spatial-inside.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "spatial-inside"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/spatial-inside.svg"
+      }
+    },
+    "spatial-outside": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "outside",
+      "audio": "assets/audio/items/04_shapes_spatial/spatial-outside.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "spatial-outside"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/spatial-outside.svg"
+      }
+    },
+    "spatial-between": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "between",
+      "audio": "assets/audio/items/04_shapes_spatial/spatial-between.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "spatial-between"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/spatial-between.svg"
+      }
+    },
+    "spatial-on-top": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "on top",
+      "audio": "assets/audio/items/04_shapes_spatial/spatial-on-top.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "spatial-on-top"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/spatial-on-top.svg"
+      }
+    },
+    "spatial-under": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "under",
+      "audio": "assets/audio/items/04_shapes_spatial/spatial-under.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "spatial-under"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/spatial-under.svg"
+      }
+    },
+    "spatial-left": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "left",
+      "audio": "assets/audio/items/04_shapes_spatial/spatial-left.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "spatial-left"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/spatial-left.svg"
+      }
+    },
+    "spatial-right": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "right",
+      "audio": "assets/audio/items/04_shapes_spatial/spatial-right.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "spatial-right"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/spatial-right.svg"
+      }
+    },
+    "pat-ab-color": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "AB Color Pattern",
+      "audio": "assets/audio/items/04_shapes_spatial/pat-ab-color.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "pat-ab-color"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/pat-ab-color.svg"
+      }
+    },
+    "pat-ab-shape": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "AB Shape Pattern",
+      "audio": "assets/audio/items/04_shapes_spatial/pat-ab-shape.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "pat-ab-shape"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/pat-ab-shape.svg"
+      }
+    },
+    "pat-aabb": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "AABB Pattern",
+      "audio": "assets/audio/items/04_shapes_spatial/pat-aabb.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "pat-aabb"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/pat-aabb.svg"
+      }
+    },
+    "pat-abb": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "ABB Pattern",
+      "audio": "assets/audio/items/04_shapes_spatial/pat-abb.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "pat-abb"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/pat-abb.svg"
+      }
+    },
+    "pat-aab": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "AAB Pattern",
+      "audio": "assets/audio/items/04_shapes_spatial/pat-aab.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "pat-aab"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/pat-aab.svg"
+      }
+    },
+    "pat-abc": {
+      "domain": "04_shapes_spatial",
+      "spoken_text": "ABC Pattern",
+      "audio": "assets/audio/items/04_shapes_spatial/pat-abc.wav",
+      "visual": {
+        "renderer": "procedural-shapes-spatial-v1",
+        "params": {
+          "id": "pat-abc"
+        },
+        "svg": "assets/visuals/04_shapes_spatial/pat-abc.svg"
       }
     },
     "color-red": {

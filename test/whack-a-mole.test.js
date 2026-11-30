@@ -42,11 +42,15 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   const gamesForInactive = launcher.getEligibleGames(manifest, ["01_letters"], 1);
   assert.strictEqual(gamesForInactive.length, 0, "Inactive domains must return no eligible games");
 
+  const gamesForShapes = launcher.getEligibleGames(manifest, ["04_shapes_spatial"], 1);
+  assert.strictEqual(gamesForShapes.length, 1, "Active 04_shapes_spatial domain must return whack-a-mole");
+  assert.strictEqual(gamesForShapes[0].id, "whack-a-mole");
+
   // Path B: Game -> Skills
   const skills = launcher.getEligibleSkills(manifest, "whack-a-mole");
   assert.deepStrictEqual(
     skills.domains.map((d) => d.id).sort(),
-    ["02_numbers_quantities", "05_colors_measurement"]
+    ["02_numbers_quantities", "04_shapes_spatial", "05_colors_measurement"]
   );
   assert.deepStrictEqual(skills.tiers, [1, 2, 3, 4]);
 
@@ -260,6 +264,9 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   const numbersCore = JSON.parse(
     fs.readFileSync(path.join(ROOT, "preschool-curriculum", "core", "02_numbers_quantities.json"), "utf8")
   );
+  const shapesCore = JSON.parse(
+    fs.readFileSync(path.join(ROOT, "preschool-curriculum", "core", "04_shapes_spatial.json"), "utf8")
+  );
   const colorsCore = JSON.parse(
     fs.readFileSync(path.join(ROOT, "preschool-curriculum", "core", "05_colors_measurement.json"), "utf8")
   );
@@ -269,14 +276,31 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
 
   const combined = [
     ...numbersCore.items.map((it) => Object.assign({}, it, { domain: "02_numbers_quantities" })),
+    ...shapesCore.items.map((it) => Object.assign({}, it, { domain: "04_shapes_spatial" })),
     ...colorsCore.items.map((it) => Object.assign({}, it, { domain: "05_colors_measurement" })),
   ];
   const tier1Items = engineMod.filterItemsForSession(
     combined,
-    ["02_numbers_quantities", "05_colors_measurement"],
+    ["02_numbers_quantities", "04_shapes_spatial", "05_colors_measurement"],
     1
   );
-  assert.ok(tier1Items.length >= 15, "Expected at least 15 Tier 1 Numbers & Colors items");
+  assert.ok(tier1Items.length >= 15, "Expected at least 15 Tier 1 Numbers, Shapes & Colors items");
+
+  const shapesTier1 = engineMod.filterItemsForSession(combined, ["04_shapes_spatial"], 1);
+  assert.ok(shapesTier1.length >= 5, "Expected at least 5 Tier 1 04_shapes_spatial items");
+  const shapesEng = engineMod.createWhackAMoleEngine({
+    items: shapesTier1,
+    tier: 1,
+    voiceMatcher,
+    roundTargetBops: 1,
+    rng: () => 0.1,
+  });
+  shapesEng.start(0);
+  shapesEng.tick(0);
+  const shapeMole = shapesEng.getState().activeMoles[0];
+  assert.ok(shapeMole, "Expected an active 04_shapes_spatial mole");
+  const shapeOut = shapesEng.handleUtterance(shapeMole.item.accepted_utterances[0], { nowMs: 200 });
+  assert.strictEqual(shapeOut.action, "bop");
 
   const eng = engineMod.createWhackAMoleEngine({
     items: tier1Items,

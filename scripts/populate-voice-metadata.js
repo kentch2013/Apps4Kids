@@ -333,6 +333,107 @@ function enrichColorsMeasurementItems(items) {
   }
 }
 
+const SHAPE_SPATIAL_SYNONYMS = {
+  "shape-2d-circle": ["circle"],
+  "shape-2d-square": ["square"],
+  "shape-2d-triangle": ["triangle"],
+  "shape-2d-rectangle": ["rectangle"],
+  "shape-2d-oval": ["oval"],
+  "shape-2d-diamond": ["diamond", "rhombus"],
+  "shape-2d-star": ["star"],
+  "shape-2d-heart": ["heart"],
+  "shape-2d-pentagon": ["pentagon"],
+  "shape-2d-hexagon": ["hexagon"],
+  "shape-2d-octagon": ["octagon"],
+  "shape-2d-trapezoid": ["trapezoid"],
+  "shape-2d-crescent": ["crescent", "moon"],
+  "shape-2d-semicircle": ["semicircle", "half circle"],
+  "shape-3d-sphere": ["sphere", "ball"],
+  "shape-3d-cube": ["cube", "box"],
+  "shape-3d-cone": ["cone"],
+  "shape-3d-cylinder": ["cylinder"],
+  "shape-3d-pyramid": ["pyramid"],
+  "shape-3d-rectangular-prism": ["rectangular prism", "prism"],
+  "spatial-above": ["above", "over"],
+  "spatial-below": ["below", "under"],
+  "spatial-beside": ["beside", "next to"],
+  "spatial-in-front": ["in front", "in front of"],
+  "spatial-behind": ["behind"],
+  "spatial-inside": ["inside", "in"],
+  "spatial-outside": ["outside", "out"],
+  "spatial-between": ["between"],
+  "spatial-on-top": ["on top", "on"],
+  "spatial-under": ["under", "underneath"],
+  "spatial-left": ["left", "on the left"],
+  "spatial-right": ["right", "on the right"],
+};
+
+const SHAPE_CONFUSABLE_PAIRS = [
+  ["shape-2d-circle", "shape-2d-oval"],
+  ["shape-2d-circle", "shape-3d-sphere"],
+  ["shape-2d-square", "shape-2d-rectangle"],
+  ["shape-2d-square", "shape-3d-cube"],
+  ["shape-2d-triangle", "shape-3d-pyramid"],
+  ["shape-2d-triangle", "shape-3d-cone"],
+  ["shape-2d-pentagon", "shape-2d-hexagon"],
+  ["shape-2d-hexagon", "shape-2d-octagon"],
+];
+
+function enrichShapesSpatialItems(items) {
+  const utteranceToIds = new Map();
+
+  for (const item of items) {
+    const rawLabel = String(item.label || "").trim();
+    if (
+      item.visual_type === "comparison_pair" ||
+      item.visual_type === "pattern_sequence" ||
+      /\bvs\.?\b|\band\b|\/|&/i.test(rawLabel)
+    ) {
+      item.voice_recall_mode = "guided_only";
+      item.accepted_utterances = [];
+    } else if (Object.prototype.hasOwnProperty.call(SHAPE_SPATIAL_SYNONYMS, item.id)) {
+      const syns = dedupe(SHAPE_SPATIAL_SYNONYMS[item.id]);
+      item.voice_recall_mode = syns.length > 1 ? "synonym_set" : "direct_word";
+      item.accepted_utterances = syns;
+    } else {
+      item.voice_recall_mode = "guided_only";
+      item.accepted_utterances = [];
+    }
+
+    for (const utt of item.accepted_utterances) {
+      if (!utteranceToIds.has(utt)) utteranceToIds.set(utt, []);
+      utteranceToIds.get(utt).push(item.id);
+    }
+  }
+
+  const confMap = new Map(items.map((it) => [it.id, new Set()]));
+  for (const ids of utteranceToIds.values()) {
+    if (ids.length > 1) {
+      for (const a of ids) {
+        for (const b of ids) {
+          if (a !== b) confMap.get(a).add(b);
+        }
+      }
+    }
+  }
+
+  for (const [a, b] of SHAPE_CONFUSABLE_PAIRS) {
+    if (confMap.has(a) && confMap.has(b)) {
+      confMap.get(a).add(b);
+      confMap.get(b).add(a);
+    }
+  }
+
+  for (const item of items) {
+    const refs = Array.from(confMap.get(item.id)).sort();
+    if (refs.length > 0) {
+      item.confusable_with = refs;
+    } else {
+      delete item.confusable_with;
+    }
+  }
+}
+
 function syncCoreToComprehensive(coreItems, compItems) {
   const coreById = new Map(coreItems.map((it) => [it.id, it]));
   let synced = 0;
@@ -356,6 +457,7 @@ function run(baseDir) {
 
   const files = [
     { name: "02_numbers_quantities.json", enrich: enrichNumbersItems },
+    { name: "04_shapes_spatial.json", enrich: enrichShapesSpatialItems },
     { name: "05_colors_measurement.json", enrich: enrichColorsMeasurementItems },
   ];
 

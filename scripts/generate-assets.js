@@ -13,18 +13,18 @@ const ASSETS_DIR = path.join(ROOT, "assets");
 const SAMPLE_RATE = 16000;
 
 const CANONICAL_DOMAINS = [
-  "01_letters_phonics",
+  "01_letters",
   "02_numbers_quantities",
-  "03_shapes_spatial",
-  "04_patterns_logic",
+  "03_symbols_icons",
+  "04_shapes_spatial",
   "05_colors_measurement",
-  "06_animals_nature",
-  "07_everyday_objects",
-  "08_emotions_social",
-  "09_time_weather_seasons",
+  "06_time_money",
+  "07_science_nature",
+  "08_social_community",
+  "09_emotions_everyday",
 ];
 
-const ACTIVE_DOMAINS = ["02_numbers_quantities", "05_colors_measurement"];
+const ACTIVE_DOMAINS = ["02_numbers_quantities", "04_shapes_spatial", "05_colors_measurement"];
 
 const PROMPT_DEFS = {
   hint_try_saying: "Try saying",
@@ -486,6 +486,89 @@ function buildColorOrMeasurementSvg(item) {
   };
 }
 
+function buildShapeOrSpatialSvg(item) {
+  const id = item.id || "";
+  const label = String(item.label || id).replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" }[c]));
+  const bg = '<rect width="240" height="240" rx="28" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="4"/>';
+  let body = "";
+
+  switch (id) {
+    case "shape-2d-circle":
+      body = '<circle cx="120" cy="120" r="64" fill="#3B82F6" stroke="#1E3A8A" stroke-width="5"/>';
+      break;
+    case "shape-2d-square":
+      body = '<rect x="56" y="56" width="128" height="128" rx="6" fill="#EF4444" stroke="#7F1D1D" stroke-width="5"/>';
+      break;
+    case "shape-2d-triangle":
+      body = '<polygon points="120,48 192,184 48,184" fill="#F59E0B" stroke="#78350F" stroke-width="5" stroke-linejoin="round"/>';
+      break;
+    case "shape-2d-rectangle":
+      body = '<rect x="36" y="72" width="168" height="96" rx="6" fill="#10B981" stroke="#064E3B" stroke-width="5"/>';
+      break;
+    case "shape-2d-oval":
+      body = '<ellipse cx="120" cy="120" rx="76" ry="48" fill="#8B5CF6" stroke="#4C1D95" stroke-width="5"/>';
+      break;
+    case "shape-2d-diamond":
+      body = '<polygon points="120,42 186,120 120,198 54,120" fill="#EC4899" stroke="#831843" stroke-width="5" stroke-linejoin="round"/>';
+      break;
+    case "shape-2d-star":
+      body = '<polygon points="120,40 142,92 198,96 154,132 168,188 120,156 72,188 86,132 42,96 98,92" fill="#FACC15" stroke="#854D0E" stroke-width="5" stroke-linejoin="round"/>';
+      break;
+    case "shape-2d-heart":
+      body = '<path d="M120 188 C120 188 46 138 46 88 C46 62 66 46 88 46 C104 46 116 56 120 68 C124 56 136 46 152 46 C174 46 194 62 194 88 C194 138 120 188 120 188 Z" fill="#F43F5E" stroke="#881337" stroke-width="5" stroke-linejoin="round"/>';
+      break;
+    case "shape-2d-pentagon":
+      body = '<polygon points="120,44 190,95 163,178 77,178 50,95" fill="#06B6D4" stroke="#164E63" stroke-width="5" stroke-linejoin="round"/>';
+      break;
+    case "shape-2d-hexagon":
+      body = '<polygon points="120,44 186,82 186,158 120,196 54,158 54,82" fill="#F97316" stroke="#7C2D12" stroke-width="5" stroke-linejoin="round"/>';
+      break;
+    case "shape-2d-octagon":
+      body = '<polygon points="88,46 152,46 194,88 194,152 152,194 88,194 46,152 46,88" fill="#DC2626" stroke="#7F1D1D" stroke-width="5" stroke-linejoin="round"/>';
+      break;
+    case "shape-2d-trapezoid":
+      body = '<polygon points="74,64 166,64 196,176 44,176" fill="#14B8A6" stroke="#134E4A" stroke-width="5" stroke-linejoin="round"/>';
+      break;
+    case "shape-2d-crescent":
+      body = '<path d="M148 48 A68 68 0 1 0 148 192 A52 52 0 1 1 148 48 Z" fill="#FBBF24" stroke="#78350F" stroke-width="5" stroke-linejoin="round"/>';
+      break;
+    case "shape-2d-semicircle":
+      body = '<path d="M48 152 A72 72 0 0 1 192 152 Z" fill="#6366F1" stroke="#312E81" stroke-width="5" stroke-linejoin="round"/>';
+      break;
+    case "shape-3d-sphere":
+      body = '<circle cx="120" cy="120" r="64" fill="#3B82F6" stroke="#1E3A8A" stroke-width="5"/><ellipse cx="100" cy="96" rx="22" ry="14" fill="#93C5FD" opacity="0.7"/>';
+      break;
+    case "shape-3d-cube":
+      body = '<polygon points="60,84 120,52 180,84 180,156 120,188 60,156" fill="#EF4444" stroke="#7F1D1D" stroke-width="5" stroke-linejoin="round"/><polyline points="60,84 120,116 180,84" fill="none" stroke="#7F1D1D" stroke-width="4"/><line x1="120" y1="116" x2="120" y2="188" stroke="#7F1D1D" stroke-width="4"/>';
+      break;
+    case "shape-3d-cone":
+      body = '<polygon points="120,44 176,166 64,166" fill="#F59E0B" stroke="#78350F" stroke-width="5" stroke-linejoin="round"/><ellipse cx="120" cy="166" rx="56" ry="18" fill="#D97706" stroke="#78350F" stroke-width="4"/>';
+      break;
+    case "shape-3d-cylinder":
+      body = '<rect x="68" y="68" width="104" height="104" fill="#10B981" stroke="#064E3B" stroke-width="5"/><ellipse cx="120" cy="68" rx="52" ry="16" fill="#34D399" stroke="#064E3B" stroke-width="4"/><ellipse cx="120" cy="172" rx="52" ry="16" fill="#059669" stroke="#064E3B" stroke-width="4"/>';
+      break;
+    case "shape-3d-pyramid":
+      body = '<polygon points="120,44 184,164 120,184 56,164" fill="#8B5CF6" stroke="#4C1D95" stroke-width="5" stroke-linejoin="round"/><line x1="120" y1="44" x2="120" y2="184" stroke="#4C1D95" stroke-width="4"/>';
+      break;
+    case "shape-3d-rectangular-prism":
+      body = '<polygon points="44,90 144,60 196,86 196,154 96,184 44,158" fill="#06B6D4" stroke="#164E63" stroke-width="5" stroke-linejoin="round"/><polyline points="44,90 96,116 196,86" fill="none" stroke="#164E63" stroke-width="4"/><line x1="96" y1="116" x2="96" y2="184" stroke="#164E63" stroke-width="4"/>';
+      break;
+    default:
+      if (id.startsWith("spatial-")) {
+        body = `<rect x="64" y="132" width="112" height="44" rx="8" fill="#94A3B8" stroke="#334155" stroke-width="4"/><circle cx="120" cy="84" r="28" fill="#F97316" stroke="#7C2D12" stroke-width="4"/><text x="120" y="212" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="700" fill="#1E293B">${label}</text>`;
+      } else {
+        body = `<circle cx="72" cy="120" r="24" fill="#3B82F6"/><rect x="108" y="96" width="44" height="44" rx="4" fill="#EF4444"/><circle cx="176" cy="120" r="24" fill="#3B82F6"/><text x="120" y="206" text-anchor="middle" font-family="sans-serif" font-size="16" font-weight="700" fill="#1E293B">${label}</text>`;
+      }
+      break;
+  }
+
+  return {
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="${label}">${bg}${body}</svg>`,
+    renderer: "procedural-shapes-spatial-v1",
+    params: { id },
+  };
+}
+
 function run() {
   const sfxDir = path.join(ASSETS_DIR, "audio", "sfx");
   const promptsDir = path.join(ASSETS_DIR, "audio", "prompts");
@@ -582,7 +665,9 @@ function run() {
       const visualSpec =
         domain === "02_numbers_quantities"
           ? buildNumberSvg(item)
-          : buildColorOrMeasurementSvg(item);
+          : domain === "04_shapes_spatial"
+            ? buildShapeOrSpatialSvg(item)
+            : buildColorOrMeasurementSvg(item);
       fs.writeFileSync(visualAbs, visualSpec.svg + "\n", "utf8");
 
       manifest.items[item.id] = {
