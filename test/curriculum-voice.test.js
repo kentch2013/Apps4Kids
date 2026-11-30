@@ -204,18 +204,24 @@ for (const mode of ["direct_word", "synonym_set", "confusable_phoneme", "guided_
   const coreNumbers = JSON.parse(
     fs.readFileSync(path.join(CURRICULUM_DIR, "core", "02_numbers_quantities.json"), "utf8")
   );
+  const coreShapes = JSON.parse(
+    fs.readFileSync(path.join(CURRICULUM_DIR, "core", "04_shapes_spatial.json"), "utf8")
+  );
   const coreColors = JSON.parse(
     fs.readFileSync(path.join(CURRICULUM_DIR, "core", "05_colors_measurement.json"), "utf8")
   );
   const compNumbers = JSON.parse(
     fs.readFileSync(path.join(CURRICULUM_DIR, "comprehensive", "02_numbers_quantities.json"), "utf8")
   );
+  const compShapes = JSON.parse(
+    fs.readFileSync(path.join(CURRICULUM_DIR, "comprehensive", "04_shapes_spatial.json"), "utf8")
+  );
   const compColors = JSON.parse(
     fs.readFileSync(path.join(CURRICULUM_DIR, "comprehensive", "05_colors_measurement.json"), "utf8")
   );
 
-  // Every item in the Numbers & Colors core vertical slice has voice metadata
-  for (const item of [...coreNumbers.items, ...coreColors.items]) {
+  // Every item in the Numbers, Shapes & Spatial, and Colors core vertical slice has voice metadata
+  for (const item of [...coreNumbers.items, ...coreShapes.items, ...coreColors.items]) {
     assert.ok(
       validator.VALID_VOICE_RECALL_MODES.has(item.voice_recall_mode),
       `Missing valid voice_recall_mode on ${item.id}`
@@ -232,20 +238,30 @@ for (const mode of ["direct_word", "synonym_set", "confusable_phoneme", "guided_
     assert.ok(allNumberUtterances.has(expected), `core/02_numbers_quantities.json missing Gate 0 utterance: ${expected}`);
   }
 
+  const allShapeUtterances = new Set(coreShapes.items.flatMap((it) => it.accepted_utterances || []));
+  for (const expected of ["circle", "square", "triangle", "rectangle", "star"]) {
+    assert.ok(allShapeUtterances.has(expected), `core/04_shapes_spatial.json missing expected shape utterance: ${expected}`);
+  }
+
   const allColorUtterances = new Set(coreColors.items.flatMap((it) => it.accepted_utterances || []));
   for (const expected of ["red", "read", "blue", "blew", "green", "yellow", "orange", "purple", "gray", "grey"]) {
     assert.ok(allColorUtterances.has(expected), `core/05_colors_measurement.json missing expected color utterance: ${expected}`);
   }
 
-  // Verify confusable_with links exist in core/02_numbers_quantities.json
+  // Verify confusable_with links exist in core/02_numbers_quantities.json and core/04_shapes_spatial.json
   const numbersWithConfusables = coreNumbers.items.filter(
     (it) => Array.isArray(it.confusable_with) && it.confusable_with.length > 0
   );
   assert.ok(numbersWithConfusables.length >= 10, "Expected confusable_with links across numbers/quantities items");
 
+  const shapesWithConfusables = coreShapes.items.filter(
+    (it) => Array.isArray(it.confusable_with) && it.confusable_with.length > 0
+  );
+  assert.ok(shapesWithConfusables.length >= 4, "Expected confusable_with links across shapes/spatial items");
+
   // Verify Core -> Comprehensive voice metadata parity for vertical slice
-  const compById = new Map([...compNumbers.items, ...compColors.items].map((it) => [it.id, it]));
-  for (const coreItem of [...coreNumbers.items, ...coreColors.items]) {
+  const compById = new Map([...compNumbers.items, ...compShapes.items, ...compColors.items].map((it) => [it.id, it]));
+  for (const coreItem of [...coreNumbers.items, ...coreShapes.items, ...coreColors.items]) {
     const compItem = compById.get(coreItem.id);
     assert.ok(compItem, `Missing comprehensive item for ${coreItem.id}`);
     assert.strictEqual(compItem.voice_recall_mode, coreItem.voice_recall_mode, `voice_recall_mode mismatch on ${coreItem.id}`);
