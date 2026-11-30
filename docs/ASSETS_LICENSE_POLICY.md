@@ -17,7 +17,7 @@ All runtime source code, speech models, illustrations, sound effects, and prerec
 - **Apache-2.0**
 - **BSD** (2-Clause or 3-Clause)
 - **ISC / Unlicense / Zlib** (permissive equivalents)
-- **CC-BY 4.0** (only when attribution is recorded in `assets/ATTRIBUTION.json` and no ShareAlike/NC/ND restriction applies)
+- **CC-BY 4.0** (only when attribution is recorded in `assets/ATTRIBUTION.json` and no ShareAlike/NC/ND restriction applies; prefer `CC0-1.0` or `Original` to avoid end-user attribution UI overhead — if any `CC-BY-4.0` asset is introduced, auto-generate a parent-gated Credits/Licenses screen directly from `assets/ATTRIBUTION.json`)
 
 ## 3. Disallowed Licenses (Hard Block)
 
@@ -60,15 +60,38 @@ Every third-party asset added under `assets/` (and optionally original assets fo
 | `title` | string | Human-readable asset title |
 | `author` | string | Creator or organization name (`"kentch2013"` for original assets) |
 | `source_url` | string | Canonical source URL (`"original"` for author-created assets) |
-| `license` | string | Exact SPDX identifier from Allowed Licenses (`CC0-1.0`, `MIT`, `Apache-2.0`, `BSD-3-Clause`, `CC-BY-4.0`, or `Original`) |
+| `license` | string | Exact SPDX identifier from Allowed Licenses (`CC0-1.0`, `MIT`, `Apache-2.0`, `BSD-2-Clause`, `BSD-3-Clause`, `ISC`, `0BSD`, `Unlicense`, `Zlib`, `CC-BY-4.0`, or `Original`) |
 | `license_url` | string | Canonical URL for the license text (or `"LICENSE"` for repo MIT) |
+| `creation_method` | string | Provenance category: `"original_human"`, `"third_party_permissive"`, `"offline_ai_assisted"`, or deterministic local PoC generators (`"procedural_pcm_synthesis"`, `"procedural_svg_generator"`, `"procedural_tone_fallback"`, `"offline_sapi_tts_poc_placeholder"`) |
+| `commercial_terms_verified` | boolean | Must be `true` for all shippable assets (mandatory `true` for `"offline_ai_assisted"`; `false` permitted only for temporary `"offline_sapi_tts_poc_placeholder"` browser PoC clips before App Store release) |
 | `notes` | string | Optional modification or provenance notes |
 
-## 5. Verification
+### Speech Engine vs. Pretrained Model Weight Dual-License Rules
 
-Run both deterministic repo validators before opening or merging any PR:
+Open-source offline speech engines (e.g., Vosk, Sherpa-ONNX) typically license their runtime code under `Apache-2.0`, while individual pretrained acoustic models or training corpora in their model zoos can carry stricter or non-commercial licenses (`CC-BY-NC`, `CC-BY-SA`, or research-only terms).
+
+Every bundled acoustic, VAD, or STT model entry in `assets/ATTRIBUTION.json` (flagged with `asset_type: "speech_model"` or stored under `assets/models/`) MUST explicitly record:
+
+- `engine_license`: permissive SPDX license of the speech runtime engine (e.g., `"Apache-2.0"`)
+- `model_weights_license`: permissive SPDX license of the specific pretrained model weights (e.g., `"Apache-2.0"`, `"CC0-1.0"`, `"MIT"`)
+- `source_url`: canonical upstream model distribution URL
+
+## 5. Runtime Offline Enforcement & Apple App Store Kids Category Checklist
+
+Permissive licensing alone does not guarantee zero runtime network calls or Apple App Store Kids Category approval. Before any App Store submission, verify:
+
+- **Strict Browser PoC CSP:** `web-poc/index.html` and `web-poc/spike-voice/index.html` enforce `default-src 'self'` and `connect-src 'self'`.
+- **Zero Hardcoded Runtime Network URLs:** Consumer bundles under `web-poc/` contain zero hardcoded `http://` or `https://` runtime fetch/asset URLs (verified statically by `scripts/validate-license-policy.js`).
+- **Parental Gates:** Any external link, settings screen, or future Credits/Licenses view sits behind a child-resistant parental gate.
+- **Zero Third-Party Analytics or Ad SDKs:** No telemetry, crash reporters, ad networks, or behavioral tracking SDKs are linked or bundled.
+- **Explicit Microphone Privacy String:** Native iOS builds declare a clear, child-appropriate `NSMicrophoneUsageDescription` explaining on-device offline speech gameplay with zero audio upload.
+
+## 6. Verification
+
+Run the deterministic repo compliance validators and unit tests before opening or merging any PR:
 
 ```bash
 node scripts/validate-curriculum.js
 node scripts/validate-license-policy.js
+node test/license-policy.test.js
 ```
