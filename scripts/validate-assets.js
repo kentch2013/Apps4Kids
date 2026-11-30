@@ -7,15 +7,15 @@ const path = require("path");
 const ROOT = path.resolve(__dirname, "..");
 
 const CANONICAL_DOMAINS = [
-  "01_letters_phonics",
+  "01_letters",
   "02_numbers_quantities",
-  "03_shapes_spatial",
-  "04_patterns_logic",
+  "03_symbols_icons",
+  "04_shapes_spatial",
   "05_colors_measurement",
-  "06_animals_nature",
-  "07_everyday_objects",
-  "08_emotions_social",
-  "09_time_weather_seasons",
+  "06_time_money",
+  "07_science_nature",
+  "08_social_community",
+  "09_emotions_everyday",
 ];
 
 const REQUIRED_SFX = ["bop", "pop_up", "duck_down", "round_win"];

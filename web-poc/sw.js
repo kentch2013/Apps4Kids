@@ -1,7 +1,7 @@
 "use strict";
 
 const CACHE_PREFIX = "apps4kids-webpoc-";
-const CACHE_NAME = "apps4kids-webpoc-v3";
+const CACHE_NAME = "apps4kids-webpoc-v4";
 const MANIFEST_URL = "../assets/manifest.json";
 const PRECACHE_ASSETS = [
   "./index.html",
@@ -23,6 +23,7 @@ const PRECACHE_ASSETS = [
   "./games/whack-a-mole/app.js",
   "../assets/manifest.json",
   "../preschool-curriculum/core/02_numbers_quantities.json",
+  "../preschool-curriculum/core/04_shapes_spatial.json",
   "../preschool-curriculum/core/05_colors_measurement.json",
 ];
 const OPTIONAL_VOSK_ASSETS = [
