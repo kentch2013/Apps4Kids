@@ -59,8 +59,19 @@
   "games": [
     {
       "id": "whack-a-mole",
-      "name": "Voice Whack-a-Mole",
-      "tagline": "Name any mole that pops up to bop it — 100% voice-only!",
+      "name": "Whack-a-Mole A",
+      "variant": "a",
+      "tagline": "Cute critters hold up the card right away — instant visibility!",
+      "entry": "./games/whack-a-mole/app.js",
+      "input_mode": "voice_only",
+      "supported_domains": ["02_numbers_quantities", "04_shapes_spatial", "05_colors_measurement"],
+      "supported_tiers": [1, 2, 3, 4]
+    },
+    {
+      "id": "whack-a-mole-b",
+      "name": "Whack-a-Mole B",
+      "variant": "b",
+      "tagline": "Two-beat pop-up: critter peeks out first, then hoists the card!",
       "entry": "./games/whack-a-mole/app.js",
       "input_mode": "voice_only",
       "supported_domains": ["02_numbers_quantities", "04_shapes_spatial", "05_colors_measurement"],

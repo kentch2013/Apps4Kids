@@ -85,6 +85,7 @@
     return {
       gameId: game.id,
       gameName: game.name,
+      variant: typeof game.variant === "string" ? game.variant : null,
       tier,
       domains,
       curriculumFiles: domains.map(function (id) {
