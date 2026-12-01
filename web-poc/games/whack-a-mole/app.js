@@ -63,6 +63,10 @@
   let engine = null;
   let tickTimer = null;
   let bopTimers = new Map();
+  let peekTimers = new Map();
+  const CRITTER_SPRITE_PREFIX = "../assets/visuals/critters/";
+  const PEEK_THEN_POP_MS = 460;
+  const BOP_REACTION_MS = 820;
   let audioCtx = null;
   let mediaStream = null;
   let captureNode = null;
@@ -86,11 +90,12 @@
     });
   }
 
-  const SW_CACHE_NAME = "apps4kids-webpoc-v8";
+  const SW_CACHE_NAME = "apps4kids-webpoc-v9";
   const REQUIRED_SHELL_URLS = [
     "./index.html",
     "./styles.css",
     "./launcher.js",
+    "./shared/critters.js",
     "./games/whack-a-mole/engine.js",
     "./games/whack-a-mole/critters.js",
     "./games/whack-a-mole/app.js",
@@ -134,6 +139,14 @@
         if (!entry) return;
         if (entry.audio) addRel(entry.audio);
         if (entry.visual && entry.visual.svg) addRel(entry.visual.svg);
+      });
+    }
+    if (manifest.critters && typeof manifest.critters === "object") {
+      Object.keys(manifest.critters).forEach(function (species) {
+        const entry = manifest.critters[species];
+        if (!entry) return;
+        if (entry.normal) addRel(entry.normal);
+        if (entry.bopped) addRel(entry.bopped);
       });
     }
     return urls;
@@ -490,10 +503,10 @@
       moleByHole.set(m.holeIndex, m);
     }
 
+    const variant = getActiveWhackVariant();
     const holes = els.moleGrid.querySelectorAll(".mole-hole");
     holes.forEach(function (holeEl, idx) {
       const mole = moleByHole.get(idx);
-      const slot = holeEl.querySelector(".mole-visual");
       const critterSlot = holeEl.querySelector(".mole-critter");
       if (mole) {
         if (bopTimers.has(idx)) {
@@ -501,32 +514,55 @@
           bopTimers.delete(idx);
           holeEl.classList.remove("bopped");
         }
+        const isNewSpawn = holeEl.getAttribute("data-item-id") !== mole.itemId;
         holeEl.classList.add("active");
         holeEl.classList.toggle("hinted", Boolean(mole.hinted));
         const asset = assetsManifest && assetsManifest.items && assetsManifest.items[mole.itemId];
         const src = asset && asset.visual ? "../" + asset.visual.svg : "";
-        if (slot.getAttribute("data-item-id") !== mole.itemId) {
-          slot.setAttribute("data-item-id", mole.itemId);
-          slot.innerHTML = "";
-          if (src) {
-            const img = document.createElement("img");
-            img.src = src;
-            img.alt = "";
-            slot.appendChild(img);
+        if (isNewSpawn) {
+          holeEl.setAttribute("data-item-id", mole.itemId);
+          if (peekTimers.has(idx)) {
+            clearTimeout(peekTimers.get(idx));
+            peekTimers.delete(idx);
           }
           if (critterSlot && Critters) {
             const species = Critters.pickCritterForMole(idx, mole.itemId);
             critterSlot.setAttribute("data-critter", species);
-            critterSlot.innerHTML = Critters.renderCritterSvg(species, { mood: "normal" });
+            critterSlot.setAttribute("data-item-src", src);
+            critterSlot.innerHTML = Critters.renderCritterMarkup(species, {
+              mood: "normal",
+              itemSvgSrc: src,
+              itemId: mole.itemId,
+              spritePrefix: CRITTER_SPRITE_PREFIX,
+            });
+          }
+          if (variant === "b") {
+            holeEl.classList.add("peeking");
+            holeEl.classList.remove("popped");
+            const pTimer = setTimeout(function () {
+              peekTimers.delete(idx);
+              if (holeEl.classList.contains("active") && !holeEl.classList.contains("bopped")) {
+                holeEl.classList.remove("peeking");
+                holeEl.classList.add("popped");
+              }
+            }, PEEK_THEN_POP_MS);
+            peekTimers.set(idx, pTimer);
+          } else {
+            holeEl.classList.remove("peeking");
+            holeEl.classList.add("popped");
           }
         }
       } else {
-        holeEl.classList.remove("active", "hinted");
-        slot.removeAttribute("data-item-id");
-        slot.innerHTML = "";
+        if (peekTimers.has(idx)) {
+          clearTimeout(peekTimers.get(idx));
+          peekTimers.delete(idx);
+        }
+        holeEl.classList.remove("active", "hinted", "peeking", "popped");
+        holeEl.removeAttribute("data-item-id");
         if (!bopTimers.has(idx) && critterSlot) {
           holeEl.classList.remove("bopped");
           critterSlot.removeAttribute("data-critter");
+          critterSlot.removeAttribute("data-item-src");
           critterSlot.innerHTML = "";
         }
       }
@@ -603,11 +639,17 @@
       clearTimeout(timerId);
     });
     bopTimers.clear();
+    peekTimers.forEach(function (timerId) {
+      clearTimeout(timerId);
+    });
+    peekTimers.clear();
     els.moleGrid.querySelectorAll(".mole-hole").forEach(function (holeEl) {
-      holeEl.classList.remove("bopped");
+      holeEl.classList.remove("bopped", "peeking", "popped");
+      holeEl.removeAttribute("data-item-id");
       const critterSlot = holeEl.querySelector(".mole-critter");
       if (critterSlot) {
         critterSlot.removeAttribute("data-critter");
+        critterSlot.removeAttribute("data-item-src");
         critterSlot.innerHTML = "";
       }
     });
@@ -618,14 +660,25 @@
     const idx = mole.holeIndex;
     const holeEl = els.moleGrid.querySelectorAll(".mole-hole")[idx];
     if (!holeEl) return;
+    if (peekTimers.has(idx)) {
+      clearTimeout(peekTimers.get(idx));
+      peekTimers.delete(idx);
+    }
     if (bopTimers.has(idx)) {
       clearTimeout(bopTimers.get(idx));
     }
+    holeEl.classList.remove("peeking");
     const critterSlot = holeEl.querySelector(".mole-critter");
     if (critterSlot && Critters) {
       const species =
         critterSlot.getAttribute("data-critter") || Critters.pickCritterForMole(idx, mole.itemId);
-      critterSlot.innerHTML = Critters.renderCritterSvg(species, { mood: "bopped" });
+      const itemSrc = critterSlot.getAttribute("data-item-src") || "";
+      critterSlot.innerHTML = Critters.renderCritterMarkup(species, {
+        mood: "bopped",
+        itemSvgSrc: itemSrc,
+        itemId: mole.itemId,
+        spritePrefix: CRITTER_SPRITE_PREFIX,
+      });
     }
     holeEl.classList.add("bopped");
     const timerId = setTimeout(function () {
@@ -633,9 +686,10 @@
       holeEl.classList.remove("bopped");
       if (!holeEl.classList.contains("active") && critterSlot) {
         critterSlot.removeAttribute("data-critter");
+        critterSlot.removeAttribute("data-item-src");
         critterSlot.innerHTML = "";
       }
-    }, 360);
+    }, BOP_REACTION_MS);
     bopTimers.set(idx, timerId);
   }
 
@@ -998,6 +1052,10 @@
   async function init() {
     registerServiceWorker();
 
+    if (Critters && typeof Critters.preloadCritterSprites === "function") {
+      Critters.preloadCritterSprites(CRITTER_SPRITE_PREFIX);
+    }
+
     els.moleGrid.innerHTML = "";
     const dirtHtml = Critters ? Critters.renderDirtHoleSvg() : "";
     for (let i = 0; i < EngineMod.HOLE_COUNT; i++) {
@@ -1005,7 +1063,7 @@
       hole.className = "mole-hole";
       hole.setAttribute("data-hole-index", String(i));
       hole.innerHTML =
-        '<div class="mole-stage"><div class="mole-critter"></div><div class="mole-visual"></div></div>' +
+        '<div class="mole-stage"><div class="mole-critter"></div></div>' +
         '<div class="mole-mound">' + dirtHtml + "</div>";
       els.moleGrid.appendChild(hole);
     }

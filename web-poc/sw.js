@@ -1,7 +1,7 @@
 "use strict";
 
 const CACHE_PREFIX = "apps4kids-webpoc-";
-const CACHE_NAME = "apps4kids-webpoc-v8";
+const CACHE_NAME = "apps4kids-webpoc-v9";
 const MANIFEST_URL = "../assets/manifest.json";
 const PRECACHE_ASSETS = [
   "./index.html",
@@ -10,6 +10,7 @@ const PRECACHE_ASSETS = [
   "./games.manifest.json",
   "./launcher.js",
   "./shared/voice-matcher.js",
+  "./shared/critters.js",
   "./spike-voice/index.html",
   "./spike-voice/styles.css",
   "./spike-voice/manifest.webmanifest",
@@ -78,6 +79,14 @@ function extractManifestAssetUrls(manifest, prefix) {
       if (!entry) return;
       if (entry.audio) addRel(entry.audio);
       if (entry.visual && entry.visual.svg) addRel(entry.visual.svg);
+    });
+  }
+  if (manifest.critters && typeof manifest.critters === "object") {
+    Object.keys(manifest.critters).forEach(function (species) {
+      const entry = manifest.critters[species];
+      if (!entry) return;
+      if (entry.normal) addRel(entry.normal);
+      if (entry.bopped) addRel(entry.bopped);
     });
   }
   return urls;

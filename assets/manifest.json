@@ -1772,5 +1772,47 @@
         "svg": "assets/visuals/05_colors_measurement/meas-high-low.svg"
       }
     }
+  },
+  "critters": {
+    "bunny": {
+      "normal": "assets/visuals/critters/bunny_normal.webp",
+      "bopped": "assets/visuals/critters/bunny_bopped.webp"
+    },
+    "bear": {
+      "normal": "assets/visuals/critters/bear_normal.webp",
+      "bopped": "assets/visuals/critters/bear_bopped.webp"
+    },
+    "fox": {
+      "normal": "assets/visuals/critters/fox_normal.webp",
+      "bopped": "assets/visuals/critters/fox_bopped.webp"
+    },
+    "puppy": {
+      "normal": "assets/visuals/critters/puppy_normal.webp",
+      "bopped": "assets/visuals/critters/puppy_bopped.webp"
+    },
+    "kitten": {
+      "normal": "assets/visuals/critters/kitten_normal.webp",
+      "bopped": "assets/visuals/critters/kitten_bopped.webp"
+    },
+    "frog": {
+      "normal": "assets/visuals/critters/frog_normal.webp",
+      "bopped": "assets/visuals/critters/frog_bopped.webp"
+    },
+    "hedgehog": {
+      "normal": "assets/visuals/critters/hedgehog_normal.webp",
+      "bopped": "assets/visuals/critters/hedgehog_bopped.webp"
+    },
+    "panda": {
+      "normal": "assets/visuals/critters/panda_normal.webp",
+      "bopped": "assets/visuals/critters/panda_bopped.webp"
+    },
+    "chipmunk": {
+      "normal": "assets/visuals/critters/chipmunk_normal.webp",
+      "bopped": "assets/visuals/critters/chipmunk_bopped.webp"
+    },
+    "mole": {
+      "normal": "assets/visuals/critters/mole_normal.webp",
+      "bopped": "assets/visuals/critters/mole_bopped.webp"
+    }
   }
 }

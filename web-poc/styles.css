@@ -323,66 +323,62 @@ html, body {
   position: absolute;
   bottom: -2px;
   left: 50%;
-  width: 72%;
-  max-width: 120px;
+  width: 84%;
+  max-width: 150px;
+  height: 92%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
   transform: translate(-50%, 115%);
-  transition: transform 180ms ease-out;
+  transform-origin: bottom center;
+  transition: transform 210ms cubic-bezier(0.22, 1.18, 0.36, 1);
   pointer-events: none;
   user-select: none;
   z-index: 1;
+}
+.critter-figure {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
+}
+.critter-sprite {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
 }
 .mole-critter .critter-svg {
   display: block;
   width: 100%;
   height: auto;
 }
-.mole-visual {
-  position: relative;
-  width: 78%;
-  height: 66%;
-  margin-bottom: 18%;
-  padding: 4px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.94);
-  border: 2px solid #cbd5e1;
-  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.14);
+.critter-belly-slot {
+  position: absolute;
+  left: 50%;
+  bottom: var(--belly-bottom, 7%);
+  width: var(--belly-width, 35%);
+  aspect-ratio: 1 / 1;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
   justify-content: center;
-  transform: translateY(155%);
-  transition: transform 180ms ease-out, opacity 140ms ease-out;
-  opacity: 0;
+  pointer-events: none;
+  user-select: none;
   z-index: 2;
 }
-/* Variant A: critter peeks behind/below holding up the card immediately */
-.mole-grid.variant-a .mole-hole.active .mole-critter {
-  transform: translate(-50%, 6%);
-  transition: transform 180ms ease-out 0ms;
-}
-.mole-grid.variant-a .mole-hole.active .mole-visual {
-  transform: translateY(0%);
-  opacity: 1;
-  transition: transform 180ms ease-out 0ms, opacity 120ms ease-out 0ms;
-}
-/* Variant B: two-beat animation — critter pops up first, then hoists the card */
-.mole-grid.variant-b .mole-hole.active .mole-critter {
-  transform: translate(-50%, 2%);
-  transition: transform 170ms cubic-bezier(0.22, 1.25, 0.36, 1) 0ms;
-}
-.mole-grid.variant-b .mole-hole.active .mole-visual {
-  transform: translateY(0%);
-  opacity: 1;
-  transition: transform 210ms cubic-bezier(0.22, 1.28, 0.36, 1) 150ms, opacity 140ms ease-out 130ms;
-}
-/* Playful bop reaction: happy starry critter bounce then quick pop-down */
-.mole-hole.bopped .mole-critter {
-  transform: translate(-50%, 16%) scale(1.06);
-  transition: transform 160ms ease-out;
-}
-.mole-hole.bopped .mole-visual {
-  transform: translateY(155%) scale(0.85);
-  opacity: 0;
-  transition: transform 140ms ease-in, opacity 120ms ease-in;
+.mole-visual {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 .mole-visual img {
   width: 100%;
@@ -390,6 +386,81 @@ html, body {
   object-fit: contain;
   pointer-events: none;
   user-select: none;
+}
+.dizzy-halo {
+  position: absolute;
+  top: -6%;
+  left: 50%;
+  width: 78%;
+  aspect-ratio: 2.4 / 1;
+  transform: translateX(-50%);
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  z-index: 3;
+}
+.dizzy-stars-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Variant A: full head + torso pop immediately exposing belly symbol */
+.mole-grid.variant-a .mole-hole.active .mole-critter {
+  transform: translate(-50%, 4%);
+  transition: transform 200ms cubic-bezier(0.22, 1.18, 0.36, 1) 0ms;
+}
+/* Variant B: two-beat Peek-then-Pop — Beat 1 peeks head/ears (~460ms), Beat 2 raises full torso */
+.mole-grid.variant-b .mole-hole.active.peeking .mole-critter {
+  transform: translate(-50%, 48%);
+  transition: transform 190ms ease-out 0ms;
+}
+.mole-grid.variant-b .mole-hole.active.popped .mole-critter,
+.mole-grid.variant-b .mole-hole.active:not(.peeking) .mole-critter {
+  transform: translate(-50%, 4%);
+  transition: transform 220ms cubic-bezier(0.22, 1.24, 0.36, 1) 0ms;
+}
+/* Bopped reaction (both variants): dizzy squash + side-to-side wobble + 3-star orbiting halo */
+@keyframes bopSquish {
+  0% {
+    transform: translate(-50%, 4%) scale(1.08, 0.88) rotate(0deg);
+  }
+  16% {
+    transform: translate(-50%, 6%) scale(0.96, 1.05) rotate(-10deg);
+  }
+  34% {
+    transform: translate(-50%, 5%) scale(1.03, 0.96) rotate(9deg);
+  }
+  52% {
+    transform: translate(-50%, 5%) scale(0.98, 1.02) rotate(-7deg);
+  }
+  68% {
+    transform: translate(-50%, 5%) scale(1.01, 0.99) rotate(5deg);
+  }
+  84% {
+    transform: translate(-50%, 4%) scale(1, 1) rotate(-2.5deg);
+  }
+  100% {
+    transform: translate(-50%, 4%) scale(1, 1) rotate(0deg);
+  }
+}
+@keyframes dizzyOrbit {
+  0% {
+    transform: translateX(-50%) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translateX(-50%) rotate(180deg) scale(1.06);
+  }
+  100% {
+    transform: translateX(-50%) rotate(360deg) scale(1);
+  }
+}
+.mole-hole.bopped .mole-critter {
+  transform: translate(-50%, 4%);
+  animation: bopSquish 760ms ease-out both;
+}
+.mole-hole.bopped .dizzy-halo {
+  opacity: 1;
+  animation: dizzyOrbit 820ms linear infinite;
 }
 .mole-mound {
   position: relative;
