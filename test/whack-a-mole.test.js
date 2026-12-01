@@ -29,10 +29,10 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
 
   // Path A: Skill -> Games
   const gamesForNumbers = launcher.getEligibleGames(manifest, ["02_numbers_quantities"], 1);
-  assert.strictEqual(gamesForNumbers.length, 2, "Active Numbers domain must return both games");
+  assert.strictEqual(gamesForNumbers.length, 3, "Active Numbers domain must return Whack-a-Mole A, Whack-a-Mole B, and Stepping Stones");
   assert.deepStrictEqual(
     gamesForNumbers.map((g) => g.id).sort(),
-    ["stepping-stones", "whack-a-mole"]
+    ["stepping-stones", "whack-a-mole", "whack-a-mole-b"]
   );
 
   const gamesForBoth = launcher.getEligibleGames(
@@ -40,16 +40,16 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     ["02_numbers_quantities", "05_colors_measurement"],
     2
   );
-  assert.strictEqual(gamesForBoth.length, 2, "Numbers + Colors must return both games");
+  assert.strictEqual(gamesForBoth.length, 3, "Numbers + Colors must return all 3 active game entries");
 
   const gamesForInactive = launcher.getEligibleGames(manifest, ["01_letters"], 1);
   assert.strictEqual(gamesForInactive.length, 0, "Inactive domains must return no eligible games");
 
   const gamesForShapes = launcher.getEligibleGames(manifest, ["04_shapes_spatial"], 1);
-  assert.strictEqual(gamesForShapes.length, 2, "Active 04_shapes_spatial domain must return both games");
+  assert.strictEqual(gamesForShapes.length, 3, "Active 04_shapes_spatial domain must return all 3 active game entries");
   assert.deepStrictEqual(
     gamesForShapes.map((g) => g.id).sort(),
-    ["stepping-stones", "whack-a-mole"]
+    ["stepping-stones", "whack-a-mole", "whack-a-mole-b"]
   );
 
   // Path B: Game -> Skills
@@ -545,6 +545,86 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   );
 }
 
+// 13. Batch 6 Whack-a-Mole A & B critter hole visuals & unified engine reuse
+{
+  const manifest = JSON.parse(fs.readFileSync(path.join(WEB_POC_DIR, "games.manifest.json"), "utf8"));
+  const gameA = manifest.games.find((g) => g.id === "whack-a-mole");
+  const gameB = manifest.games.find((g) => g.id === "whack-a-mole-b");
+  assert.ok(gameA, "games.manifest.json must include whack-a-mole (Variant A)");
+  assert.ok(gameB, "games.manifest.json must include whack-a-mole-b (Variant B)");
+  assert.strictEqual(gameA.name, "Whack-a-Mole A", "whack-a-mole must be titled Whack-a-Mole A");
+  assert.strictEqual(gameB.name, "Whack-a-Mole B", "whack-a-mole-b must be titled Whack-a-Mole B");
+  assert.strictEqual(gameA.variant, "a", "whack-a-mole must declare variant: 'a'");
+  assert.strictEqual(gameB.variant, "b", "whack-a-mole-b must declare variant: 'b'");
+  assert.strictEqual(
+    gameA.entry,
+    gameB.entry,
+    "Whack-a-Mole A and B must share the exact same app.js entry point"
+  );
+
+  const cfgA = launcher.buildSessionConfig(manifest, {
+    gameId: "whack-a-mole",
+    domains: ["02_numbers_quantities"],
+    tier: 1,
+  });
+  const cfgB = launcher.buildSessionConfig(manifest, {
+    gameId: "whack-a-mole-b",
+    domains: ["02_numbers_quantities"],
+    tier: 1,
+  });
+  assert.strictEqual(cfgA.variant, "a", "buildSessionConfig must propagate variant 'a'");
+  assert.strictEqual(cfgB.variant, "b", "buildSessionConfig must propagate variant 'b'");
+
+  const crittersPath = path.join(WEB_POC_DIR, "games", "whack-a-mole", "critters.js");
+  assert.ok(fs.existsSync(crittersPath), "Missing web-poc/games/whack-a-mole/critters.js");
+  const crittersSrc = fs.readFileSync(crittersPath, "utf8");
+  assert.strictEqual(
+    crittersSrc.match(/https?:\/\/[^\s"'`<>]+/i),
+    null,
+    "critters.js must contain zero external URLs"
+  );
+
+  const critters = require(crittersPath);
+  assert.ok(Array.isArray(critters.CRITTER_SPECIES) && critters.CRITTER_SPECIES.length >= 3, "Must provide at least 3 critter species");
+  assert.strictEqual(critters.normalizeVariant("b"), "b");
+  assert.strictEqual(critters.normalizeVariant("whack-a-mole-b"), "b");
+  assert.strictEqual(critters.normalizeVariant("whack-a-mole"), "a");
+
+  // Deterministic mix across holes
+  const picked = new Set();
+  for (let i = 0; i < 6; i++) {
+    picked.add(critters.pickCritterForMole(i, "color-red"));
+  }
+  assert.ok(picked.size >= 3, "Critter picker must produce a mix of critters across holes");
+
+  for (const species of critters.CRITTER_SPECIES) {
+    const normalSvg = critters.renderCritterSvg(species, { mood: "normal" });
+    assert.ok(normalSvg.includes("<svg") && normalSvg.includes(`data-critter="${species}"`), `Normal SVG missing data-critter for ${species}`);
+    assert.ok(normalSvg.includes('data-mood="normal"'), `Normal SVG missing data-mood="normal" for ${species}`);
+    const boppedSvg = critters.renderCritterSvg(species, { mood: "bopped" });
+    assert.ok(boppedSvg.includes('data-mood="bopped"'), `Bopped SVG missing data-mood="bopped" for ${species}`);
+  }
+
+  const dirtSvg = critters.renderDirtHoleSvg();
+  assert.ok(dirtSvg.includes("<svg") && dirtSvg.includes('data-dirt-hole="true"'), "renderDirtHoleSvg must return styled dirt hole SVG");
+
+  const pocHtml = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
+  assert.ok(pocHtml.includes("./games/whack-a-mole/critters.js"), "web-poc/index.html must load critters.js");
+
+  const pocCss = fs.readFileSync(path.join(WEB_POC_DIR, "styles.css"), "utf8");
+  assert.ok(pocCss.includes(".mole-grid.variant-a"), "web-poc/styles.css must define .mole-grid.variant-a styling");
+  assert.ok(pocCss.includes(".mole-grid.variant-b"), "web-poc/styles.css must define .mole-grid.variant-b two-beat styling");
+  assert.ok(pocCss.includes(".mole-hole.bopped"), "web-poc/styles.css must define .mole-hole.bopped reaction styling");
+
+  const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
+  assert.ok(whackApp.includes("Apps4KidsCritters"), "whack-a-mole/app.js must use shared Apps4KidsCritters helper");
+  assert.ok(whackApp.includes("triggerBopReaction"), "whack-a-mole/app.js must trigger playful bop reaction");
+  assert.ok(whackApp.includes("variant-"), "whack-a-mole/app.js must apply A/B variant class to #moleGrid");
+
+  const swSrc = fs.readFileSync(path.join(WEB_POC_DIR, "sw.js"), "utf8");
+  assert.ok(swSrc.includes("./games/whack-a-mole/critters.js"), "web-poc/sw.js must precache ./games/whack-a-mole/critters.js");
+}
+
 console.log(
-  "WHACK-A-MOLE POC TESTS PASSED | Launcher, anti-confusion spawner, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW, >=44px mobile touch targets / compact fold, VAD/session lifecycle guards, and ARIA tab / disclosure indicator verified."
+  "WHACK-A-MOLE POC TESTS PASSED | Launcher, anti-confusion spawner, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW, >=44px mobile touch targets / compact fold, VAD/session lifecycle guards, ARIA tab / disclosure indicator, and Whack-a-Mole A/B critter hole visuals verified."
 );
