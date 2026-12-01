@@ -546,9 +546,11 @@
       "spoken_text": "six",
       "audio": "assets/audio/items/02_numbers_quantities/qty-fingers-6.wav",
       "visual": {
-        "renderer": "programmatic_fingers",
+        "renderer": "programmatic_domino",
         "params": {
-          "value": 6
+          "value": 6,
+          "left": 3,
+          "right": 3
         },
         "svg": "assets/visuals/02_numbers_quantities/qty-fingers-6.svg"
       }
@@ -558,9 +560,11 @@
       "spoken_text": "seven",
       "audio": "assets/audio/items/02_numbers_quantities/qty-fingers-7.wav",
       "visual": {
-        "renderer": "programmatic_fingers",
+        "renderer": "programmatic_domino",
         "params": {
-          "value": 7
+          "value": 7,
+          "left": 4,
+          "right": 3
         },
         "svg": "assets/visuals/02_numbers_quantities/qty-fingers-7.svg"
       }
@@ -570,9 +574,11 @@
       "spoken_text": "eight",
       "audio": "assets/audio/items/02_numbers_quantities/qty-fingers-8.wav",
       "visual": {
-        "renderer": "programmatic_fingers",
+        "renderer": "programmatic_domino",
         "params": {
-          "value": 8
+          "value": 8,
+          "left": 4,
+          "right": 4
         },
         "svg": "assets/visuals/02_numbers_quantities/qty-fingers-8.svg"
       }
@@ -582,9 +588,11 @@
       "spoken_text": "nine",
       "audio": "assets/audio/items/02_numbers_quantities/qty-fingers-9.wav",
       "visual": {
-        "renderer": "programmatic_fingers",
+        "renderer": "programmatic_domino",
         "params": {
-          "value": 9
+          "value": 9,
+          "left": 5,
+          "right": 4
         },
         "svg": "assets/visuals/02_numbers_quantities/qty-fingers-9.svg"
       }
@@ -594,9 +602,11 @@
       "spoken_text": "ten",
       "audio": "assets/audio/items/02_numbers_quantities/qty-fingers-10.wav",
       "visual": {
-        "renderer": "programmatic_fingers",
+        "renderer": "programmatic_domino",
         "params": {
-          "value": 10
+          "value": 10,
+          "left": 5,
+          "right": 5
         },
         "svg": "assets/visuals/02_numbers_quantities/qty-fingers-10.svg"
       }

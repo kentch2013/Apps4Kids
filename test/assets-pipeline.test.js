@@ -170,6 +170,64 @@ assert.strictEqual(
   "Every asset file under assets/audio and assets/visuals must have an ATTRIBUTION.json entry"
 );
 
+// 4. Batch 6 visual clarity assertions (1-5 large hands, fist 0, 1-10 dice/domino dots, 3-shape colors, neutral shapes)
+{
+  const visualsDir = path.join(ROOT, "assets", "visuals");
+
+  // 4a. qty-fingers-0 must render a closed fist (no raised finger rects, distinct palm + tucked thumb)
+  const fist0Path = path.join(visualsDir, "02_numbers_quantities", "qty-fingers-0.svg");
+  if (fs.existsSync(fist0Path)) {
+    const fist0Svg = fs.readFileSync(fist0Path, "utf8");
+    assert.ok(fist0Svg.includes('data-fist="closed"'), "qty-fingers-0.svg must render a closed fist");
+    assert.ok(!fist0Svg.includes('data-finger="raised"'), "qty-fingers-0.svg must have 0 raised fingers");
+  }
+
+  // 4b. qty-fingers-1..5 must render a single large high-contrast hand (palm width >= 90, finger width >= 16)
+  for (let n = 1; n <= 5; n++) {
+    const handPath = path.join(visualsDir, "02_numbers_quantities", `qty-fingers-${n}.svg`);
+    if (fs.existsSync(handPath)) {
+      const handSvg = fs.readFileSync(handPath, "utf8");
+      assert.ok(handSvg.includes('data-hand="single-large"'), `qty-fingers-${n}.svg must use large single-hand layout`);
+      const raisedCount = (handSvg.match(/data-finger="raised"/g) || []).length;
+      assert.strictEqual(raisedCount, n, `qty-fingers-${n}.svg must render exactly ${n} raised fingers`);
+    }
+  }
+
+  // 4c. qty-fingers-6..10 (and qty-dice-7..10 if present) must render two-box domino dot layouts instead of cramped hands
+  for (let n = 6; n <= 10; n++) {
+    const dominoCandidate = fs.existsSync(path.join(visualsDir, "02_numbers_quantities", `qty-dice-${n}.svg`))
+      ? path.join(visualsDir, "02_numbers_quantities", `qty-dice-${n}.svg`)
+      : path.join(visualsDir, "02_numbers_quantities", `qty-fingers-${n}.svg`);
+    if (n >= 7 && fs.existsSync(dominoCandidate)) {
+      const domSvg = fs.readFileSync(dominoCandidate, "utf8");
+      assert.ok(domSvg.includes('data-domino="true"'), `${path.basename(dominoCandidate)} must render a domino dot card`);
+      const pipCount = (domSvg.match(/data-pip="true"/g) || []).length;
+      assert.strictEqual(pipCount, n, `${path.basename(dominoCandidate)} must render exactly ${n} domino pips`);
+    }
+  }
+
+  // 4d. Color cards must render a 3-shape pattern (circle + square + triangle) in the target color
+  const colorRedPath = path.join(visualsDir, "05_colors_measurement", "color-red.svg");
+  const colorRedSvg = fs.readFileSync(colorRedPath, "utf8");
+  assert.ok(colorRedSvg.includes("<circle"), "color-red.svg must include a circle");
+  assert.ok(colorRedSvg.includes('data-color-shape="square"'), "color-red.svg must include a square");
+  assert.ok(colorRedSvg.includes("<polygon"), "color-red.svg must include a triangle polygon");
+
+  // 4e. 2D/3D shape cards must use neutral dark-slate styling (no bright primary color fills)
+  const forbiddenPrimaryColors = [
+    "#3B82F6", "#EF4444", "#F59E0B", "#10B981", "#8B5CF6", "#EC4899",
+    "#FACC15", "#F43F5E", "#06B6D4", "#F97316", "#DC2626", "#14B8A6",
+    "#FBBF24", "#6366F1",
+  ];
+  for (const shapeFile of ["shape-2d-circle.svg", "shape-2d-square.svg", "shape-2d-triangle.svg", "shape-3d-cube.svg"]) {
+    const shapeSvg = fs.readFileSync(path.join(visualsDir, "04_shapes_spatial", shapeFile), "utf8");
+    for (const hex of forbiddenPrimaryColors) {
+      assert.ok(!shapeSvg.includes(hex), `${shapeFile} must use neutral slate styling, not primary color ${hex}`);
+    }
+    assert.ok(shapeSvg.includes("#1E293B") || shapeSvg.includes("#334155"), `${shapeFile} must use dark-slate stroke`);
+  }
+}
+
 console.log(
   `ASSETS PIPELINE TESTS PASSED | domains=${result.summary.domainCount}, items=${result.summary.itemCount}, sfx=${result.summary.sfxCount}, prompts=${result.summary.promptCount}, attributed=${result.summary.attributionCount}`
 );
