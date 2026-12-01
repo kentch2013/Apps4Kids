@@ -274,4 +274,122 @@ assert.strictEqual(/https?:\/\//i.test(engineSrc), false, "engine.js must contai
 assert.strictEqual(/\bdocument\./.test(engineSrc), false, "engine.js must not reference document.");
 assert.strictEqual(/\bwindow\./.test(engineSrc), false, "engine.js must not reference window.");
 
-console.log("STEPPING STONES ENGINE TESTS PASSED | domains=3 tiers=1..4");
+// 8. Multi-Game Launcher, Stepping-Stones UI Controller, HTML/CSS & Offline SW Wiring (Issue #42)
+{
+  const WEB_POC_DIR = path.join(ROOT, "web-poc");
+  const APP_PATH = path.join(WEB_POC_DIR, "games", "stepping-stones", "app.js");
+  assert.ok(fs.existsSync(APP_PATH), "Missing web-poc/games/stepping-stones/app.js");
+
+  const launcher = require(path.join(WEB_POC_DIR, "launcher.js"));
+  const manifest = JSON.parse(fs.readFileSync(path.join(WEB_POC_DIR, "games.manifest.json"), "utf8"));
+  const trailGame = manifest.games.find((g) => g.id === "stepping-stones");
+  assert.ok(trailGame, "games.manifest.json must register stepping-stones");
+  assert.strictEqual(trailGame.entry, "./games/stepping-stones/app.js");
+  assert.strictEqual(trailGame.input_mode, "voice_only");
+  assert.deepStrictEqual(
+    trailGame.supported_domains.slice().sort(),
+    ["02_numbers_quantities", "04_shapes_spatial", "05_colors_measurement"]
+  );
+  assert.deepStrictEqual(trailGame.supported_tiers, [1, 2, 3, 4]);
+
+  const sessionCfg = launcher.buildSessionConfig(manifest, {
+    gameId: "stepping-stones",
+    domains: ["02_numbers_quantities", "04_shapes_spatial"],
+    tier: 2,
+  });
+  assert.strictEqual(sessionCfg.gameId, "stepping-stones");
+  assert.strictEqual(sessionCfg.tier, 2);
+  assert.deepStrictEqual(sessionCfg.domains, ["02_numbers_quantities", "04_shapes_spatial"]);
+
+  const appMod = require(APP_PATH);
+  assert.strictEqual(typeof appMod.createController, "function", "stepping-stones/app.js must export createController");
+  assert.strictEqual(typeof appMod.computeMaxStars, "function", "stepping-stones/app.js must export computeMaxStars");
+
+  const sfxPlayed = [];
+  const hintsPlayed = [];
+  let winInfo = null;
+  let stopCalled = false;
+  let gated = false;
+
+  const ctrl = appMod.createController({
+    engineMod,
+    voiceMatcher,
+    boardEl: null,
+    dryRunBarEl: null,
+    getAssetsManifest: () => ({ items: {} }),
+    getRecognizer: () => null,
+    isPromptMicGated: () => gated,
+    renderStars: () => {},
+    setMicIndicator: () => {},
+    playSfx: (k) => sfxPlayed.push(k),
+    playHintSequence: (seq) => hintsPlayed.push(seq),
+    onRoundWin: (stars, maxStars) => {
+      winInfo = { stars, maxStars };
+    },
+    onStopCommand: () => {
+      stopCalled = true;
+    },
+  });
+
+  const taggedItems = [
+    ...numbersItems.map((it) => Object.assign({}, it, { domain: "02_numbers_quantities" })),
+    ...shapesItems.map((it) => Object.assign({}, it, { domain: "04_shapes_spatial" })),
+  ];
+  const createdEngine = ctrl.createEngineForSession(taggedItems, sessionCfg, { seed: 4242 });
+  assert.ok(createdEngine, "createEngineForSession must return an engine instance");
+  ctrl.startRound(1000);
+
+  // Prompt mic-gating blocks utterance forwarding
+  gated = true;
+  const gatedOut = ctrl.handleUtterance("one", 1100);
+  assert.strictEqual(gatedOut.action, "ignored_mic_gated");
+  gated = false;
+
+  // Muddy splash triggers duck_down without advancing row
+  const row0 = ctrl.getEngine().getCurrentRow();
+  const muddy = row0.stones.find((s) => s.kind === "muddy");
+  assert.ok(muddy, "Tier 2 row 0 must include a muddy stone");
+  const splashOut = ctrl.handleUtterance(muddy.item.accepted_utterances[0], 1200);
+  assert.strictEqual(splashOut.action, "splash");
+  assert.ok(sfxPlayed.includes("duck_down"), "Muddy splash must play duck_down SFX");
+
+  // Complete all rows to trigger onRoundWin
+  let now = 1500;
+  while (ctrl.getEngine().getState().status === "playing") {
+    const r = ctrl.getEngine().getCurrentRow();
+    const target = r.stones.find((s) => s.kind !== "muddy");
+    ctrl.handleUtterance(target.item.accepted_utterances[0], now);
+    now += 500;
+  }
+  assert.ok(sfxPlayed.includes("bop"), "Safe/bonus step must play bop SFX");
+  assert.ok(winInfo && winInfo.stars >= 4 && winInfo.maxStars >= winInfo.stars, "Round completion must invoke onRoundWin with stars");
+
+  // Idle tick hint + stop command
+  ctrl.startRound(10000);
+  const idleEvs = ctrl.handleTick(10000 + TIER_CONFIG[2].idleHintMs);
+  assert.strictEqual(idleEvs.length, 1);
+  assert.strictEqual(hintsPlayed.length, 1);
+  ctrl.finishHintPlayback(10000 + TIER_CONFIG[2].idleHintMs + 1000);
+  ctrl.handleUtterance("stop", 30000);
+  assert.strictEqual(stopCalled, true, "Stop voice command must invoke onStopCommand");
+
+  // Static HTML, CSS, and app.js offline/wiring invariants
+  const html = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
+  assert.ok(html.includes('id="trailBoard"'), "web-poc/index.html must include #trailBoard");
+  assert.ok(html.includes("./games/stepping-stones/engine.js"), "web-poc/index.html must load stepping-stones/engine.js");
+  assert.ok(html.includes("./games/stepping-stones/app.js"), "web-poc/index.html must load stepping-stones/app.js");
+
+  const css = fs.readFileSync(path.join(WEB_POC_DIR, "styles.css"), "utf8");
+  assert.ok(css.includes(".trail-board"), "web-poc/styles.css must define .trail-board styles");
+  assert.ok(css.includes(".trail-row"), "web-poc/styles.css must define .trail-row styles");
+  assert.ok(css.includes(".trail-stone"), "web-poc/styles.css must define .trail-stone styles");
+
+  const appSrc = fs.readFileSync(APP_PATH, "utf8");
+  assert.strictEqual(/https?:\/\//i.test(appSrc), false, "stepping-stones/app.js must contain zero external URLs");
+  assert.ok(
+    appSrc.includes("filterItemsForSession(") && appSrc.includes("domains"),
+    "stepping-stones/app.js must pass explicit sessionConfig.domains to filterItemsForSession()"
+  );
+}
+
+console.log("STEPPING STONES ENGINE & UI WIRING TESTS PASSED | domains=3 tiers=1..4");

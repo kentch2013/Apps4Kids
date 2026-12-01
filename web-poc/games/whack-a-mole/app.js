@@ -3,6 +3,8 @@
 
   const Launcher = window.Apps4KidsLauncher;
   const EngineMod = window.Apps4KidsWhackAMoleEngine;
+  const SteppingStonesEngineMod = window.Apps4KidsSteppingStonesEngine;
+  const SteppingStonesApp = window.Apps4KidsSteppingStonesApp;
   const VoiceMatcher = window.Apps4KidsVoiceMatcher;
   const Cal = window.Apps4KidsCalibration;
   const Resampler = window.Apps4KidsResampler;
@@ -37,6 +39,7 @@
     starBar: document.getElementById("starBar"),
     micIndicator: document.getElementById("micIndicator"),
     moleGrid: document.getElementById("moleGrid"),
+    trailBoard: document.getElementById("trailBoard"),
     parentExitBtn: document.getElementById("parentExitBtn"),
     gameDryRunBar: document.getElementById("gameDryRunBar"),
 
@@ -54,6 +57,8 @@
   let selectedTier = 1;
   let selectedGameId = "whack-a-mole";
 
+  let activeSessionConfig = null;
+  let steppingStonesCtrl = null;
   let engine = null;
   let tickTimer = null;
   let audioCtx = null;
@@ -79,13 +84,15 @@
     });
   }
 
-  const SW_CACHE_NAME = "apps4kids-webpoc-v4";
+  const SW_CACHE_NAME = "apps4kids-webpoc-v5";
   const REQUIRED_SHELL_URLS = [
     "./index.html",
     "./styles.css",
     "./launcher.js",
     "./games/whack-a-mole/engine.js",
     "./games/whack-a-mole/app.js",
+    "./games/stepping-stones/engine.js",
+    "./games/stepping-stones/app.js",
     "./spike-voice/index.html",
   ];
   const OPTIONAL_VOSK_URLS = [
@@ -381,6 +388,14 @@
       return;
     }
 
+    if (
+      !gamesToShow.some(function (g) {
+        return g.id === selectedGameId;
+      })
+    ) {
+      selectedGameId = gamesToShow[0].id;
+    }
+
     for (const game of gamesToShow) {
       const card = document.createElement("button");
       card.type = "button";
@@ -406,7 +421,56 @@
     }
   }
 
+  function isSteppingStonesActive() {
+    return selectedGameId === "stepping-stones" && Boolean(steppingStonesCtrl);
+  }
+
+  function ensureSteppingStonesController() {
+    if (steppingStonesCtrl || !SteppingStonesApp || !SteppingStonesEngineMod) {
+      return steppingStonesCtrl;
+    }
+    steppingStonesCtrl = SteppingStonesApp.createController({
+      engineMod: SteppingStonesEngineMod,
+      voiceMatcher: VoiceMatcher,
+      boardEl: els.trailBoard,
+      dryRunBarEl: els.gameDryRunBar,
+      getAssetsManifest: function () {
+        return assetsManifest;
+      },
+      getRecognizer: function () {
+        return recognizer;
+      },
+      isPromptMicGated: function () {
+        return promptMicGated;
+      },
+      renderStars: function (filled, total) {
+        renderStars(els.starBar, filled, total);
+      },
+      setMicIndicator: function (isGated) {
+        els.micIndicator.className = "mic-pill " + (isGated ? "gated" : "listening");
+        els.micIndicator.setAttribute(
+          "aria-label",
+          isGated ? "Playing hint" : "Listening for child voice"
+        );
+      },
+      playSfx: playSfx,
+      playHintSequence: playHintSequence,
+      onRoundWin: function (starsEarned, maxStars) {
+        finishRoundWin(starsEarned, maxStars);
+      },
+      onStopCommand: function () {
+        teardownSession();
+        showScreen("setup");
+      },
+    });
+    return steppingStonesCtrl;
+  }
+
   function renderBoard() {
+    if (isSteppingStonesActive()) {
+      steppingStonesCtrl.renderBoard();
+      return;
+    }
     if (!engine) return;
     const state = engine.getState();
     const isGated = Boolean(state.micGated || promptMicGated);
@@ -493,6 +557,10 @@
 
     if (voicePhase === "playing" && engine) {
       if (promptMicGated) return;
+      if (isSteppingStonesActive()) {
+        steppingStonesCtrl.handleUtterance(text, Date.now());
+        return;
+      }
       const res = engine.handleUtterance(text, { nowMs: Date.now() });
       if (res.action === "bop") {
         playSfx("bop");
@@ -514,12 +582,21 @@
     const myToken = sessionToken;
     voicePhase = "playing";
     promptMicGated = false;
+    const trailActive = isSteppingStonesActive();
+    els.moleGrid.hidden = trailActive;
+    if (els.trailBoard) {
+      els.trailBoard.hidden = !trailActive;
+    }
     showScreen("game");
-    engine.start(Date.now());
-    const initEvents = engine.tick(Date.now());
-    initEvents.forEach(function (ev) {
-      if (ev.sfx) playSfx(ev.sfx);
-    });
+    if (trailActive) {
+      steppingStonesCtrl.startRound(Date.now());
+    } else {
+      engine.start(Date.now());
+      const initEvents = engine.tick(Date.now());
+      initEvents.forEach(function (ev) {
+        if (ev.sfx) playSfx(ev.sfx);
+      });
+    }
     if (assetsManifest && assetsManifest.prompts && assetsManifest.prompts.round_start) {
       promptMicGated = true;
       renderBoard();
@@ -535,6 +612,10 @@
     if (tickTimer) clearInterval(tickTimer);
     tickTimer = setInterval(function () {
       if (!engine || voicePhase !== "playing") return;
+      if (isSteppingStonesActive()) {
+        steppingStonesCtrl.handleTick(Date.now());
+        return;
+      }
       const events = engine.tick(Date.now());
       if (events.length > 0) {
         events.forEach(function (ev) {
@@ -545,7 +626,7 @@
     }, 250);
   }
 
-  function finishRoundWin() {
+  function finishRoundWin(customFilled, customTotal) {
     if (tickTimer) {
       clearInterval(tickTimer);
       tickTimer = null;
@@ -563,7 +644,9 @@
     }
     playSfx("round_win");
     const st = engine.getState();
-    renderStars(els.winStars, st.bops, st.roundTargetBops);
+    const filled = typeof customFilled === "number" ? customFilled : st.bops;
+    const total = typeof customTotal === "number" ? customTotal : st.roundTargetBops;
+    renderStars(els.winStars, filled, total);
     showScreen("win");
   }
 
@@ -613,6 +696,10 @@
       els.calibError.textContent = "";
       els.calibError.hidden = true;
     }
+    if (steppingStonesCtrl) {
+      steppingStonesCtrl.reset();
+    }
+    engine = null;
     els.calibDryRunBar.hidden = true;
     els.gameDryRunBar.hidden = true;
   }
@@ -697,19 +784,34 @@
     }
     els.calibPrompt.textContent = "Unlocking microphone...";
 
+    const sessionCfg =
+      activeSessionConfig ||
+      Launcher.buildSessionConfig(gamesManifest, {
+        gameId: selectedGameId,
+        domains: selectedDomains,
+        tier: selectedTier,
+      });
     const sessionItems = [];
-    for (const domId of selectedDomains) {
+    for (const domId of sessionCfg.domains) {
       const items = curriculumByDomain[domId] || [];
       for (const it of items) {
         sessionItems.push(Object.assign({}, it, { domain: domId }));
       }
     }
-    const filtered = EngineMod.filterItemsForSession(sessionItems, selectedDomains, selectedTier);
-    engine = EngineMod.createWhackAMoleEngine({
-      items: filtered,
-      tier: selectedTier,
-      voiceMatcher: VoiceMatcher,
-    });
+    if (sessionCfg.gameId === "stepping-stones" && ensureSteppingStonesController()) {
+      engine = steppingStonesCtrl.createEngineForSession(sessionItems, sessionCfg);
+    } else {
+      const filtered = EngineMod.filterItemsForSession(
+        sessionItems,
+        sessionCfg.domains,
+        sessionCfg.tier
+      );
+      engine = EngineMod.createWhackAMoleEngine({
+        items: filtered,
+        tier: sessionCfg.tier,
+        voiceMatcher: VoiceMatcher,
+      });
+    }
 
     const grammar = Array.from(new Set(engine.getGrammar().concat(Cal.STAGE_B_WORDS)));
 
@@ -862,7 +964,7 @@
   });
   els.startSetupBtn.addEventListener("click", function () {
     try {
-      Launcher.buildSessionConfig(gamesManifest, {
+      activeSessionConfig = Launcher.buildSessionConfig(gamesManifest, {
         gameId: selectedGameId,
         domains: selectedDomains,
         tier: selectedTier,

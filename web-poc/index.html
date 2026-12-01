@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <!-- 'unsafe-eval' and blob: worker-src are required specifically by the local vosk-browser Emscripten bundle in this offline web PoC and will be removed when migrating to native iOS/WKWebView. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self'; worker-src 'self' blob:;" />
-  <title>Apps4Kids — Voice Whack-a-Mole PoC</title>
+  <title>Apps4Kids — Voice Learning Games PoC</title>
   <link rel="icon" href="data:," />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="stylesheet" href="./styles.css" />
@@ -80,6 +80,7 @@
       </header>
 
       <div id="moleGrid" class="mole-grid" aria-label="Whack-a-Mole play board"></div>
+      <div id="trailBoard" class="trail-board" aria-label="Stepping-Stone Trail play board" hidden></div>
       <div id="gameDryRunBar" class="sim-bar" hidden></div>
     </section>
 
@@ -101,6 +102,8 @@
   <script src="./shared/voice-matcher.js"></script>
   <script src="./launcher.js"></script>
   <script src="./games/whack-a-mole/engine.js"></script>
+  <script src="./games/stepping-stones/engine.js"></script>
+  <script src="./games/stepping-stones/app.js"></script>
   <script src="./games/whack-a-mole/app.js"></script>
 </body>
 </html>
