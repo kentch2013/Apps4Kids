@@ -294,8 +294,40 @@ function buildNumberSvg(item) {
     };
   }
 
+  const renderDominoCard = (n) => {
+    const leftCount = Math.ceil(n / 2);
+    const rightCount = Math.floor(n / 2);
+    const halfPipOffsets = {
+      1: [[0, 0]],
+      2: [[-22, -22], [22, 22]],
+      3: [[-22, -22], [0, 0], [22, 22]],
+      4: [[-22, -22], [22, -22], [-22, 22], [22, 22]],
+      5: [[-22, -22], [22, -22], [0, 0], [-22, 22], [22, 22]],
+      6: [[-22, -24], [22, -24], [-22, 0], [22, 0], [-22, 24], [22, 24]],
+    };
+    const renderHalf = (cx, cy, count) =>
+      (halfPipOffsets[count] || [])
+        .map(([dx, dy]) => `  <circle data-pip="true" cx="${cx + dx}" cy="${cy + dy}" r="10" fill="#1E293B"/>`)
+        .join("\n");
+    return {
+      renderer: "programmatic_domino",
+      params: { value: n, left: leftCount, right: rightCount },
+      svg: [
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" data-domino="true">',
+        '  <rect x="18" y="54" width="204" height="132" rx="26" fill="#FFFFFF" stroke="#1E293B" stroke-width="9"/>',
+        '  <line x1="120" y1="68" x2="120" y2="172" stroke="#1E293B" stroke-width="6" stroke-linecap="round"/>',
+        renderHalf(69, 120, leftCount),
+        renderHalf(171, 120, rightCount),
+        "</svg>",
+      ].join("\n"),
+    };
+  };
+
   if (id.startsWith("qty-dice-")) {
-    const n = Math.max(1, Math.min(6, extractTrailingInt(id)));
+    const n = Math.max(1, Math.min(10, extractTrailingInt(id)));
+    if (n >= 7) {
+      return renderDominoCard(n);
+    }
     const pipCoords = {
       1: [[120, 120]],
       2: [[74, 74], [166, 166]],
@@ -305,7 +337,7 @@ function buildNumberSvg(item) {
       6: [[74, 68], [166, 68], [74, 120], [166, 120], [74, 172], [166, 172]],
     }[n];
     const pips = pipCoords
-      .map(([cx, cy]) => `  <circle cx="${cx}" cy="${cy}" r="18" fill="#1E293B"/>`)
+      .map(([cx, cy]) => `  <circle data-pip="true" cx="${cx}" cy="${cy}" r="19" fill="#1E293B"/>`)
       .join("\n");
     return {
       renderer: "programmatic_dice",
@@ -383,29 +415,61 @@ function buildNumberSvg(item) {
 
   if (id.startsWith("qty-fingers-")) {
     const n = extractTrailingInt(id);
-    const leftCount = Math.min(5, n);
-    const rightCount = Math.max(0, n - 5);
-    const drawHand = (cx, count) => {
-      const parts = [
-        `  <rect x="${cx - 34}" y="122" width="68" height="66" rx="22" fill="#FDBA74" stroke="#9A3412" stroke-width="5"/>`,
-      ];
-      for (let f = 0; f < count; f++) {
-        const fx = cx - 28 + f * 14;
-        const fh = f === 0 ? 34 : 52;
-        const fy = 124 - fh;
-        parts.push(`  <rect x="${fx}" y="${fy}" width="11" height="${fh + 8}" rx="5" fill="#FDBA74" stroke="#9A3412" stroke-width="4"/>`);
-      }
-      return parts.join("\n");
-    };
-    const hands =
-      n <= 5 ? drawHand(120, leftCount) : `${drawHand(72, leftCount)}\n${drawHand(168, rightCount)}`;
+    if (n >= 6) {
+      return renderDominoCard(Math.min(10, n));
+    }
+    if (n === 0) {
+      const fistParts = [
+        '  <g data-fist="closed">',
+        '    <rect x="68" y="96" width="104" height="92" rx="32" fill="#FDBA74" stroke="#9A3412" stroke-width="6"/>',
+        '    <rect x="74" y="88" width="22" height="32" rx="10" fill="#FDBA74" stroke="#9A3412" stroke-width="5"/>',
+        '    <rect x="98" y="84" width="22" height="36" rx="10" fill="#FDBA74" stroke="#9A3412" stroke-width="5"/>',
+        '    <rect x="122" y="84" width="22" height="36" rx="10" fill="#FDBA74" stroke="#9A3412" stroke-width="5"/>',
+        '    <rect x="146" y="88" width="22" height="32" rx="10" fill="#FDBA74" stroke="#9A3412" stroke-width="5"/>',
+        '    <rect x="72" y="124" width="64" height="26" rx="13" fill="#FED7AA" stroke="#9A3412" stroke-width="5"/>',
+        '  </g>',
+      ].join("\n");
+      return {
+        renderer: "programmatic_fingers",
+        params: { value: 0 },
+        svg: [
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">',
+          '  <rect x="16" y="16" width="208" height="208" rx="32" fill="#EFF6FF" stroke="#93C5FD" stroke-width="6"/>',
+          fistParts,
+          "</svg>",
+        ].join("\n"),
+      };
+    }
+
+    const fingerX = [80, 102, 124, 146];
+    const fingerH = [72, 82, 78, 66];
+    const uprightCount = Math.min(4, n);
+    const hasThumb = n === 5;
+    const parts = ['  <g data-hand="single-large">'];
+    if (hasThumb) {
+      parts.push(
+        '    <rect data-finger="raised" x="42" y="114" width="20" height="54" rx="10" transform="rotate(-34 52 141)" fill="#FDBA74" stroke="#9A3412" stroke-width="5"/>'
+      );
+    }
+    for (let f = 0; f < uprightCount; f++) {
+      const fx = fingerX[f];
+      const fh = fingerH[f];
+      const fy = 132 - fh;
+      parts.push(
+        `    <rect data-finger="raised" x="${fx}" y="${fy}" width="18" height="${fh + 12}" rx="9" fill="#FDBA74" stroke="#9A3412" stroke-width="5"/>`
+      );
+    }
+    parts.push(
+      '    <rect x="72" y="128" width="98" height="72" rx="28" fill="#FDBA74" stroke="#9A3412" stroke-width="6"/>'
+    );
+    parts.push("  </g>");
     return {
       renderer: "programmatic_fingers",
       params: { value: n },
       svg: [
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">',
         '  <rect x="16" y="16" width="208" height="208" rx="32" fill="#EFF6FF" stroke="#93C5FD" stroke-width="6"/>',
-        hands,
+        parts.join("\n"),
         "</svg>",
       ].join("\n"),
     };
@@ -442,8 +506,9 @@ function buildColorOrMeasurementSvg(item) {
       svg: [
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">',
         '  <rect x="16" y="16" width="208" height="208" rx="36" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="6"/>',
-        `  <circle cx="120" cy="120" r="76" fill="${hex}" stroke="${stroke}" stroke-width="10"/>`,
-        '  <circle cx="94" cy="92" r="18" fill="#FFFFFF" fill-opacity="0.35"/>',
+        `  <circle data-color-shape="circle" cx="76" cy="82" r="34" fill="${hex}" stroke="${stroke}" stroke-width="7"/>`,
+        `  <rect data-color-shape="square" x="132" y="48" width="66" height="66" rx="8" fill="${hex}" stroke="${stroke}" stroke-width="7"/>`,
+        `  <polygon data-color-shape="triangle" points="120,124 174,202 66,202" fill="${hex}" stroke="${stroke}" stroke-width="7" stroke-linejoin="round"/>`,
         "</svg>",
       ].join("\n"),
     };
@@ -494,64 +559,64 @@ function buildShapeOrSpatialSvg(item) {
 
   switch (id) {
     case "shape-2d-circle":
-      body = '<circle cx="120" cy="120" r="64" fill="#3B82F6" stroke="#1E3A8A" stroke-width="5"/>';
+      body = '<circle cx="120" cy="120" r="64" fill="#CBD5E1" stroke="#1E293B" stroke-width="6"/>';
       break;
     case "shape-2d-square":
-      body = '<rect x="56" y="56" width="128" height="128" rx="6" fill="#EF4444" stroke="#7F1D1D" stroke-width="5"/>';
+      body = '<rect x="56" y="56" width="128" height="128" rx="6" fill="#CBD5E1" stroke="#1E293B" stroke-width="6"/>';
       break;
     case "shape-2d-triangle":
-      body = '<polygon points="120,48 192,184 48,184" fill="#F59E0B" stroke="#78350F" stroke-width="5" stroke-linejoin="round"/>';
+      body = '<polygon points="120,48 192,184 48,184" fill="#CBD5E1" stroke="#1E293B" stroke-width="6" stroke-linejoin="round"/>';
       break;
     case "shape-2d-rectangle":
-      body = '<rect x="36" y="72" width="168" height="96" rx="6" fill="#10B981" stroke="#064E3B" stroke-width="5"/>';
+      body = '<rect x="36" y="72" width="168" height="96" rx="6" fill="#CBD5E1" stroke="#1E293B" stroke-width="6"/>';
       break;
     case "shape-2d-oval":
-      body = '<ellipse cx="120" cy="120" rx="76" ry="48" fill="#8B5CF6" stroke="#4C1D95" stroke-width="5"/>';
+      body = '<ellipse cx="120" cy="120" rx="76" ry="48" fill="#CBD5E1" stroke="#1E293B" stroke-width="6"/>';
       break;
     case "shape-2d-diamond":
-      body = '<polygon points="120,42 186,120 120,198 54,120" fill="#EC4899" stroke="#831843" stroke-width="5" stroke-linejoin="round"/>';
+      body = '<polygon points="120,42 186,120 120,198 54,120" fill="#CBD5E1" stroke="#1E293B" stroke-width="6" stroke-linejoin="round"/>';
       break;
     case "shape-2d-star":
-      body = '<polygon points="120,40 142,92 198,96 154,132 168,188 120,156 72,188 86,132 42,96 98,92" fill="#FACC15" stroke="#854D0E" stroke-width="5" stroke-linejoin="round"/>';
+      body = '<polygon points="120,40 142,92 198,96 154,132 168,188 120,156 72,188 86,132 42,96 98,92" fill="#CBD5E1" stroke="#1E293B" stroke-width="6" stroke-linejoin="round"/>';
       break;
     case "shape-2d-heart":
-      body = '<path d="M120 188 C120 188 46 138 46 88 C46 62 66 46 88 46 C104 46 116 56 120 68 C124 56 136 46 152 46 C174 46 194 62 194 88 C194 138 120 188 120 188 Z" fill="#F43F5E" stroke="#881337" stroke-width="5" stroke-linejoin="round"/>';
+      body = '<path d="M120 188 C120 188 46 138 46 88 C46 62 66 46 88 46 C104 46 116 56 120 68 C124 56 136 46 152 46 C174 46 194 62 194 88 C194 138 120 188 120 188 Z" fill="#CBD5E1" stroke="#1E293B" stroke-width="6" stroke-linejoin="round"/>';
       break;
     case "shape-2d-pentagon":
-      body = '<polygon points="120,44 190,95 163,178 77,178 50,95" fill="#06B6D4" stroke="#164E63" stroke-width="5" stroke-linejoin="round"/>';
+      body = '<polygon points="120,44 190,95 163,178 77,178 50,95" fill="#CBD5E1" stroke="#1E293B" stroke-width="6" stroke-linejoin="round"/>';
       break;
     case "shape-2d-hexagon":
-      body = '<polygon points="120,44 186,82 186,158 120,196 54,158 54,82" fill="#F97316" stroke="#7C2D12" stroke-width="5" stroke-linejoin="round"/>';
+      body = '<polygon points="120,44 186,82 186,158 120,196 54,158 54,82" fill="#CBD5E1" stroke="#1E293B" stroke-width="6" stroke-linejoin="round"/>';
       break;
     case "shape-2d-octagon":
-      body = '<polygon points="88,46 152,46 194,88 194,152 152,194 88,194 46,152 46,88" fill="#DC2626" stroke="#7F1D1D" stroke-width="5" stroke-linejoin="round"/>';
+      body = '<polygon points="88,46 152,46 194,88 194,152 152,194 88,194 46,152 46,88" fill="#CBD5E1" stroke="#1E293B" stroke-width="6" stroke-linejoin="round"/>';
       break;
     case "shape-2d-trapezoid":
-      body = '<polygon points="74,64 166,64 196,176 44,176" fill="#14B8A6" stroke="#134E4A" stroke-width="5" stroke-linejoin="round"/>';
+      body = '<polygon points="74,64 166,64 196,176 44,176" fill="#CBD5E1" stroke="#1E293B" stroke-width="6" stroke-linejoin="round"/>';
       break;
     case "shape-2d-crescent":
-      body = '<path d="M148 48 A68 68 0 1 0 148 192 A52 52 0 1 1 148 48 Z" fill="#FBBF24" stroke="#78350F" stroke-width="5" stroke-linejoin="round"/>';
+      body = '<path d="M148 48 A68 68 0 1 0 148 192 A52 52 0 1 1 148 48 Z" fill="#CBD5E1" stroke="#1E293B" stroke-width="6" stroke-linejoin="round"/>';
       break;
     case "shape-2d-semicircle":
-      body = '<path d="M48 152 A72 72 0 0 1 192 152 Z" fill="#6366F1" stroke="#312E81" stroke-width="5" stroke-linejoin="round"/>';
+      body = '<path d="M48 152 A72 72 0 0 1 192 152 Z" fill="#CBD5E1" stroke="#1E293B" stroke-width="6" stroke-linejoin="round"/>';
       break;
     case "shape-3d-sphere":
-      body = '<circle cx="120" cy="120" r="64" fill="#3B82F6" stroke="#1E3A8A" stroke-width="5"/><ellipse cx="100" cy="96" rx="22" ry="14" fill="#93C5FD" opacity="0.7"/>';
+      body = '<circle cx="120" cy="120" r="64" fill="#CBD5E1" stroke="#1E293B" stroke-width="6"/><ellipse cx="100" cy="96" rx="22" ry="14" fill="#F1F5F9" opacity="0.8"/>';
       break;
     case "shape-3d-cube":
-      body = '<polygon points="60,84 120,52 180,84 180,156 120,188 60,156" fill="#EF4444" stroke="#7F1D1D" stroke-width="5" stroke-linejoin="round"/><polyline points="60,84 120,116 180,84" fill="none" stroke="#7F1D1D" stroke-width="4"/><line x1="120" y1="116" x2="120" y2="188" stroke="#7F1D1D" stroke-width="4"/>';
+      body = '<polygon points="60,84 120,52 180,84 180,156 120,188 60,156" fill="#CBD5E1" stroke="#1E293B" stroke-width="6" stroke-linejoin="round"/><polyline points="60,84 120,116 180,84" fill="none" stroke="#1E293B" stroke-width="5"/><line x1="120" y1="116" x2="120" y2="188" stroke="#1E293B" stroke-width="5"/>';
       break;
     case "shape-3d-cone":
-      body = '<polygon points="120,44 176,166 64,166" fill="#F59E0B" stroke="#78350F" stroke-width="5" stroke-linejoin="round"/><ellipse cx="120" cy="166" rx="56" ry="18" fill="#D97706" stroke="#78350F" stroke-width="4"/>';
+      body = '<polygon points="120,44 176,166 64,166" fill="#CBD5E1" stroke="#1E293B" stroke-width="6" stroke-linejoin="round"/><ellipse cx="120" cy="166" rx="56" ry="18" fill="#94A3B8" stroke="#1E293B" stroke-width="5"/>';
       break;
     case "shape-3d-cylinder":
-      body = '<rect x="68" y="68" width="104" height="104" fill="#10B981" stroke="#064E3B" stroke-width="5"/><ellipse cx="120" cy="68" rx="52" ry="16" fill="#34D399" stroke="#064E3B" stroke-width="4"/><ellipse cx="120" cy="172" rx="52" ry="16" fill="#059669" stroke="#064E3B" stroke-width="4"/>';
+      body = '<rect x="68" y="68" width="104" height="104" fill="#CBD5E1" stroke="#1E293B" stroke-width="6"/><ellipse cx="120" cy="68" rx="52" ry="16" fill="#E2E8F0" stroke="#1E293B" stroke-width="5"/><ellipse cx="120" cy="172" rx="52" ry="16" fill="#94A3B8" stroke="#1E293B" stroke-width="5"/>';
       break;
     case "shape-3d-pyramid":
-      body = '<polygon points="120,44 184,164 120,184 56,164" fill="#8B5CF6" stroke="#4C1D95" stroke-width="5" stroke-linejoin="round"/><line x1="120" y1="44" x2="120" y2="184" stroke="#4C1D95" stroke-width="4"/>';
+      body = '<polygon points="120,44 184,164 120,184 56,164" fill="#CBD5E1" stroke="#1E293B" stroke-width="6" stroke-linejoin="round"/><line x1="120" y1="44" x2="120" y2="184" stroke="#1E293B" stroke-width="5"/>';
       break;
     case "shape-3d-rectangular-prism":
-      body = '<polygon points="44,90 144,60 196,86 196,154 96,184 44,158" fill="#06B6D4" stroke="#164E63" stroke-width="5" stroke-linejoin="round"/><polyline points="44,90 96,116 196,86" fill="none" stroke="#164E63" stroke-width="4"/><line x1="96" y1="116" x2="96" y2="184" stroke="#164E63" stroke-width="4"/>';
+      body = '<polygon points="44,90 144,60 196,86 196,154 96,184 44,158" fill="#CBD5E1" stroke="#1E293B" stroke-width="6" stroke-linejoin="round"/><polyline points="44,90 96,116 196,86" fill="none" stroke="#1E293B" stroke-width="5"/><line x1="96" y1="116" x2="96" y2="184" stroke="#1E293B" stroke-width="5"/>';
       break;
     default:
       if (id.startsWith("spatial-")) {

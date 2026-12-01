@@ -84,7 +84,7 @@
     });
   }
 
-  const SW_CACHE_NAME = "apps4kids-webpoc-v5";
+  const SW_CACHE_NAME = "apps4kids-webpoc-v6";
   const REQUIRED_SHELL_URLS = [
     "./index.html",
     "./styles.css",
