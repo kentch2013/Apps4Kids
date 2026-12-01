@@ -115,7 +115,7 @@
     const allowedDomains =
       Array.isArray(domains) && domains.length > 0
         ? new Set(domains.map(normalizeDomainKey))
-        : new Set(SUPPORTED_DOMAINS);
+        : new Set(SUPPORTED_DOMAINS.map(normalizeDomainKey));
     const maxTier = Number(tier) || 1;
 
     return items.filter((item) => {

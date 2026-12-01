@@ -392,4 +392,48 @@ assert.strictEqual(/\bwindow\./.test(engineSrc), false, "engine.js must not refe
   );
 }
 
+// 9. Stepping Stones Polish & Cleanup Regressions (Issue #51)
+{
+  const allActiveItems = SUPPORTED_DOMAINS.flatMap((d) => loadDomainItems(d));
+  const explicitAll = filterItemsForSession(allActiveItems, SUPPORTED_DOMAINS, 1);
+  const defaultUndefined = filterItemsForSession(allActiveItems, undefined, 1);
+  const defaultEmpty = filterItemsForSession(allActiveItems, [], 1);
+
+  assert.ok(defaultUndefined.length > 0, "filterItemsForSession(items, undefined, 1) must return non-empty items");
+  assert.ok(defaultEmpty.length > 0, "filterItemsForSession(items, [], 1) must return non-empty items");
+  assert.strictEqual(
+    defaultUndefined.length,
+    explicitAll.length,
+    "Omitted domains must match explicit SUPPORTED_DOMAINS pool"
+  );
+  assert.strictEqual(
+    defaultEmpty.length,
+    explicitAll.length,
+    "Empty domains array must match explicit SUPPORTED_DOMAINS pool"
+  );
+
+  const normalizeKey = (d) => String(d || "").trim().toLowerCase().replace(/^\d+_/, "");
+  for (const label of ["undefined", "empty"]) {
+    const pool = label === "undefined" ? defaultUndefined : defaultEmpty;
+    const foundDomains = new Set(pool.map((it) => normalizeKey(it.domain || it.domain_id)));
+    for (const expectedDomain of SUPPORTED_DOMAINS) {
+      assert.ok(
+        foundDomains.has(normalizeKey(expectedDomain)),
+        `filterItemsForSession (${label} domains) must include normalized items for ${expectedDomain}`
+      );
+    }
+  }
+
+  const appSrc = fs.readFileSync(path.join(ROOT, "web-poc", "games", "stepping-stones", "app.js"), "utf8");
+  assert.ok(
+    appSrc.includes('state.status === "round_complete"'),
+    'stepping-stones/app.js renderBoard() must check state.status === "round_complete"'
+  );
+  assert.strictEqual(
+    appSrc.includes('state.status === "won"'),
+    false,
+    'stepping-stones/app.js must not check state.status === "won"'
+  );
+}
+
 console.log("STEPPING STONES ENGINE & UI WIRING TESTS PASSED | domains=3 tiers=1..4");

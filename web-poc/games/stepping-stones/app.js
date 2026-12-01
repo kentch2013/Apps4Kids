@@ -120,7 +120,7 @@
           const rowEl = document.createElement("div");
           const colsClass = row.stones.length >= 3 ? "cols-3" : "cols-2";
           let statusClass = "upcoming";
-          if (rIdx < state.currentRowIndex || state.status === "won") {
+          if (rIdx < state.currentRowIndex || state.status === "round_complete") {
             statusClass = "completed";
           } else if (rIdx === state.currentRowIndex) {
             statusClass = "active";
