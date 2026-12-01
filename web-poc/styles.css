@@ -372,3 +372,116 @@ html, body {
   color: #64748b;
   font-size: 0.9rem;
 }
+.trail-board:not([hidden]) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #bae6fd 0%, #7dd3fc 50%, #38bdf8 100%);
+  border: 3px solid #0284c7;
+  overflow: hidden;
+}
+.trail-bank {
+  height: 28px;
+  border-radius: 12px;
+  background: #86efac;
+  border: 2px solid #16a34a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #14532d;
+  user-select: none;
+}
+.trail-bank.goal {
+  background: #fde047;
+  border-color: #ca8a04;
+  color: #713f12;
+}
+.trail-rows {
+  flex: 1;
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: space-evenly;
+  gap: 8px;
+}
+.trail-row {
+  display: grid;
+  gap: 8px;
+  align-items: center;
+  padding: 4px;
+  border-radius: 14px;
+  transition: opacity 150ms ease;
+}
+.trail-row.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.trail-row.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.trail-row.active {
+  background: rgba(255, 255, 255, 0.38);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+.trail-row.upcoming {
+  opacity: 0.58;
+}
+.trail-row.completed {
+  opacity: 0.78;
+}
+.trail-stone {
+  position: relative;
+  min-height: 64px;
+  aspect-ratio: 4 / 3;
+  border-radius: 18px;
+  background: #f8fafc;
+  border: 3px solid #64748b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  overflow: hidden;
+}
+.trail-stone.kind-bonus {
+  background: #fef9c3;
+  border-color: #eab308;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45);
+}
+.trail-stone.kind-muddy {
+  background: #d6c5b3;
+  border-color: #78350f;
+  border-style: dashed;
+}
+.trail-stone.stepped {
+  background: #dcfce7;
+  border-color: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.4);
+}
+.trail-stone.splashed {
+  background: #fed7aa;
+  border-color: #ea580c;
+}
+.trail-stone.hinted {
+  border-color: #f97316;
+  box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.45);
+}
+.trail-stone img {
+  width: 82%;
+  height: 82%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+.stone-badge {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  font-size: 0.9rem;
+  line-height: 1;
+  pointer-events: none;
+  user-select: none;
+}
