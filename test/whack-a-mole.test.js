@@ -625,6 +625,112 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   assert.ok(swSrc.includes("./games/whack-a-mole/critters.js"), "web-poc/sw.js must precache ./games/whack-a-mole/critters.js");
 }
 
+// 14. Issue #53 — Shared 10-critter WebP library, belly symbols, Peek-then-Pop Variant B, dizzy bop wobble & orbiting stars
+{
+  const EXPECTED_SPECIES = [
+    "bunny",
+    "bear",
+    "fox",
+    "puppy",
+    "kitten",
+    "frog",
+    "hedgehog",
+    "panda",
+    "chipmunk",
+    "mole",
+  ];
+
+  const sharedCrittersPath = path.join(WEB_POC_DIR, "shared", "critters.js");
+  assert.ok(fs.existsSync(sharedCrittersPath), "Missing web-poc/shared/critters.js");
+  const sharedSrc = fs.readFileSync(sharedCrittersPath, "utf8");
+  assert.strictEqual(
+    sharedSrc.match(/https?:\/\/[^\s"'`<>]+/i),
+    null,
+    "web-poc/shared/critters.js must contain zero external URLs"
+  );
+
+  const sharedCritters = require(sharedCrittersPath);
+  const gameCritters = require(path.join(WEB_POC_DIR, "games", "whack-a-mole", "critters.js"));
+  assert.deepStrictEqual(
+    sharedCritters.CRITTER_SPECIES,
+    EXPECTED_SPECIES,
+    "Shared critters library must expose the 10 canonical species"
+  );
+  assert.deepStrictEqual(
+    gameCritters.CRITTER_SPECIES,
+    EXPECTED_SPECIES,
+    "whack-a-mole/critters.js must re-export the 10 canonical species from shared/critters.js"
+  );
+
+  // 14a. All 20 WebP sprites exist on disk with valid RIFF/WEBP header and are registered in assets/manifest.json
+  const assetsManifest = JSON.parse(fs.readFileSync(path.join(ROOT, "assets", "manifest.json"), "utf8"));
+  assert.ok(assetsManifest.critters && typeof assetsManifest.critters === "object", "assets/manifest.json must declare top-level critters map");
+  for (const sp of EXPECTED_SPECIES) {
+    assert.ok(assetsManifest.critters[sp], `assets/manifest.json missing critters.${sp}`);
+    for (const mood of ["normal", "bopped"]) {
+      const rel = `assets/visuals/critters/${sp}_${mood}.webp`;
+      assert.strictEqual(
+        assetsManifest.critters[sp][mood],
+        rel,
+        `assets/manifest.json critters.${sp}.${mood} must equal ${rel}`
+      );
+      const abs = path.join(ROOT, rel);
+      assert.ok(fs.existsSync(abs), `Missing critter WebP sprite on disk: ${rel}`);
+      const buf = fs.readFileSync(abs);
+      assert.ok(buf.length > 1000, `Critter WebP sprite too small: ${rel}`);
+      assert.strictEqual(buf.slice(0, 4).toString("ascii"), "RIFF", `${rel} must have RIFF header`);
+      assert.strictEqual(buf.slice(8, 12).toString("ascii"), "WEBP", `${rel} must have WEBP signature`);
+    }
+  }
+  assert.strictEqual(
+    sharedCritters.getAllCritterSpritePaths("../assets/visuals/critters/").length,
+    20,
+    "getAllCritterSpritePaths must return all 20 sprite URLs"
+  );
+
+  // 14b. Belly-symbol overlay markup and bopped 3-star orbiting dizzy halo
+  const normalHtml = sharedCritters.renderCritterMarkup("bunny", {
+    mood: "normal",
+    itemSvgSrc: "../assets/visuals/02_numbers_quantities/num-2.svg",
+    itemId: "num-2",
+    spritePrefix: "../assets/visuals/critters/",
+  });
+  assert.ok(normalHtml.includes('data-critter="bunny"') && normalHtml.includes('data-mood="normal"'), "Normal markup must include data-critter and data-mood");
+  assert.ok(normalHtml.includes("../assets/visuals/critters/bunny_normal.webp"), "Normal markup must reference bunny_normal.webp");
+  assert.ok(normalHtml.includes("critter-belly-slot") && normalHtml.includes("mole-visual"), "Normal markup must include belly-overlay slot");
+  assert.ok(normalHtml.includes("../assets/visuals/02_numbers_quantities/num-2.svg"), "Normal markup must embed curriculum SVG inside belly slot");
+
+  const boppedHtml = sharedCritters.renderCritterMarkup("bunny", {
+    mood: "bopped",
+    itemSvgSrc: "../assets/visuals/02_numbers_quantities/num-2.svg",
+    itemId: "num-2",
+    spritePrefix: "../assets/visuals/critters/",
+  });
+  assert.ok(boppedHtml.includes('data-mood="bopped"') && boppedHtml.includes("bunny_bopped.webp"), "Bopped markup must reference bunny_bopped.webp");
+  assert.ok(boppedHtml.includes("dizzy-halo") && boppedHtml.includes("dizzy-stars-svg"), "Bopped markup must render 3-star orbiting dizzy halo");
+
+  // 14c. HTML script order, CSS animations/Peek-then-Pop, app.js preloading & timing, serve-web-poc .webp MIME
+  const pocHtml = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
+  const sharedIdx = pocHtml.indexOf("./shared/critters.js");
+  const gameCrittersIdx = pocHtml.indexOf("./games/whack-a-mole/critters.js");
+  assert.ok(sharedIdx !== -1 && gameCrittersIdx !== -1 && sharedIdx < gameCrittersIdx, "web-poc/index.html must load ./shared/critters.js before ./games/whack-a-mole/critters.js");
+
+  const pocCss = fs.readFileSync(path.join(WEB_POC_DIR, "styles.css"), "utf8");
+  assert.ok(pocCss.includes(".critter-belly-slot"), "web-poc/styles.css must define .critter-belly-slot");
+  assert.ok(pocCss.includes(".mole-grid.variant-b .mole-hole.active.peeking"), "web-poc/styles.css must define Variant B Peek-then-Pop peeking state");
+  assert.ok(pocCss.includes("@keyframes bopSquish"), "web-poc/styles.css must define @keyframes bopSquish dizzy wobble");
+  assert.ok(pocCss.includes("@keyframes dizzyOrbit"), "web-poc/styles.css must define @keyframes dizzyOrbit 3-star halo");
+
+  const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
+  assert.ok(whackApp.includes("preloadCritterSprites"), "whack-a-mole/app.js must preload critter sprites for zero-flicker swaps");
+  assert.ok(whackApp.includes("renderCritterMarkup"), "whack-a-mole/app.js must render illustrated critters via renderCritterMarkup");
+  assert.ok(whackApp.includes('"peeking"') && whackApp.includes('"popped"'), "whack-a-mole/app.js must toggle peeking/popped states for Variant B");
+  assert.ok(whackApp.includes("820"), "whack-a-mole/app.js must hold bopped dizzy reaction for ~820ms");
+
+  const serveSrc = fs.readFileSync(path.join(ROOT, "scripts", "serve-web-poc.js"), "utf8");
+  assert.ok(serveSrc.includes('".webp": "image/webp"'), "scripts/serve-web-poc.js must serve .webp with image/webp MIME type");
+}
+
 console.log(
-  "WHACK-A-MOLE POC TESTS PASSED | Launcher, anti-confusion spawner, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW, >=44px mobile touch targets / compact fold, VAD/session lifecycle guards, ARIA tab / disclosure indicator, and Whack-a-Mole A/B critter hole visuals verified."
+  "WHACK-A-MOLE POC TESTS PASSED | Launcher, anti-confusion spawner, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW, >=44px mobile touch targets / compact fold, VAD/session lifecycle guards, ARIA tab / disclosure indicator, and 10-critter WebP belly-symbol Whack-a-Mole A/B verified."
 );
