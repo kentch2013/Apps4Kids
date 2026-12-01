@@ -29,22 +29,28 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
 
   // Path A: Skill -> Games
   const gamesForNumbers = launcher.getEligibleGames(manifest, ["02_numbers_quantities"], 1);
-  assert.strictEqual(gamesForNumbers.length, 1);
-  assert.strictEqual(gamesForNumbers[0].id, "whack-a-mole");
+  assert.strictEqual(gamesForNumbers.length, 2, "Active Numbers domain must return both games");
+  assert.deepStrictEqual(
+    gamesForNumbers.map((g) => g.id).sort(),
+    ["stepping-stones", "whack-a-mole"]
+  );
 
   const gamesForBoth = launcher.getEligibleGames(
     manifest,
     ["02_numbers_quantities", "05_colors_measurement"],
     2
   );
-  assert.strictEqual(gamesForBoth.length, 1);
+  assert.strictEqual(gamesForBoth.length, 2, "Numbers + Colors must return both games");
 
   const gamesForInactive = launcher.getEligibleGames(manifest, ["01_letters"], 1);
   assert.strictEqual(gamesForInactive.length, 0, "Inactive domains must return no eligible games");
 
   const gamesForShapes = launcher.getEligibleGames(manifest, ["04_shapes_spatial"], 1);
-  assert.strictEqual(gamesForShapes.length, 1, "Active 04_shapes_spatial domain must return whack-a-mole");
-  assert.strictEqual(gamesForShapes[0].id, "whack-a-mole");
+  assert.strictEqual(gamesForShapes.length, 2, "Active 04_shapes_spatial domain must return both games");
+  assert.deepStrictEqual(
+    gamesForShapes.map((g) => g.id).sort(),
+    ["stepping-stones", "whack-a-mole"]
+  );
 
   // Path B: Game -> Skills
   const skills = launcher.getEligibleSkills(manifest, "whack-a-mole");
@@ -53,6 +59,14 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     ["02_numbers_quantities", "04_shapes_spatial", "05_colors_measurement"]
   );
   assert.deepStrictEqual(skills.tiers, [1, 2, 3, 4]);
+
+  const trailSkills = launcher.getEligibleSkills(manifest, "stepping-stones");
+  assert.ok(trailSkills.game && trailSkills.game.id === "stepping-stones");
+  assert.deepStrictEqual(
+    trailSkills.domains.map((d) => d.id).sort(),
+    ["02_numbers_quantities", "04_shapes_spatial", "05_colors_measurement"]
+  );
+  assert.deepStrictEqual(trailSkills.tiers, [1, 2, 3, 4]);
 
   // Session config validation
   const cfg = launcher.buildSessionConfig(manifest, {
