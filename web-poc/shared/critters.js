@@ -114,7 +114,6 @@
     const sp = normalizeSpecies(species);
     const mood = opts.mood === "bopped" ? "bopped" : "normal";
     const spriteUrl = getCritterSpritePath(sp, mood, opts.spritePrefix);
-    const geom = CRITTER_BELLY_GEOMETRY[sp] || { bottomPct: 7, widthPct: 35 };
     const itemIdAttr = escapeAttr(opts.itemId || "");
     const itemSrc = opts.itemSvgSrc ? escapeAttr(opts.itemSvgSrc) : "";
     const itemImg = itemSrc
@@ -134,11 +133,7 @@
       '<img class="critter-sprite" src="' +
       escapeAttr(spriteUrl) +
       '" alt="" draggable="false" />' +
-      '<div class="critter-belly-slot" data-belly-slot="true" style="--belly-bottom: ' +
-      geom.bottomPct +
-      "%; --belly-width: " +
-      geom.widthPct +
-      '%;">' +
+      '<div class="critter-belly-slot" data-belly-slot="true">' +
       '<div class="mole-visual" data-item-id="' +
       itemIdAttr +
       '">' +

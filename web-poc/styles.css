@@ -362,8 +362,8 @@ html, body {
 .critter-belly-slot {
   position: absolute;
   left: 50%;
-  bottom: var(--belly-bottom, 7%);
-  width: var(--belly-width, 35%);
+  bottom: 7%;
+  width: 35%;
   aspect-ratio: 1 / 1;
   transform: translateX(-50%);
   display: flex;
@@ -372,6 +372,13 @@ html, body {
   pointer-events: none;
   user-select: none;
   z-index: 2;
+}
+.critter-figure[data-critter="frog"] .critter-belly-slot,
+.critter-figure[data-critter="hedgehog"] .critter-belly-slot,
+.critter-figure[data-critter="panda"] .critter-belly-slot,
+.critter-figure[data-critter="chipmunk"] .critter-belly-slot,
+.critter-figure[data-critter="mole"] .critter-belly-slot {
+  bottom: 6%;
 }
 .mole-visual {
   width: 100%;
