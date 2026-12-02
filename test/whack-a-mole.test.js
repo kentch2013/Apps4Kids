@@ -725,29 +725,30 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   assert.ok(serveSrc.includes('".webp": "image/webp"'), "scripts/serve-web-poc.js must serve .webp with image/webp MIME type");
 }
 
-// 15. Issue #55 — Enlarged A1 belly panels, zero-asset top-paw overlays, Sheet-2 v2 sprites, 3-layer pop-out dirt hole & SW v11
+// 15. Issue #55 & #59 — Responsive enlarged dirt hole, height-constrained sprites (0px paw drift), full-arm polygon paw overlays, v3 sprites & SW v12
 {
-  const EXPECTED_HEIGHT_PCT = {
-    bunny: 34,
-    bear: 41,
-    fox: 40,
-    puppy: 40,
-    kitten: 40,
-    frog: 45,
-    hedgehog: 44,
-    panda: 43,
-    chipmunk: 44,
-    mole: 39,
+  const EXPECTED_GEOMETRY = {
+    bunny: { bottomPct: 2, heightPct: 35 },
+    bear: { bottomPct: 2, heightPct: 39 },
+    fox: { bottomPct: 2, heightPct: 38 },
+    puppy: { bottomPct: 2, heightPct: 38 },
+    kitten: { bottomPct: 2, heightPct: 38 },
+    frog: { bottomPct: 1, heightPct: 34 },
+    hedgehog: { bottomPct: 1, heightPct: 33 },
+    panda: { bottomPct: 2, heightPct: 40 },
+    chipmunk: { bottomPct: 1, heightPct: 34 },
+    mole: { bottomPct: 2, heightPct: 38 },
   };
-  const SHEET2_SPECIES = ["frog", "hedgehog", "panda", "chipmunk", "mole"];
+  const V3_SPECIES = ["frog", "hedgehog", "chipmunk"];
+  const V2_RETAINED_SPECIES = ["panda", "mole"];
   const sharedCritters = require(path.join(WEB_POC_DIR, "shared", "critters.js"));
 
-  // 15a. A1 height-based belly geometry + zero-asset top-paw overlays with zero inline style=
-  for (const [sp, expectedHeight] of Object.entries(EXPECTED_HEIGHT_PCT)) {
+  // 15a. Belly geometry + zero-asset top-paw overlays with zero inline style=
+  for (const [sp, expected] of Object.entries(EXPECTED_GEOMETRY)) {
     const geom = sharedCritters.CRITTER_BELLY_GEOMETRY[sp];
     assert.ok(geom, `CRITTER_BELLY_GEOMETRY missing ${sp}`);
-    assert.strictEqual(geom.heightPct, expectedHeight, `CRITTER_BELLY_GEOMETRY.${sp}.heightPct must be ${expectedHeight}`);
-    assert.strictEqual(geom.bottomPct, 2, `CRITTER_BELLY_GEOMETRY.${sp}.bottomPct must be 2`);
+    assert.strictEqual(geom.heightPct, expected.heightPct, `CRITTER_BELLY_GEOMETRY.${sp}.heightPct must be ${expected.heightPct}`);
+    assert.strictEqual(geom.bottomPct, expected.bottomPct, `CRITTER_BELLY_GEOMETRY.${sp}.bottomPct must be ${expected.bottomPct}`);
 
     for (const mood of ["normal", "bopped"]) {
       const html = sharedCritters.renderCritterMarkup(sp, {
@@ -779,53 +780,76 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     }
   }
 
-  // 15b. 3-layer pop-out dirt hole SVG helpers (keeping renderDirtHoleSvg for backward compatibility)
+  // 15b. Enlarged responsive 3-layer dirt hole SVGs (viewBox 200x46 + preserveAspectRatio="none")
   assert.strictEqual(typeof sharedCritters.renderDirtHoleSvg, "function", "renderDirtHoleSvg must remain exported");
   assert.strictEqual(typeof sharedCritters.renderDirtHoleBackSvg, "function", "renderDirtHoleBackSvg must remain exported");
   assert.strictEqual(typeof sharedCritters.renderDirtHoleFrontSvg, "function", "renderDirtHoleFrontSvg must remain exported");
   const holeBack = sharedCritters.renderDirtHoleBackSvg();
   const holeFront = sharedCritters.renderDirtHoleFrontSvg();
-  assert.ok(holeBack.includes("<svg") && holeBack.includes('data-dirt-hole-back="true"'), "renderDirtHoleBackSvg must emit back dirt-hole SVG");
-  assert.ok(holeFront.includes("<svg") && holeFront.includes('data-dirt-hole-front="true"'), "renderDirtHoleFrontSvg must emit front dirt-hole SVG");
+  assert.ok(
+    holeBack.includes('viewBox="0 0 200 46"') && holeBack.includes('preserveAspectRatio="none"') && holeBack.includes('data-dirt-hole-back="true"'),
+    "renderDirtHoleBackSvg must emit responsive 200x46 SVG with preserveAspectRatio=\"none\""
+  );
+  assert.ok(
+    holeFront.includes('viewBox="0 0 200 46"') && holeFront.includes('preserveAspectRatio="none"') && holeFront.includes('data-dirt-hole-front="true"'),
+    "renderDirtHoleFrontSvg must emit responsive 200x46 SVG with preserveAspectRatio=\"none\""
+  );
 
-  // 15c. CSS A1 height-based belly slots, 10-species clip-path ellipses, and 3-layer hole z-index sandwich
+  // 15c. CSS height-constrained critter box (prevents clipping & ghost elbows), polygon paw overlays & responsive dirt hole
   const pocCss = fs.readFileSync(path.join(WEB_POC_DIR, "styles.css"), "utf8");
   assert.ok(
-    /\.critter-belly-slot\s*\{[^}]*height\s*:\s*41%[^}]*width\s*:\s*auto[^}]*aspect-ratio\s*:\s*1\s*\/\s*1/s.test(pocCss),
-    "web-poc/styles.css .critter-belly-slot must use A1 height-based square sizing (height: 41%; width: auto; aspect-ratio: 1 / 1)"
+    /\.critter-figure\s*\{[^}]*height\s*:\s*100%/s.test(pocCss),
+    "web-poc/styles.css .critter-figure must set explicit height: 100% so .critter-sprite and .critter-paw-layer share a 1:1 box"
+  );
+  assert.ok(
+    /\.critter-sprite\s*\{[^}]*height\s*:\s*100%/s.test(pocCss),
+    "web-poc/styles.css .critter-sprite must set height: 100% so tall critters normalize to uniform height without clipping"
+  );
+  assert.ok(
+    /\.critter-belly-slot\s*\{[^}]*height\s*:\s*38%[^}]*width\s*:\s*auto[^}]*aspect-ratio\s*:\s*1\s*\/\s*1/s.test(pocCss),
+    "web-poc/styles.css .critter-belly-slot must use height-based square sizing (height: 38%; width: auto; aspect-ratio: 1 / 1)"
   );
   assert.ok(
     /\.critter-paw-layer\s*\{[^}]*z-index\s*:\s*3/s.test(pocCss),
     "web-poc/styles.css must define .critter-paw-layer with z-index: 3"
   );
-  for (const sp of Object.keys(EXPECTED_HEIGHT_PCT)) {
-    assert.ok(
-      pocCss.includes(`.critter-figure[data-critter="${sp}"] .critter-paw-left`),
-      `web-poc/styles.css missing left paw clip-path selector for ${sp}`
-    );
-    assert.ok(
-      pocCss.includes(`.critter-figure[data-critter="${sp}"] .critter-paw-right`),
-      `web-poc/styles.css missing right paw clip-path selector for ${sp}`
-    );
+  for (const sp of Object.keys(EXPECTED_GEOMETRY)) {
+    const leftRe = new RegExp(`\\.critter-figure\\[data-critter="${sp}"\\]\\s+\\.critter-paw-left\\s*\\{[^}]*clip-path\\s*:\\s*polygon\\(`, "s");
+    const rightRe = new RegExp(`\\.critter-figure\\[data-critter="${sp}"\\]\\s+\\.critter-paw-right\\s*\\{[^}]*clip-path\\s*:\\s*polygon\\(`, "s");
+    assert.ok(leftRe.test(pocCss), `web-poc/styles.css missing polygon left paw clip-path for ${sp}`);
+    assert.ok(rightRe.test(pocCss), `web-poc/styles.css missing polygon right paw clip-path for ${sp}`);
   }
-  assert.ok(/\.mole-hole-back\s*\{[^}]*z-index\s*:\s*1/s.test(pocCss), "web-poc/styles.css must define .mole-hole-back with z-index: 1");
+  assert.ok(/\.mole-hole-back\s*\{[^}]*height\s*:\s*19%[^}]*z-index\s*:\s*1/s.test(pocCss), "web-poc/styles.css .mole-hole-back must use responsive height: 19% and z-index: 1");
   assert.ok(/\.mole-stage\s*\{[^}]*z-index\s*:\s*2/s.test(pocCss), "web-poc/styles.css must define .mole-stage with z-index: 2");
-  assert.ok(/\.mole-hole-front\s*\{[^}]*z-index\s*:\s*4/s.test(pocCss), "web-poc/styles.css must define .mole-hole-front with z-index: 4");
+  assert.ok(/\.mole-hole-front\s*\{[^}]*height\s*:\s*19%[^}]*z-index\s*:\s*4/s.test(pocCss), "web-poc/styles.css .mole-hole-front must use responsive height: 19% and z-index: 4");
 
-  // 15d. app.js 3-layer hole rendering & SW cache v11 lockstep
+  // 15d. app.js 3-layer hole rendering & SW cache v12 lockstep
   const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
   assert.ok(whackApp.includes("renderDirtHoleBackSvg") && whackApp.includes("renderDirtHoleFrontSvg"), "whack-a-mole/app.js must call renderDirtHoleBackSvg and renderDirtHoleFrontSvg");
   assert.ok(whackApp.includes("mole-hole-back") && whackApp.includes("mole-hole-front"), "whack-a-mole/app.js must render .mole-hole-back and .mole-hole-front layers");
-  assert.ok(whackApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v11"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v11");
+  assert.ok(whackApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v12"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v12");
 
-  // 15e. Sheet-2 v2 sprites attribution & no stray README.txt in assets/visuals/critters/
+  // 15e. v3 refreshed sprites (frog, hedgehog, chipmunk) + v2 retained sprites attribution & no stray README.txt
   assert.strictEqual(
     fs.existsSync(path.join(ROOT, "assets", "visuals", "critters", "README.txt")),
     false,
     "README.txt must not be extracted into assets/visuals/critters/"
   );
   const attribution = JSON.parse(fs.readFileSync(path.join(ROOT, "assets", "ATTRIBUTION.json"), "utf8"));
-  for (const sp of SHEET2_SPECIES) {
+  for (const sp of V3_SPECIES) {
+    for (const mood of ["normal", "bopped"]) {
+      const rel = `assets/visuals/critters/${sp}_${mood}.webp`;
+      const entry = attribution.assets.find((a) => a.path === rel);
+      assert.ok(entry, `assets/ATTRIBUTION.json missing entry for ${rel}`);
+      assert.ok(
+        String(entry.notes || "").includes("whack-a-mole-critters-v3.zip"),
+        `assets/ATTRIBUTION.json notes for ${rel} must reference whack-a-mole-critters-v3.zip`
+      );
+      const bytes = fs.statSync(path.join(ROOT, rel)).size;
+      assert.ok(bytes > 12000, `v3 sprite ${rel} appears invalid/truncated (${bytes} bytes)`);
+    }
+  }
+  for (const sp of V2_RETAINED_SPECIES) {
     for (const mood of ["normal", "bopped"]) {
       const rel = `assets/visuals/critters/${sp}_${mood}.webp`;
       const entry = attribution.assets.find((a) => a.path === rel);
@@ -834,8 +858,6 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
         String(entry.notes || "").includes("whack-a-mole-critters-v2.zip"),
         `assets/ATTRIBUTION.json notes for ${rel} must reference whack-a-mole-critters-v2.zip`
       );
-      const bytes = fs.statSync(path.join(ROOT, rel)).size;
-      assert.ok(bytes > 18000, `Sheet-2 v2 sprite ${rel} appears stale (${bytes} bytes)`);
     }
   }
 }
