@@ -47,8 +47,8 @@
   }
 
   function normalizeVariant(variantOrGameId) {
-    const raw = String(variantOrGameId || "").trim().toLowerCase();
-    return raw === "b" || raw === "whack-a-mole-b" ? "b" : "a";
+    void variantOrGameId;
+    return "b";
   }
 
   function normalizeSpecies(species) {

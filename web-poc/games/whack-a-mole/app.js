@@ -90,7 +90,7 @@
     });
   }
 
-  const SW_CACHE_NAME = "apps4kids-webpoc-v9";
+  const SW_CACHE_NAME = "apps4kids-webpoc-v10";
   const REQUIRED_SHELL_URLS = [
     "./index.html",
     "./styles.css",
@@ -503,7 +503,6 @@
       moleByHole.set(m.holeIndex, m);
     }
 
-    const variant = getActiveWhackVariant();
     const holes = els.moleGrid.querySelectorAll(".mole-hole");
     holes.forEach(function (holeEl, idx) {
       const mole = moleByHole.get(idx);
@@ -536,21 +535,16 @@
               spritePrefix: CRITTER_SPRITE_PREFIX,
             });
           }
-          if (variant === "b") {
-            holeEl.classList.add("peeking");
-            holeEl.classList.remove("popped");
-            const pTimer = setTimeout(function () {
-              peekTimers.delete(idx);
-              if (holeEl.classList.contains("active") && !holeEl.classList.contains("bopped")) {
-                holeEl.classList.remove("peeking");
-                holeEl.classList.add("popped");
-              }
-            }, PEEK_THEN_POP_MS);
-            peekTimers.set(idx, pTimer);
-          } else {
-            holeEl.classList.remove("peeking");
-            holeEl.classList.add("popped");
-          }
+          holeEl.classList.add("peeking");
+          holeEl.classList.remove("popped");
+          const pTimer = setTimeout(function () {
+            peekTimers.delete(idx);
+            if (holeEl.classList.contains("active") && !holeEl.classList.contains("bopped")) {
+              holeEl.classList.remove("peeking");
+              holeEl.classList.add("popped");
+            }
+          }, PEEK_THEN_POP_MS);
+          peekTimers.set(idx, pTimer);
         }
       } else {
         if (peekTimers.has(idx)) {
@@ -697,7 +691,7 @@
     const raw =
       (activeSessionConfig && (activeSessionConfig.variant || activeSessionConfig.gameId)) ||
       selectedGameId;
-    return Critters ? Critters.normalizeVariant(raw) : raw === "whack-a-mole-b" ? "b" : "a";
+    return Critters ? Critters.normalizeVariant(raw) : "b";
   }
 
   function beginGameplay() {
