@@ -3028,7 +3028,7 @@
     },
     {
       "path": "assets/visuals/critters/bunny_normal.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 bunny (normal)",
+      "title": "Apps4Kids Storybook Critter — bunny (normal)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
@@ -3039,7 +3039,7 @@
     },
     {
       "path": "assets/visuals/critters/bunny_bopped.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 bunny (bopped)",
+      "title": "Apps4Kids Storybook Critter — bunny (bopped)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
@@ -3050,7 +3050,7 @@
     },
     {
       "path": "assets/visuals/critters/bear_normal.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 bear (normal)",
+      "title": "Apps4Kids Storybook Critter — bear (normal)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
@@ -3061,7 +3061,7 @@
     },
     {
       "path": "assets/visuals/critters/bear_bopped.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 bear (bopped)",
+      "title": "Apps4Kids Storybook Critter — bear (bopped)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
@@ -3072,7 +3072,7 @@
     },
     {
       "path": "assets/visuals/critters/fox_normal.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 fox (normal)",
+      "title": "Apps4Kids Storybook Critter — fox (normal)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
@@ -3083,7 +3083,7 @@
     },
     {
       "path": "assets/visuals/critters/fox_bopped.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 fox (bopped)",
+      "title": "Apps4Kids Storybook Critter — fox (bopped)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
@@ -3094,7 +3094,7 @@
     },
     {
       "path": "assets/visuals/critters/puppy_normal.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 puppy (normal)",
+      "title": "Apps4Kids Storybook Critter — puppy (normal)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
@@ -3105,7 +3105,7 @@
     },
     {
       "path": "assets/visuals/critters/puppy_bopped.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 puppy (bopped)",
+      "title": "Apps4Kids Storybook Critter — puppy (bopped)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
@@ -3116,7 +3116,7 @@
     },
     {
       "path": "assets/visuals/critters/kitten_normal.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 kitten (normal)",
+      "title": "Apps4Kids Storybook Critter — kitten (normal)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
@@ -3127,7 +3127,7 @@
     },
     {
       "path": "assets/visuals/critters/kitten_bopped.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 kitten (bopped)",
+      "title": "Apps4Kids Storybook Critter — kitten (bopped)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
@@ -3138,51 +3138,51 @@
     },
     {
       "path": "assets/visuals/critters/frog_normal.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 frog (normal)",
+      "title": "Apps4Kids Storybook Critter — frog (normal)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
       "creation_method": "offline_ai_assisted",
       "commercial_terms_verified": true,
-      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v2.zip"
+      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v3.zip"
     },
     {
       "path": "assets/visuals/critters/frog_bopped.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 frog (bopped)",
+      "title": "Apps4Kids Storybook Critter — frog (bopped)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
       "creation_method": "offline_ai_assisted",
       "commercial_terms_verified": true,
-      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v2.zip"
+      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v3.zip"
     },
     {
       "path": "assets/visuals/critters/hedgehog_normal.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 hedgehog (normal)",
+      "title": "Apps4Kids Storybook Critter — hedgehog (normal)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
       "creation_method": "offline_ai_assisted",
       "commercial_terms_verified": true,
-      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v2.zip"
+      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v3.zip"
     },
     {
       "path": "assets/visuals/critters/hedgehog_bopped.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 hedgehog (bopped)",
+      "title": "Apps4Kids Storybook Critter — hedgehog (bopped)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
       "creation_method": "offline_ai_assisted",
       "commercial_terms_verified": true,
-      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v2.zip"
+      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v3.zip"
     },
     {
       "path": "assets/visuals/critters/panda_normal.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 panda (normal)",
+      "title": "Apps4Kids Storybook Critter — panda (normal)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
@@ -3193,7 +3193,7 @@
     },
     {
       "path": "assets/visuals/critters/panda_bopped.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 panda (bopped)",
+      "title": "Apps4Kids Storybook Critter — panda (bopped)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
@@ -3204,29 +3204,29 @@
     },
     {
       "path": "assets/visuals/critters/chipmunk_normal.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 chipmunk (normal)",
+      "title": "Apps4Kids Storybook Critter — chipmunk (normal)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
       "creation_method": "offline_ai_assisted",
       "commercial_terms_verified": true,
-      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v2.zip"
+      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v3.zip"
     },
     {
       "path": "assets/visuals/critters/chipmunk_bopped.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 chipmunk (bopped)",
+      "title": "Apps4Kids Storybook Critter — chipmunk (bopped)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
       "creation_method": "offline_ai_assisted",
       "commercial_terms_verified": true,
-      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v2.zip"
+      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v3.zip"
     },
     {
       "path": "assets/visuals/critters/mole_normal.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 mole (normal)",
+      "title": "Apps4Kids Storybook Critter — mole (normal)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
@@ -3237,7 +3237,7 @@
     },
     {
       "path": "assets/visuals/critters/mole_bopped.webp",
-      "title": "Apps4Kids Storybook Critter \u2014 mole (bopped)",
+      "title": "Apps4Kids Storybook Critter — mole (bopped)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",

@@ -24,16 +24,16 @@
   ];
 
   const CRITTER_BELLY_GEOMETRY = {
-    bunny: { bottomPct: 2, heightPct: 34 },
-    bear: { bottomPct: 2, heightPct: 41 },
-    fox: { bottomPct: 2, heightPct: 40 },
-    puppy: { bottomPct: 2, heightPct: 40 },
-    kitten: { bottomPct: 2, heightPct: 40 },
-    frog: { bottomPct: 2, heightPct: 45 },
-    hedgehog: { bottomPct: 2, heightPct: 44 },
-    panda: { bottomPct: 2, heightPct: 43 },
-    chipmunk: { bottomPct: 2, heightPct: 44 },
-    mole: { bottomPct: 2, heightPct: 39 },
+    bunny: { bottomPct: 2, heightPct: 35 },
+    bear: { bottomPct: 2, heightPct: 39 },
+    fox: { bottomPct: 2, heightPct: 38 },
+    puppy: { bottomPct: 2, heightPct: 38 },
+    kitten: { bottomPct: 2, heightPct: 38 },
+    frog: { bottomPct: 1, heightPct: 34 },
+    hedgehog: { bottomPct: 1, heightPct: 33 },
+    panda: { bottomPct: 2, heightPct: 40 },
+    chipmunk: { bottomPct: 1, heightPct: 34 },
+    mole: { bottomPct: 2, heightPct: 38 },
   };
 
   const preloadedSprites = new Map();
@@ -188,19 +188,19 @@
 
   function renderDirtHoleBackSvg() {
     return (
-      '<svg viewBox="0 0 160 46" class="dirt-hole-back-svg" data-dirt-hole-back="true" aria-hidden="true">' +
-      '<ellipse cx="80" cy="26" rx="74" ry="15" fill="#5c3a21"/>' +
-      '<ellipse cx="80" cy="25" rx="64" ry="11" fill="#2c180c"/>' +
+      '<svg viewBox="0 0 200 46" preserveAspectRatio="none" class="dirt-hole-back-svg" data-dirt-hole-back="true" aria-hidden="true">' +
+      '<ellipse cx="100" cy="26" rx="96" ry="16" fill="#5c3a21"/>' +
+      '<ellipse cx="100" cy="25" rx="84" ry="12" fill="#2c180c"/>' +
       "</svg>"
     );
   }
 
   function renderDirtHoleFrontSvg() {
     return (
-      '<svg viewBox="0 0 160 46" class="dirt-hole-front-svg" data-dirt-hole-front="true" aria-hidden="true">' +
-      '<path d="M6,26 A74,15 0 0,0 154,26 L154,46 L6,46 Z" fill="#6b4423"/>' +
-      '<path d="M16,25 A64,11 0 0,0 144,25" fill="none" stroke="#855834" stroke-width="3" stroke-linecap="round"/>' +
-      '<path d="M16,32 Q24,18 32,32 M128,32 Q136,18 144,32" fill="none" stroke="#4d7c0f" stroke-width="3" stroke-linecap="round"/>' +
+      '<svg viewBox="0 0 200 46" preserveAspectRatio="none" class="dirt-hole-front-svg" data-dirt-hole-front="true" aria-hidden="true">' +
+      '<path d="M4,26 A96,16 0 0,0 196,26 L196,46 L4,46 Z" fill="#6b4423"/>' +
+      '<path d="M16,25 A84,12 0 0,0 184,25" fill="none" stroke="#855834" stroke-width="3" stroke-linecap="round"/>' +
+      '<path d="M14,33 Q22,19 30,33 M170,33 Q178,19 186,33" fill="none" stroke="#4d7c0f" stroke-width="3.2" stroke-linecap="round"/>' +
       "</svg>"
     );
   }
