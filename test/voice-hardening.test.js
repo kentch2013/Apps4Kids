@@ -261,7 +261,7 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
     const spikeSwMod = require(path.join(SPIKE_DIR, "sw.js"));
 
     assert.strictEqual(pocSwMod.CACHE_PREFIX, "apps4kids-webpoc-");
-    assert.strictEqual(pocSwMod.CACHE_NAME, "apps4kids-webpoc-v9");
+    assert.strictEqual(pocSwMod.CACHE_NAME, "apps4kids-webpoc-v10");
     assert.ok(
       pocSwMod.PRECACHE_ASSETS.includes("./shared/critters.js"),
       "web-poc/sw.js PRECACHE_ASSETS must include ./shared/critters.js"
@@ -394,11 +394,11 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
     // 8a. web-poc/sw.js CI-safe install (vendor/vosk absent -> 404)
     const ciPocCaches = createMockCacheStorage();
     const ciPocRes = await pocSwMod.precacheAll(ciPocCaches, createMockFetch(false));
-    assert.strictEqual(ciPocRes.cacheName, "apps4kids-webpoc-v9");
+    assert.strictEqual(ciPocRes.cacheName, "apps4kids-webpoc-v10");
     assert.strictEqual(ciPocRes.manifestCount, extracted.length);
     assert.strictEqual(ciPocRes.voskCached.length, 0, "Unstaged Vosk files must be skipped gracefully in CI");
     assert.strictEqual(ciPocRes.voskSkipped.length, 2);
-    const ciPocBucket = ciPocCaches.store.get("apps4kids-webpoc-v9");
+    const ciPocBucket = ciPocCaches.store.get("apps4kids-webpoc-v10");
     assert.ok(ciPocBucket.has("../assets/audio/sfx/bop.wav"), "SFX WAV must be cached");
     assert.ok(ciPocBucket.has("./shared/critters.js"), "Shared critters helper must be cached");
     assert.ok(ciPocBucket.has("./games/whack-a-mole/critters.js"), "Whack-a-Mole critters helper must be cached");
@@ -415,7 +415,7 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
     const stagedPocRes = await pocSwMod.precacheAll(stagedPocCaches, createMockFetch(true));
     assert.strictEqual(stagedPocRes.voskCached.length, 2, "Staged Vosk assets must be cached when present");
     assert.strictEqual(stagedPocRes.voskSkipped.length, 0);
-    const stagedPocBucket = stagedPocCaches.store.get("apps4kids-webpoc-v9");
+    const stagedPocBucket = stagedPocCaches.store.get("apps4kids-webpoc-v10");
     assert.ok(stagedPocBucket.has("./spike-voice/vendor/vosk/vosk.js"));
     assert.ok(stagedPocBucket.has("./spike-voice/vendor/vosk/vosk-model-small-en-us-0.15.tar.gz"));
 
@@ -444,21 +444,22 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
       "apps4kids-webpoc-v7",
       "apps4kids-webpoc-v8",
       "apps4kids-webpoc-v9",
+      "apps4kids-webpoc-v10",
       "apps4kids-gate0-voice-v2",
       "apps4kids-gate0-voice-v3",
     ]);
     const pocDeleted = await pocSwMod.cleanupStaleCaches(sharedCaches);
     assert.deepStrictEqual(
       pocDeleted.sort(),
-      ["apps4kids-webpoc-v1", "apps4kids-webpoc-v2", "apps4kids-webpoc-v3", "apps4kids-webpoc-v4", "apps4kids-webpoc-v5", "apps4kids-webpoc-v6", "apps4kids-webpoc-v7", "apps4kids-webpoc-v8"]
+      ["apps4kids-webpoc-v1", "apps4kids-webpoc-v2", "apps4kids-webpoc-v3", "apps4kids-webpoc-v4", "apps4kids-webpoc-v5", "apps4kids-webpoc-v6", "apps4kids-webpoc-v7", "apps4kids-webpoc-v8", "apps4kids-webpoc-v9"]
     );
-    assert.ok(sharedCaches.store.has("apps4kids-webpoc-v9"), "Active web-poc cache must be retained");
+    assert.ok(sharedCaches.store.has("apps4kids-webpoc-v10"), "Active web-poc cache must be retained");
     assert.ok(sharedCaches.store.has("apps4kids-gate0-voice-v3"), "Sibling spike-voice cache must not be deleted by web-poc SW");
 
     const spikeDeleted = await spikeSwMod.cleanupStaleCaches(sharedCaches);
     assert.deepStrictEqual(spikeDeleted, ["apps4kids-gate0-voice-v2"]);
     assert.ok(sharedCaches.store.has("apps4kids-gate0-voice-v3"), "Active spike-voice cache must be retained");
-    assert.ok(sharedCaches.store.has("apps4kids-webpoc-v9"), "Sibling web-poc cache must not be deleted by spike-voice SW");
+    assert.ok(sharedCaches.store.has("apps4kids-webpoc-v10"), "Sibling web-poc cache must not be deleted by spike-voice SW");
 
     // 8e. Honest offline-ready status UI in both app.js files
     const pocAppSrc = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
