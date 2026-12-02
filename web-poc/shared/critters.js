@@ -24,16 +24,16 @@
   ];
 
   const CRITTER_BELLY_GEOMETRY = {
-    bunny: { bottomPct: 7, widthPct: 35 },
-    bear: { bottomPct: 7, widthPct: 35 },
-    fox: { bottomPct: 7, widthPct: 35 },
-    puppy: { bottomPct: 7, widthPct: 35 },
-    kitten: { bottomPct: 7, widthPct: 35 },
-    frog: { bottomPct: 6, widthPct: 35 },
-    hedgehog: { bottomPct: 6, widthPct: 35 },
-    panda: { bottomPct: 6, widthPct: 35 },
-    chipmunk: { bottomPct: 6, widthPct: 35 },
-    mole: { bottomPct: 6, widthPct: 35 },
+    bunny: { bottomPct: 2, heightPct: 34 },
+    bear: { bottomPct: 2, heightPct: 41 },
+    fox: { bottomPct: 2, heightPct: 40 },
+    puppy: { bottomPct: 2, heightPct: 40 },
+    kitten: { bottomPct: 2, heightPct: 40 },
+    frog: { bottomPct: 2, heightPct: 45 },
+    hedgehog: { bottomPct: 2, heightPct: 44 },
+    panda: { bottomPct: 2, heightPct: 43 },
+    chipmunk: { bottomPct: 2, heightPct: 44 },
+    mole: { bottomPct: 2, heightPct: 39 },
   };
 
   const preloadedSprites = new Map();
@@ -124,6 +124,7 @@
         ? '<div class="dizzy-halo" aria-hidden="true">' + renderDizzyStarsSvg() + "</div>"
         : "";
 
+    const safeSpriteUrl = escapeAttr(spriteUrl);
     return (
       '<div class="critter-figure" data-critter="' +
       escapeAttr(sp) +
@@ -131,7 +132,7 @@
       escapeAttr(mood) +
       '">' +
       '<img class="critter-sprite" src="' +
-      escapeAttr(spriteUrl) +
+      safeSpriteUrl +
       '" alt="" draggable="false" />' +
       '<div class="critter-belly-slot" data-belly-slot="true">' +
       '<div class="mole-visual" data-item-id="' +
@@ -140,6 +141,12 @@
       itemImg +
       "</div>" +
       "</div>" +
+      '<img class="critter-paw-layer critter-paw-left" src="' +
+      safeSpriteUrl +
+      '" alt="" aria-hidden="true" draggable="false" />' +
+      '<img class="critter-paw-layer critter-paw-right" src="' +
+      safeSpriteUrl +
+      '" alt="" aria-hidden="true" draggable="false" />' +
       halo +
       "</div>"
     );
@@ -179,6 +186,25 @@
     );
   }
 
+  function renderDirtHoleBackSvg() {
+    return (
+      '<svg viewBox="0 0 160 46" class="dirt-hole-back-svg" data-dirt-hole-back="true" aria-hidden="true">' +
+      '<ellipse cx="80" cy="26" rx="74" ry="15" fill="#5c3a21"/>' +
+      '<ellipse cx="80" cy="25" rx="64" ry="11" fill="#2c180c"/>' +
+      "</svg>"
+    );
+  }
+
+  function renderDirtHoleFrontSvg() {
+    return (
+      '<svg viewBox="0 0 160 46" class="dirt-hole-front-svg" data-dirt-hole-front="true" aria-hidden="true">' +
+      '<path d="M6,26 A74,15 0 0,0 154,26 L154,46 L6,46 Z" fill="#6b4423"/>' +
+      '<path d="M16,25 A64,11 0 0,0 144,25" fill="none" stroke="#855834" stroke-width="3" stroke-linecap="round"/>' +
+      '<path d="M16,32 Q24,18 32,32 M128,32 Q136,18 144,32" fill="none" stroke="#4d7c0f" stroke-width="3" stroke-linecap="round"/>' +
+      "</svg>"
+    );
+  }
+
   return {
     CRITTER_SPECIES: CRITTER_SPECIES,
     CRITTER_BELLY_GEOMETRY: CRITTER_BELLY_GEOMETRY,
@@ -191,5 +217,7 @@
     renderCritterMarkup: renderCritterMarkup,
     renderCritterSvg: renderCritterSvg,
     renderDirtHoleSvg: renderDirtHoleSvg,
+    renderDirtHoleBackSvg: renderDirtHoleBackSvg,
+    renderDirtHoleFrontSvg: renderDirtHoleFrontSvg,
   };
 });

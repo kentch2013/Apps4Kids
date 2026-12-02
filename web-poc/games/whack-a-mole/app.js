@@ -90,7 +90,7 @@
     });
   }
 
-  const SW_CACHE_NAME = "apps4kids-webpoc-v10";
+  const SW_CACHE_NAME = "apps4kids-webpoc-v11";
   const REQUIRED_SHELL_URLS = [
     "./index.html",
     "./styles.css",
@@ -1051,14 +1051,24 @@
     }
 
     els.moleGrid.innerHTML = "";
-    const dirtHtml = Critters ? Critters.renderDirtHoleSvg() : "";
+    const dirtBackHtml =
+      Critters && typeof Critters.renderDirtHoleBackSvg === "function"
+        ? Critters.renderDirtHoleBackSvg()
+        : "";
+    const dirtFrontHtml =
+      Critters && typeof Critters.renderDirtHoleFrontSvg === "function"
+        ? Critters.renderDirtHoleFrontSvg()
+        : Critters
+          ? Critters.renderDirtHoleSvg()
+          : "";
     for (let i = 0; i < EngineMod.HOLE_COUNT; i++) {
       const hole = document.createElement("div");
       hole.className = "mole-hole";
       hole.setAttribute("data-hole-index", String(i));
       hole.innerHTML =
+        '<div class="mole-hole-back" aria-hidden="true">' + dirtBackHtml + "</div>" +
         '<div class="mole-stage"><div class="mole-critter"></div></div>' +
-        '<div class="mole-mound">' + dirtHtml + "</div>";
+        '<div class="mole-hole-front" aria-hidden="true">' + dirtFrontHtml + "</div>";
       els.moleGrid.appendChild(hole);
     }
 

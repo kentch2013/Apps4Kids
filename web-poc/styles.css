@@ -313,11 +313,15 @@ html, body {
   position: relative;
   width: 100%;
   flex: 1;
+  margin-bottom: 10px;
+  border-bottom-left-radius: 50% 12px;
+  border-bottom-right-radius: 50% 12px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
   overflow: hidden;
+  z-index: 2;
 }
 .mole-critter {
   position: absolute;
@@ -362,8 +366,9 @@ html, body {
 .critter-belly-slot {
   position: absolute;
   left: 50%;
-  bottom: 7%;
-  width: 35%;
+  bottom: 2%;
+  height: 41%;
+  width: auto;
   aspect-ratio: 1 / 1;
   transform: translateX(-50%);
   display: flex;
@@ -373,12 +378,99 @@ html, body {
   user-select: none;
   z-index: 2;
 }
-.critter-figure[data-critter="frog"] .critter-belly-slot,
+.critter-figure[data-critter="bunny"] .critter-belly-slot {
+  height: 34%;
+}
+.critter-figure[data-critter="bear"] .critter-belly-slot {
+  height: 41%;
+}
+.critter-figure[data-critter="fox"] .critter-belly-slot,
+.critter-figure[data-critter="puppy"] .critter-belly-slot,
+.critter-figure[data-critter="kitten"] .critter-belly-slot {
+  height: 40%;
+}
+.critter-figure[data-critter="frog"] .critter-belly-slot {
+  height: 45%;
+}
 .critter-figure[data-critter="hedgehog"] .critter-belly-slot,
-.critter-figure[data-critter="panda"] .critter-belly-slot,
-.critter-figure[data-critter="chipmunk"] .critter-belly-slot,
+.critter-figure[data-critter="chipmunk"] .critter-belly-slot {
+  height: 44%;
+}
+.critter-figure[data-critter="panda"] .critter-belly-slot {
+  height: 43%;
+}
 .critter-figure[data-critter="mole"] .critter-belly-slot {
-  bottom: 6%;
+  height: 39%;
+}
+.critter-paw-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  z-index: 3;
+}
+.critter-figure[data-critter="bunny"] .critter-paw-left {
+  clip-path: ellipse(12% 5.5% at 32% 69%);
+}
+.critter-figure[data-critter="bunny"] .critter-paw-right {
+  clip-path: ellipse(12% 5.5% at 68% 69%);
+}
+.critter-figure[data-critter="bear"] .critter-paw-left {
+  clip-path: ellipse(12% 6.5% at 29% 62%);
+}
+.critter-figure[data-critter="bear"] .critter-paw-right {
+  clip-path: ellipse(12% 6.5% at 71% 62%);
+}
+.critter-figure[data-critter="fox"] .critter-paw-left {
+  clip-path: ellipse(11.5% 6.5% at 32% 63%);
+}
+.critter-figure[data-critter="fox"] .critter-paw-right {
+  clip-path: ellipse(11.5% 6.5% at 68% 63%);
+}
+.critter-figure[data-critter="puppy"] .critter-paw-left {
+  clip-path: ellipse(11.5% 6.5% at 31% 63%);
+}
+.critter-figure[data-critter="puppy"] .critter-paw-right {
+  clip-path: ellipse(11.5% 6.5% at 69% 63%);
+}
+.critter-figure[data-critter="kitten"] .critter-paw-left {
+  clip-path: ellipse(11.5% 6.5% at 31% 63%);
+}
+.critter-figure[data-critter="kitten"] .critter-paw-right {
+  clip-path: ellipse(11.5% 6.5% at 69% 63%);
+}
+.critter-figure[data-critter="frog"] .critter-paw-left {
+  clip-path: ellipse(11% 8% at 24% 52%);
+}
+.critter-figure[data-critter="frog"] .critter-paw-right {
+  clip-path: ellipse(11% 8% at 76% 52%);
+}
+.critter-figure[data-critter="hedgehog"] .critter-paw-left {
+  clip-path: ellipse(9% 7.5% at 30% 54%);
+}
+.critter-figure[data-critter="hedgehog"] .critter-paw-right {
+  clip-path: ellipse(9% 7.5% at 70% 54%);
+}
+.critter-figure[data-critter="panda"] .critter-paw-left {
+  clip-path: ellipse(14% 9.5% at 25% 56%);
+}
+.critter-figure[data-critter="panda"] .critter-paw-right {
+  clip-path: ellipse(14% 9.5% at 75% 56%);
+}
+.critter-figure[data-critter="chipmunk"] .critter-paw-left {
+  clip-path: ellipse(11% 8.5% at 24% 54%);
+}
+.critter-figure[data-critter="chipmunk"] .critter-paw-right {
+  clip-path: ellipse(11% 8.5% at 76% 54%);
+}
+.critter-figure[data-critter="mole"] .critter-paw-left {
+  clip-path: ellipse(11% 7% at 30% 61%);
+}
+.critter-figure[data-critter="mole"] .critter-paw-right {
+  clip-path: ellipse(11% 7% at 70% 61%);
 }
 .mole-visual {
   width: 100%;
@@ -391,6 +483,7 @@ html, body {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.2));
   pointer-events: none;
   user-select: none;
 }
@@ -404,7 +497,7 @@ html, body {
   pointer-events: none;
   user-select: none;
   opacity: 0;
-  z-index: 3;
+  z-index: 4;
 }
 .dizzy-stars-svg {
   display: block;
@@ -464,16 +557,29 @@ html, body {
   opacity: 1;
   animation: dizzyOrbit 820ms linear infinite;
 }
-.mole-mound {
-  position: relative;
-  width: 96%;
-  height: 24px;
-  margin-top: -6px;
-  z-index: 3;
+.mole-hole-back {
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  bottom: 2px;
+  height: 28px;
+  z-index: 1;
   pointer-events: none;
   user-select: none;
 }
-.mole-mound .dirt-hole-svg {
+.mole-hole-front {
+  position: absolute;
+  left: 2%;
+  right: 2%;
+  bottom: 2px;
+  height: 28px;
+  z-index: 4;
+  pointer-events: none;
+  user-select: none;
+}
+.mole-hole-back .dirt-hole-back-svg,
+.mole-hole-front .dirt-hole-front-svg,
+.mole-hole-front .dirt-hole-svg {
   display: block;
   width: 100%;
   height: 100%;
