@@ -313,9 +313,9 @@ html, body {
   position: relative;
   width: 100%;
   flex: 1;
-  margin-bottom: 10px;
-  border-bottom-left-radius: 50% 12px;
-  border-bottom-right-radius: 50% 12px;
+  margin-bottom: 8.5%;
+  border-bottom-left-radius: 50% 14px;
+  border-bottom-right-radius: 50% 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -327,8 +327,8 @@ html, body {
   position: absolute;
   bottom: -2px;
   left: 50%;
-  width: 84%;
-  max-width: 150px;
+  width: 90%;
+  max-width: 100%;
   height: 92%;
   display: flex;
   align-items: flex-end;
@@ -345,15 +345,15 @@ html, body {
   display: inline-flex;
   align-items: flex-end;
   justify-content: center;
+  height: 100%;
+  width: auto;
   max-width: 100%;
-  max-height: 100%;
 }
 .critter-sprite {
   display: block;
-  max-width: 100%;
-  max-height: 100%;
+  height: 100%;
   width: auto;
-  height: auto;
+  max-width: 100%;
   object-fit: contain;
   pointer-events: none;
   user-select: none;
@@ -367,7 +367,7 @@ html, body {
   position: absolute;
   left: 50%;
   bottom: 2%;
-  height: 41%;
+  height: 38%;
   width: auto;
   aspect-ratio: 1 / 1;
   transform: translateX(-50%);
@@ -379,28 +379,28 @@ html, body {
   z-index: 2;
 }
 .critter-figure[data-critter="bunny"] .critter-belly-slot {
-  height: 34%;
+  height: 35%;
 }
 .critter-figure[data-critter="bear"] .critter-belly-slot {
-  height: 41%;
+  height: 39%;
 }
 .critter-figure[data-critter="fox"] .critter-belly-slot,
 .critter-figure[data-critter="puppy"] .critter-belly-slot,
-.critter-figure[data-critter="kitten"] .critter-belly-slot {
-  height: 40%;
+.critter-figure[data-critter="kitten"] .critter-belly-slot,
+.critter-figure[data-critter="mole"] .critter-belly-slot {
+  height: 38%;
 }
-.critter-figure[data-critter="frog"] .critter-belly-slot {
-  height: 45%;
-}
-.critter-figure[data-critter="hedgehog"] .critter-belly-slot,
+.critter-figure[data-critter="frog"] .critter-belly-slot,
 .critter-figure[data-critter="chipmunk"] .critter-belly-slot {
-  height: 44%;
+  height: 34%;
+  bottom: 1%;
+}
+.critter-figure[data-critter="hedgehog"] .critter-belly-slot {
+  height: 33%;
+  bottom: 1%;
 }
 .critter-figure[data-critter="panda"] .critter-belly-slot {
-  height: 43%;
-}
-.critter-figure[data-critter="mole"] .critter-belly-slot {
-  height: 39%;
+  height: 40%;
 }
 .critter-paw-layer {
   position: absolute;
@@ -413,64 +413,64 @@ html, body {
   z-index: 3;
 }
 .critter-figure[data-critter="bunny"] .critter-paw-left {
-  clip-path: ellipse(12% 5.5% at 32% 69%);
+  clip-path: polygon(12% 60%, 43% 60%, 43% 69%, 28% 71%, 21% 78%, 12% 78%);
 }
 .critter-figure[data-critter="bunny"] .critter-paw-right {
-  clip-path: ellipse(12% 5.5% at 68% 69%);
+  clip-path: polygon(88% 60%, 57% 60%, 57% 69%, 72% 71%, 79% 78%, 88% 78%);
 }
 .critter-figure[data-critter="bear"] .critter-paw-left {
-  clip-path: ellipse(12% 6.5% at 29% 62%);
+  clip-path: polygon(6% 52%, 42% 52%, 42% 64%, 26% 66%, 19% 75%, 6% 75%);
 }
 .critter-figure[data-critter="bear"] .critter-paw-right {
-  clip-path: ellipse(12% 6.5% at 71% 62%);
+  clip-path: polygon(94% 52%, 58% 52%, 58% 64%, 74% 66%, 81% 75%, 94% 75%);
 }
 .critter-figure[data-critter="fox"] .critter-paw-left {
-  clip-path: ellipse(11.5% 6.5% at 32% 63%);
+  clip-path: polygon(8% 54%, 42% 54%, 42% 65%, 27% 67%, 20% 75%, 8% 75%);
 }
 .critter-figure[data-critter="fox"] .critter-paw-right {
-  clip-path: ellipse(11.5% 6.5% at 68% 63%);
+  clip-path: polygon(92% 54%, 58% 54%, 58% 65%, 73% 67%, 80% 75%, 92% 75%);
 }
 .critter-figure[data-critter="puppy"] .critter-paw-left {
-  clip-path: ellipse(11.5% 6.5% at 31% 63%);
+  clip-path: polygon(8% 54%, 42% 54%, 42% 65%, 26% 67%, 19% 75%, 8% 75%);
 }
 .critter-figure[data-critter="puppy"] .critter-paw-right {
-  clip-path: ellipse(11.5% 6.5% at 69% 63%);
+  clip-path: polygon(92% 54%, 58% 54%, 58% 65%, 74% 67%, 81% 75%, 92% 75%);
 }
 .critter-figure[data-critter="kitten"] .critter-paw-left {
-  clip-path: ellipse(11.5% 6.5% at 31% 63%);
+  clip-path: polygon(8% 54%, 42% 54%, 42% 65%, 26% 67%, 19% 75%, 8% 75%);
 }
 .critter-figure[data-critter="kitten"] .critter-paw-right {
-  clip-path: ellipse(11.5% 6.5% at 69% 63%);
+  clip-path: polygon(92% 54%, 58% 54%, 58% 65%, 74% 67%, 81% 75%, 92% 75%);
 }
 .critter-figure[data-critter="frog"] .critter-paw-left {
-  clip-path: ellipse(11% 8% at 24% 52%);
+  clip-path: polygon(0% 58%, 31% 60%, 38% 68%, 35% 76%, 22% 79%, 0% 80%);
 }
 .critter-figure[data-critter="frog"] .critter-paw-right {
-  clip-path: ellipse(11% 8% at 76% 52%);
+  clip-path: polygon(100% 58%, 69% 60%, 62% 68%, 65% 76%, 78% 79%, 100% 80%);
 }
 .critter-figure[data-critter="hedgehog"] .critter-paw-left {
-  clip-path: ellipse(9% 7.5% at 30% 54%);
+  clip-path: polygon(12% 58%, 33% 61%, 41% 69%, 38% 75%, 26% 76%, 12% 76%);
 }
 .critter-figure[data-critter="hedgehog"] .critter-paw-right {
-  clip-path: ellipse(9% 7.5% at 70% 54%);
+  clip-path: polygon(88% 58%, 67% 61%, 59% 69%, 62% 75%, 74% 76%, 88% 76%);
 }
 .critter-figure[data-critter="panda"] .critter-paw-left {
-  clip-path: ellipse(14% 9.5% at 25% 56%);
+  clip-path: polygon(0% 43%, 43% 43%, 43% 61%, 31% 67%, 16% 72%, 0% 72%);
 }
 .critter-figure[data-critter="panda"] .critter-paw-right {
-  clip-path: ellipse(14% 9.5% at 75% 56%);
+  clip-path: polygon(100% 43%, 57% 43%, 57% 61%, 69% 67%, 84% 72%, 100% 72%);
 }
 .critter-figure[data-critter="chipmunk"] .critter-paw-left {
-  clip-path: ellipse(11% 8.5% at 24% 54%);
+  clip-path: polygon(0% 57%, 30% 60%, 40% 68%, 37% 75%, 24% 77%, 0% 78%);
 }
 .critter-figure[data-critter="chipmunk"] .critter-paw-right {
-  clip-path: ellipse(11% 8.5% at 76% 54%);
+  clip-path: polygon(100% 57%, 70% 60%, 60% 68%, 63% 75%, 76% 77%, 100% 78%);
 }
 .critter-figure[data-critter="mole"] .critter-paw-left {
-  clip-path: ellipse(11% 7% at 30% 61%);
+  clip-path: polygon(0% 48%, 41% 48%, 41% 65%, 26% 68%, 16% 76%, 0% 76%);
 }
 .critter-figure[data-critter="mole"] .critter-paw-right {
-  clip-path: ellipse(11% 7% at 70% 61%);
+  clip-path: polygon(100% 48%, 59% 48%, 59% 65%, 74% 68%, 84% 76%, 100% 76%);
 }
 .mole-visual {
   width: 100%;
@@ -559,20 +559,20 @@ html, body {
 }
 .mole-hole-back {
   position: absolute;
-  left: 2%;
-  right: 2%;
+  left: 4%;
+  right: 4%;
   bottom: 2px;
-  height: 28px;
+  height: 19%;
   z-index: 1;
   pointer-events: none;
   user-select: none;
 }
 .mole-hole-front {
   position: absolute;
-  left: 2%;
-  right: 2%;
+  left: 4%;
+  right: 4%;
   bottom: 2px;
-  height: 28px;
+  height: 19%;
   z-index: 4;
   pointer-events: none;
   user-select: none;
