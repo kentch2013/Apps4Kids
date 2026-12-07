@@ -511,17 +511,220 @@ test("14. Fact Bubbles plugin contract, constrained voice grammar, 450ms flight 
   assert.strictEqual(ctrl.getState(), null);
 });
 
-// 15. Service Worker Precache & SW v17 Lockstep for Fact Bubbles
-test("15. Service Worker precaches Fact Bubbles modules and bumps SW cache to apps4kids-webpoc-v17", () => {
+// 15. Service Worker Precache & SW v18 Lockstep for Fact Bubbles
+test("15. Service Worker precaches Fact Bubbles modules and bumps SW cache to apps4kids-webpoc-v18", () => {
   const swMod = require(path.join(ROOT, "web-poc/sw.js"));
-  assert.strictEqual(swMod.CACHE_NAME, "apps4kids-webpoc-v17");
+  assert.strictEqual(swMod.CACHE_NAME, "apps4kids-webpoc-v18");
   assert.ok(swMod.PRECACHE_ASSETS.includes("./shared/hex-bubble-engine.js"));
   assert.ok(swMod.PRECACHE_ASSETS.includes("./shared/fact-family-rules.js"));
   assert.ok(swMod.PRECACHE_ASSETS.includes("./games/fact-bubble-shooter/app.js"));
 
   const hostApp = fs.readFileSync(path.join(ROOT, "web-poc/games/whack-a-mole/app.js"), "utf8");
-  assert.ok(hostApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v17"'));
+  assert.ok(hostApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v18"'));
   assert.ok(hostApp.includes("./shared/hex-bubble-engine.js"));
   assert.ok(hostApp.includes("./shared/fact-family-rules.js"));
   assert.ok(hostApp.includes("./games/fact-bubble-shooter/app.js"));
+});
+
+// 16. Floating Equation Banner, Pop/Cascade Animations & End-of-Round Summaries
+test("16. Floating equation banner, pop/cascade CSS animations, and Clear/Endless round summaries", () => {
+  const css = fs.readFileSync(path.join(ROOT, "web-poc/styles.css"), "utf8");
+  assert.ok(css.includes(".bubble-equation-banner"), "styles.css must style .bubble-equation-banner");
+  assert.ok(
+    /\.bubble-equation-banner\[hidden\]\s*\{[^}]*display\s*:\s*none/s.test(css),
+    "styles.css must hide .bubble-equation-banner[hidden]"
+  );
+  assert.ok(css.includes(".bubble-cell-popping"), "styles.css must style .bubble-cell-popping");
+  assert.ok(css.includes(".bubble-cell-dropping"), "styles.css must style .bubble-cell-dropping");
+  assert.ok(css.includes("@keyframes bubblePopOut"), "styles.css must define bubblePopOut keyframes");
+  assert.ok(css.includes("@keyframes bubbleCascadeDrop"), "styles.css must define bubbleCascadeDrop keyframes");
+  assert.ok(css.includes(".win-summary"), "styles.css must style .win-summary");
+  assert.ok(
+    /\.win-summary\[hidden\]\s*\{[^}]*display\s*:\s*none/s.test(css),
+    "styles.css must hide .win-summary[hidden]"
+  );
+
+  const html = fs.readFileSync(path.join(ROOT, "web-poc/index.html"), "utf8");
+  assert.ok(html.includes('id="winSummary"'), "index.html #screenWin must include #winSummary");
+  assert.ok(!/\bstyle\s*=/i.test(html), "index.html must contain zero inline style= attributes");
+
+  const BubbleApp = require(path.join(ROOT, "web-poc/games/fact-bubble-shooter/app.js"));
+  const Critters = require(path.join(ROOT, "web-poc/shared/critters.js"));
+  assert.strictEqual(BubbleApp.EQUATION_BANNER_MS, 1600);
+  assert.strictEqual(typeof BubbleApp.formatEquationBanner, "function");
+  assert.strictEqual(BubbleApp.formatEquationBanner([]), "");
+  assert.strictEqual(
+    BubbleApp.formatEquationBanner([{ equation: "4 + 6 = 10" }]),
+    "4 + 6 = 10"
+  );
+  assert.strictEqual(
+    BubbleApp.formatEquationBanner([
+      { equation: "4 + 6 = 10" },
+      { equation: "3 + 7 = 10" },
+      { equation: "4 + 6 = 10" },
+    ]),
+    "4 + 6 = 10 · 3 + 7 = 10"
+  );
+
+  assert.strictEqual(typeof BubbleApp.buildRoundSummary, "function");
+  const clearSummary = BubbleApp.buildRoundSummary(
+    { mode: "clear", status: "won", familiesPopped: 6, score: 340, poppedCount: 18, droppedCount: 2 },
+    400
+  );
+  assert.strictEqual(clearSummary.mode, "clear");
+  assert.strictEqual(clearSummary.status, "won");
+  assert.ok(clearSummary.headline.includes("Board Cleared"));
+  assert.ok(clearSummary.detail.includes("6"));
+  assert.ok(Array.isArray(clearSummary.cheeringCritters) && clearSummary.cheeringCritters.length >= 3);
+
+  const endlessSummary = BubbleApp.buildRoundSummary(
+    { mode: "endless", status: "lost", familiesPopped: 9, score: 520, poppedCount: 27, droppedCount: 5 },
+    480
+  );
+  assert.strictEqual(endlessSummary.mode, "endless");
+  assert.strictEqual(endlessSummary.bestScore, 520, "Endless best score must update to new high");
+  assert.ok(endlessSummary.detail.includes("9") && endlessSummary.detail.includes("520"));
+
+  // Verify controller exposes equation banner and auto-clears it after EQUATION_BANNER_MS
+  const scheduled = [];
+  const winPayloads = [];
+  const ctrl = BubbleApp.createController({
+    hexEngine: Engine,
+    rulesMod: Rules,
+    crittersMod: Critters,
+    playSfx: () => {},
+    onRoundWin: (filled, total, winSfx, summary) => {
+      winPayloads.push({ filled, total, winSfx, summary });
+    },
+    setTimeoutFn: (fn, ms) => {
+      const id = scheduled.length + 1;
+      scheduled.push({ id, fn, ms, cleared: false });
+      return id;
+    },
+    clearTimeoutFn: (id) => {
+      const entry = scheduled.find((s) => s.id === id);
+      if (entry) entry.cleared = true;
+    },
+  });
+
+  ctrl.mount(null, { gameId: "fact-bubble-shooter", bubbleOptions: { mode: "clear", rangePreset: "1-10" } });
+  const st = ctrl.getState();
+  // Set up deterministic board: (0,2)=4, (0,3)=6, hanging (1,1)=9, aim col 3, shoot 10 -> pops 4+6=10, drops 9, wins!
+  st.grid = Engine.createEmptyGrid(st.maxRows, 0);
+  st.grid[0][2] = { value: 4 };
+  st.grid[0][3] = { value: 6 };
+  st.grid[1][1] = { value: 9 };
+  st.aimIndex = 3;
+  st.currentBubble = 10;
+  st.nextBubble = 2;
+
+  const shot = ctrl.onVoiceResult({ text: "shoot", isFinal: true });
+  assert.strictEqual(shot.action, "shoot");
+  assert.strictEqual(ctrl.getEquationBanner(), "4 + 6 = 10");
+
+  const bannerTimer = scheduled.find((s) => !s.cleared && s.ms === 1600);
+  assert.ok(bannerTimer, "Equation banner must schedule a 1600ms auto-clear timer");
+  bannerTimer.fn();
+  assert.strictEqual(ctrl.getEquationBanner(), "");
+
+  // Flush round-end timer -> onRoundWin receives bubble_board_clear + summary
+  const endTimers = scheduled.filter((s) => !s.cleared && s.ms === 450);
+  assert.ok(endTimers.length >= 2, "Must schedule flight lock and round end timers");
+  for (const t of endTimers) t.fn();
+  assert.strictEqual(winPayloads.length, 1);
+  assert.strictEqual(winPayloads[0].winSfx, "bubble_board_clear");
+  assert.ok(winPayloads[0].summary && winPayloads[0].summary.headline.includes("Board Cleared"));
+
+  ctrl.unmount();
+});
+
+// 17. Dedicated Offline Fact Bubbles SFX Assets, Attribution & Controller Wiring
+test("17. Dedicated offline Fact Bubbles SFX assets, attribution, and controller SFX wiring", () => {
+  const REQUIRED_BUBBLE_SFX = [
+    "bubble_aim_tick",
+    "bubble_edge_bump",
+    "bubble_launch",
+    "bubble_pop_cheer",
+    "bubble_cascade_drop",
+    "bubble_board_clear",
+  ];
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/manifest.json"), "utf8"));
+  const attribution = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/ATTRIBUTION.json"), "utf8"));
+  const attrByPath = new Map((attribution.assets || []).map((a) => [a.path, a]));
+
+  for (const key of REQUIRED_BUBBLE_SFX) {
+    const entry = manifest.sfx && manifest.sfx[key];
+    assert.ok(entry && entry.path, `assets/manifest.json missing sfx.${key}`);
+    const abs = path.join(ROOT, entry.path);
+    assert.ok(fs.existsSync(abs), `Missing SFX WAV file: ${entry.path}`);
+    assert.ok(fs.statSync(abs).size > 44, `SFX WAV file too small: ${entry.path}`);
+    const attr = attrByPath.get(entry.path);
+    assert.ok(attr, `assets/ATTRIBUTION.json missing entry for ${entry.path}`);
+    assert.strictEqual(attr.creation_method, "procedural_pcm_synthesis");
+    assert.strictEqual(attr.commercial_terms_verified, true);
+  }
+
+  const BubbleApp = require(path.join(ROOT, "web-poc/games/fact-bubble-shooter/app.js"));
+  const Critters = require(path.join(ROOT, "web-poc/shared/critters.js"));
+  const sfxLog = [];
+  const scheduled = [];
+  const ctrl = BubbleApp.createController({
+    hexEngine: Engine,
+    rulesMod: Rules,
+    crittersMod: Critters,
+    playSfx: (name) => sfxLog.push(name),
+    setTimeoutFn: (fn, ms) => {
+      scheduled.push({ fn, ms });
+      return scheduled.length;
+    },
+    clearTimeoutFn: () => {},
+  });
+
+  ctrl.mount(null, { gameId: "fact-bubble-shooter", bubbleOptions: { mode: "clear", rangePreset: "1-10" } });
+  const st = ctrl.getState();
+  st.aimIndex = 1;
+  ctrl.onVoiceResult({ text: "left", isFinal: true });
+  assert.strictEqual(sfxLog[sfxLog.length - 1], "bubble_aim_tick");
+
+  // At col 0, another "left" must trigger bubble_edge_bump
+  ctrl.onVoiceResult({ text: "left", isFinal: true });
+  assert.strictEqual(sfxLog[sfxLog.length - 1], "bubble_edge_bump");
+
+  // Shot that pops a family AND drops a hanging bubble must trigger launch + pop_cheer + cascade_drop
+  st.grid = Engine.createEmptyGrid(st.maxRows, 0);
+  st.grid[0][2] = { value: 4 };
+  st.grid[0][3] = { value: 6 };
+  st.grid[0][6] = { value: 5 };
+  st.grid[1][1] = { value: 9 };
+  st.aimIndex = 3;
+  st.currentBubble = 10;
+  sfxLog.length = 0;
+
+  ctrl.onVoiceResult({ text: "shoot", isFinal: true });
+  assert.ok(sfxLog.includes("bubble_launch"), "Shot must play bubble_launch");
+  assert.ok(sfxLog.includes("bubble_pop_cheer"), "Fact pop must play bubble_pop_cheer");
+  assert.ok(sfxLog.includes("bubble_cascade_drop"), "Cascade drop must play bubble_cascade_drop");
+
+  ctrl.unmount();
+});
+
+// 18. Deterministic Offline Fact Bubbles Voice Eval Fixtures (scripts/eval-voice.js)
+test("18. Offline Fact Bubbles voice-eval fixtures cover left/right/shoot/fire, cooldown bursts, and [unk] noise", () => {
+  const evalVoice = require(path.join(ROOT, "scripts/eval-voice.js"));
+  assert.strictEqual(typeof evalVoice.evaluateFactBubbleFixtures, "function");
+  const summary = evalVoice.evaluateFactBubbleFixtures();
+  assert.strictEqual(
+    summary.passed,
+    true,
+    "evaluateFactBubbleFixtures() must pass all cases: " + JSON.stringify(summary.failures)
+  );
+  assert.ok(summary.totalCases >= 10, "Expected at least 10 Fact Bubbles voice-eval cases");
+  assert.strictEqual(summary.failures.length, 0);
+  for (const tag of ["left", "right", "shoot", "fire", "cooldown", "noise"]) {
+    assert.ok(
+      summary.coveredCategories.includes(tag),
+      `Fact Bubbles voice eval must cover category: ${tag}`
+    );
+  }
 });

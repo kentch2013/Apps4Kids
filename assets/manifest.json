@@ -152,6 +152,48 @@
       "duration_ms": 820,
       "non_verbal": true,
       "description": "Upbeat celebratory five-note fanfare when all pairs are matched"
+    },
+    "bubble_aim_tick": {
+      "path": "assets/audio/sfx/bubble_aim_tick.wav",
+      "format": "wav",
+      "duration_ms": 90,
+      "non_verbal": true,
+      "description": "Crisp short wooden marimba tick when stepping aim left or right"
+    },
+    "bubble_edge_bump": {
+      "path": "assets/audio/sfx/bubble_edge_bump.wav",
+      "format": "wav",
+      "duration_ms": 160,
+      "non_verbal": true,
+      "description": "Soft gentle low boop when aim hits the outer column boundary"
+    },
+    "bubble_launch": {
+      "path": "assets/audio/sfx/bubble_launch.wav",
+      "format": "wav",
+      "duration_ms": 170,
+      "non_verbal": true,
+      "description": "Playful rising whoosh-pop cue when firing a bubble up the hex grid"
+    },
+    "bubble_pop_cheer": {
+      "path": "assets/audio/sfx/bubble_pop_cheer.wav",
+      "format": "wav",
+      "duration_ms": 390,
+      "non_verbal": true,
+      "description": "Bright major-sixth sparkle cheer when a fact family pops"
+    },
+    "bubble_cascade_drop": {
+      "path": "assets/audio/sfx/bubble_cascade_drop.wav",
+      "format": "wav",
+      "duration_ms": 390,
+      "non_verbal": true,
+      "description": "Playful bubbly descending arpeggio when unanchored bubbles drop"
+    },
+    "bubble_board_clear": {
+      "path": "assets/audio/sfx/bubble_board_clear.wav",
+      "format": "wav",
+      "duration_ms": 790,
+      "non_verbal": true,
+      "description": "Upbeat five-note victory fanfare when the board is cleared"
     }
   },
   "prompts": {

@@ -1214,3 +1214,107 @@ html, body {
   font-size: 1rem;
   font-weight: 800;
 }
+.bubble-equation-banner[hidden] {
+  display: none;
+}
+.bubble-equation-banner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 2px solid #f59e0b;
+  color: #78350f;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  animation: bubbleBannerPop 320ms ease-out;
+}
+@keyframes bubbleBannerPop {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes bubblePopOut {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  60% {
+    opacity: 0.9;
+    transform: scale(1.22);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.35);
+  }
+}
+@keyframes bubbleCascadeDrop {
+  0% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(48px);
+  }
+}
+.bubble-cell-popping {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bubblePopOut 420ms ease-out forwards;
+}
+.bubble-circle-popping {
+  fill: #fde68a;
+  stroke: #d97706;
+}
+.bubble-cell-dropping {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bubbleCascadeDrop 440ms ease-in forwards;
+}
+.bubble-circle-dropping {
+  fill: #bae6fd;
+  stroke: #0284c7;
+}
+.win-summary[hidden] {
+  display: none;
+}
+.win-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 12px;
+  text-align: center;
+}
+.win-summary-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+.win-summary-detail {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #334155;
+}
+.win-critter-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.win-critter-img {
+  width: 52px;
+  height: 52px;
+  object-fit: contain;
+}

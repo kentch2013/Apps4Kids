@@ -62,6 +62,7 @@
     gameDryRunBar: document.getElementById("gameDryRunBar"),
 
     winStars: document.getElementById("winStars"),
+    winSummary: document.getElementById("winSummary"),
     playAgainBtn: document.getElementById("playAgainBtn"),
     changeSkillBtn: document.getElementById("changeSkillBtn"),
   };
@@ -115,7 +116,7 @@
   }
 
   const APP_VERSION = "0.1.0";
-  const SW_CACHE_NAME = "apps4kids-webpoc-v17";
+  const SW_CACHE_NAME = "apps4kids-webpoc-v18";
 
   function formatVersionBadge(appVersion, cacheName) {
     const match = String(cacheName || "").match(/-(v\d+)$/);
@@ -649,8 +650,8 @@
         renderStars(els.starBar, filled, total);
       },
       playSfx: playSfx,
-      onRoundWin: function (starsEarned, maxStars, winSfx) {
-        finishRoundWin(starsEarned, maxStars, winSfx);
+      onRoundWin: function (starsEarned, maxStars, winSfx, roundSummary) {
+        finishRoundWin(starsEarned, maxStars, winSfx, roundSummary);
       },
       onStopCommand: function () {
         teardownSession();
@@ -1036,7 +1037,45 @@
     }, 250);
   }
 
-  function finishRoundWin(customFilled, customTotal, customWinSfx) {
+  function renderWinSummary(summary) {
+    if (!els.winSummary) return;
+    els.winSummary.innerHTML = "";
+    if (!summary || !summary.headline) {
+      els.winSummary.hidden = true;
+      return;
+    }
+    const title = document.createElement("h2");
+    title.className = "win-summary-title";
+    title.textContent = summary.headline;
+    els.winSummary.appendChild(title);
+
+    if (summary.detail) {
+      const detail = document.createElement("p");
+      detail.className = "win-summary-detail";
+      detail.textContent = summary.detail;
+      els.winSummary.appendChild(detail);
+    }
+
+    if (Array.isArray(summary.cheeringCritters) && summary.cheeringCritters.length > 0) {
+      const row = document.createElement("div");
+      row.className = "win-critter-row";
+      for (let i = 0; i < summary.cheeringCritters.length; i += 1) {
+        const sp = summary.cheeringCritters[i];
+        const img = document.createElement("img");
+        img.className = "win-critter-img";
+        img.alt = sp + " cheering";
+        img.src =
+          Critters && typeof Critters.getCritterSpritePath === "function"
+            ? Critters.getCritterSpritePath(sp, "normal", CRITTER_SPRITE_PREFIX)
+            : CRITTER_SPRITE_PREFIX + sp + "_normal.webp";
+        row.appendChild(img);
+      }
+      els.winSummary.appendChild(row);
+    }
+    els.winSummary.hidden = false;
+  }
+
+  function finishRoundWin(customFilled, customTotal, customWinSfx, customSummary) {
     if (tickTimer) {
       clearInterval(tickTimer);
       tickTimer = null;
@@ -1057,6 +1096,7 @@
     const filled = typeof customFilled === "number" ? customFilled : st.bops;
     const total = typeof customTotal === "number" ? customTotal : st.roundTargetBops;
     renderStars(els.winStars, filled, total);
+    renderWinSummary(customSummary || null);
     showScreen("win");
   }
 
