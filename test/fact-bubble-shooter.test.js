@@ -388,3 +388,140 @@ test("12. Starter board generator stays within configured range and yields compl
   const completers = Rules.findExposedCompleterValues(board, { preset: "1-8" });
   assert.ok(completers.length > 0, "Initial board must expose at least one completable pair");
 });
+// 13. Launcher Registration, HTML Setup/Board Markup, Script Load Order & Uniform CSS
+test("13. Launcher registration, HTML setup/board markup, script load order, and uniform bubble CSS", () => {
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(ROOT, "web-poc/games.manifest.json"), "utf8")
+  );
+  const bubbleGame = manifest.games.find((g) => g.id === "fact-bubble-shooter");
+  assert.ok(bubbleGame, "games.manifest.json must register fact-bubble-shooter");
+  assert.strictEqual(bubbleGame.name, "Fact Bubbles");
+  assert.strictEqual(bubbleGame.entry, "./games/fact-bubble-shooter/app.js");
+  assert.strictEqual(bubbleGame.input_mode, "voice_only");
+
+  const html = fs.readFileSync(path.join(ROOT, "web-poc/index.html"), "utf8");
+  assert.ok(html.includes('id="bubbleSetupCard"'), "index.html must include #bubbleSetupCard");
+  assert.ok(html.includes('id="bubbleModeList"'), "index.html must include #bubbleModeList");
+  assert.ok(html.includes('id="bubbleRangeList"'), "index.html must include #bubbleRangeList");
+  assert.ok(html.includes('id="bubbleBoard"'), "index.html must include #bubbleBoard");
+  assert.ok(!/\bstyle\s*=/i.test(html), "index.html must contain zero inline style= attributes");
+
+  const idxHex = html.indexOf('./shared/hex-bubble-engine.js');
+  const idxRules = html.indexOf('./shared/fact-family-rules.js');
+  const idxApp = html.indexOf('./games/fact-bubble-shooter/app.js');
+  const idxHost = html.indexOf('./games/whack-a-mole/app.js');
+  assert.ok(
+    idxHex > 0 && idxRules > idxHex && idxApp > idxRules && idxHost > idxApp,
+    "index.html must load hex-bubble-engine.js -> fact-family-rules.js -> fact-bubble-shooter/app.js -> whack-a-mole/app.js"
+  );
+
+  const css = fs.readFileSync(path.join(ROOT, "web-poc/styles.css"), "utf8");
+  assert.ok(css.includes(".bubble-board[hidden]"), "styles.css must guard .bubble-board[hidden]");
+  assert.ok(css.includes(".bubble-circle"), "styles.css must define uniform .bubble-circle styling");
+  assert.ok(css.includes(".bubble-trajectory-line"), "styles.css must style dotted .bubble-trajectory-line");
+  assert.ok(css.includes("stroke-dasharray"), "styles.css must use stroke-dasharray for dotted trajectory");
+  assert.ok(css.includes(".bubble-ghost-ring"), "styles.css must style .bubble-ghost-ring landing preview");
+  assert.ok(css.includes(".bubble-next-badge"), "styles.css must style .bubble-next-badge preview");
+});
+
+// 14. Swappable Plugin Contract, Voice-Only Grammar, Flight Lock & Zero Inline Styles
+test("14. Fact Bubbles plugin contract, constrained voice grammar, 450ms flight lock, and presets < 12", () => {
+  const appPath = path.join(ROOT, "web-poc/games/fact-bubble-shooter/app.js");
+  assert.ok(fs.existsSync(appPath), "Missing web-poc/games/fact-bubble-shooter/app.js");
+  const appSrc = fs.readFileSync(appPath, "utf8");
+  assert.ok(!/https?:\/\//i.test(appSrc), "fact-bubble-shooter/app.js must contain zero external URLs");
+  assert.ok(!/\bstyle\s*=\s*["'`]/i.test(appSrc), "fact-bubble-shooter/app.js must contain zero inline style= attributes");
+
+  const BubbleApp = require(appPath);
+  const Critters = require(path.join(ROOT, "web-poc/shared/critters.js"));
+  assert.strictEqual(BubbleApp.id, "fact-bubble-shooter");
+  assert.deepStrictEqual(BubbleApp.VOICE_GRAMMAR, ["left", "right", "shoot", "fire", "[unk]"]);
+  assert.strictEqual(BubbleApp.FLIGHT_LOCK_MS, 450);
+
+  const scheduled = [];
+  const sfxLog = [];
+  const ctrl = BubbleApp.createController({
+    hexEngine: Engine,
+    rulesMod: Rules,
+    crittersMod: Critters,
+    playSfx: (name) => sfxLog.push(name),
+    setTimeoutFn: (fn, ms) => {
+      const id = scheduled.length + 1;
+      scheduled.push({ id, fn, ms, cleared: false });
+      return id;
+    },
+    clearTimeoutFn: (id) => {
+      const entry = scheduled.find((s) => s.id === id);
+      if (entry) entry.cleared = true;
+    },
+  });
+
+  const adapter = ctrl.mount(null, {
+    gameId: "fact-bubble-shooter",
+    bubbleOptions: { mode: "clear", rangePreset: "1-8" },
+  });
+  assert.ok(adapter && typeof adapter.getGrammar === "function");
+  assert.deepStrictEqual(ctrl.getActiveGrammar(), ["left", "right", "shoot", "fire", "[unk]"]);
+  assert.strictEqual(ctrl.getState().aimIndex, 3);
+  assert.strictEqual(ctrl.getState().mode, "clear");
+
+  // Voice left/right stepping
+  const leftRes = ctrl.onVoiceResult({ text: "left", isFinal: true });
+  assert.strictEqual(leftRes.action, "aim");
+  assert.strictEqual(ctrl.getState().aimIndex, 2);
+
+  const rightRes = ctrl.onVoiceResult({ text: "right", isFinal: true });
+  assert.strictEqual(rightRes.action, "aim");
+  assert.strictEqual(ctrl.getState().aimIndex, 3);
+
+  // Voice shoot triggers flight lock (~450ms) and blocks rapid double-shots
+  const shootRes = ctrl.onVoiceResult({ text: "shoot", isFinal: true });
+  assert.strictEqual(shootRes.action, "shoot");
+  assert.strictEqual(ctrl.isFlightLocked(), true);
+  assert.strictEqual(ctrl.getState().shotsFired, 1);
+
+  const blockedRes = ctrl.onVoiceResult({ text: "fire", isFinal: true });
+  assert.strictEqual(blockedRes.action, "ignore");
+  assert.strictEqual(blockedRes.reason, "flight_locked");
+  assert.strictEqual(ctrl.getState().shotsFired, 1, "Double-shot during flight lock must be ignored");
+
+  // Flush flight lock timer -> unlocks for next shot
+  const lockTask = scheduled.find((s) => !s.cleared && s.ms === 450);
+  assert.ok(lockTask, "Flight lock must schedule a 450ms unlock timer");
+  lockTask.fn();
+  assert.strictEqual(ctrl.isFlightLocked(), false);
+
+  const fireRes = ctrl.onVoiceResult({ text: "fire", isFinal: true });
+  assert.strictEqual(fireRes.action, "shoot");
+  assert.strictEqual(ctrl.getState().shotsFired, 2);
+
+  // Endless mode mount
+  ctrl.mount(null, {
+    gameId: "fact-bubble-shooter",
+    bubbleOptions: { mode: "endless", rangePreset: "1-11" },
+  });
+  assert.strictEqual(ctrl.getState().mode, "endless");
+
+  // All presets configured in host app stay strictly under 12
+  for (const preset of Rules.RANGE_PRESETS) {
+    assert.ok(preset.maxNumber < 12, `Preset ${preset.id} must stay strictly under 12`);
+  }
+
+  ctrl.unmount();
+  assert.strictEqual(ctrl.getState(), null);
+});
+
+// 15. Service Worker Precache & SW v17 Lockstep for Fact Bubbles
+test("15. Service Worker precaches Fact Bubbles modules and bumps SW cache to apps4kids-webpoc-v17", () => {
+  const swMod = require(path.join(ROOT, "web-poc/sw.js"));
+  assert.strictEqual(swMod.CACHE_NAME, "apps4kids-webpoc-v17");
+  assert.ok(swMod.PRECACHE_ASSETS.includes("./shared/hex-bubble-engine.js"));
+  assert.ok(swMod.PRECACHE_ASSETS.includes("./shared/fact-family-rules.js"));
+  assert.ok(swMod.PRECACHE_ASSETS.includes("./games/fact-bubble-shooter/app.js"));
+
+  const hostApp = fs.readFileSync(path.join(ROOT, "web-poc/games/whack-a-mole/app.js"), "utf8");
+  assert.ok(hostApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v17"'));
+  assert.ok(hostApp.includes("./shared/hex-bubble-engine.js"));
+  assert.ok(hostApp.includes("./shared/fact-family-rules.js"));
+  assert.ok(hostApp.includes("./games/fact-bubble-shooter/app.js"));
+});
