@@ -1,0 +1,390 @@
+"use strict";
+
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+
+const ROOT = path.resolve(__dirname, "..");
+
+function test(name, fn) {
+  try {
+    fn();
+    console.log(`PASS: ${name}`);
+  } catch (err) {
+    console.error(`FAIL: ${name}`);
+    console.error(err);
+    process.exitCode = 1;
+  }
+}
+
+function makeSeededRng(seed) {
+  let s = seed >>> 0;
+  return function () {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 0x100000000;
+  };
+}
+
+const MODULE_PATHS = [
+  "web-poc/shared/hex-bubble-engine.js",
+  "web-poc/shared/fact-family-rules.js",
+];
+
+// 1. Module Existence, Zero-DOM, Portability & Offline Policy
+test("1. Module existence, zero-DOM, UMD portability, and offline policy", () => {
+  for (const rel of MODULE_PATHS) {
+    const abs = path.join(ROOT, rel);
+    assert.ok(fs.existsSync(abs), `Missing module: ${rel}`);
+    const src = fs.readFileSync(abs, "utf8");
+    assert.ok(!/https?:\/\//i.test(src), `External URL found in ${rel}`);
+    assert.ok(!/\bdocument\b|\bwindow\b/.test(src), `DOM global reference found in ${rel}`);
+    assert.ok(src.includes("module.exports"), `UMD CommonJS export missing in ${rel}`);
+    const loaded = require(abs);
+    assert.ok(loaded && typeof loaded === "object", `Failed to load ${rel}`);
+  }
+});
+
+const Engine = require(path.join(ROOT, "web-poc/shared/hex-bubble-engine.js"));
+const Rules = require(path.join(ROOT, "web-poc/shared/fact-family-rules.js"));
+
+// 2. 7-Column Hex Grid Coordinates & Neighbor Symmetry
+test("2. 7-column hex grid geometry (7 even / 6 odd) and exact unit neighbor distance", () => {
+  assert.strictEqual(Engine.EVEN_ROW_COLS, 7);
+  assert.strictEqual(Engine.ODD_ROW_COLS, 6);
+  assert.strictEqual(Engine.getRowCols(0, 0), 7);
+  assert.strictEqual(Engine.getRowCols(1, 0), 6);
+  assert.strictEqual(Engine.getRowCols(2, 0), 7);
+  assert.strictEqual(Engine.getRowCols(0, 1), 6);
+  assert.strictEqual(Engine.getRowCols(1, 1), 7);
+
+  const grid = Engine.createEmptyGrid(10, 0);
+  assert.strictEqual(grid.length, 10);
+  assert.strictEqual(grid[0].length, 7);
+  assert.strictEqual(grid[1].length, 6);
+
+  for (const [r, c] of [[2, 3], [3, 2]]) {
+    const nbs = Engine.getNeighbors(grid, r, c, 0);
+    assert.strictEqual(nbs.length, 6, `Interior cell (${r},${c}) must have 6 neighbors`);
+    const center = Engine.cellCenter(r, c, 0);
+    for (const nb of nbs) {
+      const nc = Engine.cellCenter(nb.row, nb.col, 0);
+      const dist = Math.hypot(nc.x - center.x, nc.y - center.y);
+      assert.ok(Math.abs(dist - 1.0) < 1e-6, `Expected neighbor dist 1.0, got ${dist}`);
+      const reverse = Engine.getNeighbors(grid, nb.row, nb.col, 0);
+      assert.ok(
+        reverse.some((rev) => rev.row === r && rev.col === c),
+        `Neighbor symmetry broken between (${r},${c}) and (${nb.row},${nb.col})`
+      );
+    }
+  }
+});
+
+// 3. Discrete Column Aiming & Outer Column Clamping
+test("3. Discrete column aiming defaults to center (3) and clamps cleanly at 0 and 6", () => {
+  const state = Engine.createGameState({ mode: "clear", currentBubble: 4, nextBubble: 6 });
+  assert.strictEqual(state.aimIndex, 3);
+
+  const r1 = Engine.stepAim(state, "left");
+  assert.deepStrictEqual(r1, { aimIndex: 2, moved: true, hitEdge: false });
+  Engine.stepAim(state, "left");
+  Engine.stepAim(state, "left");
+  assert.strictEqual(state.aimIndex, 0);
+  const edgeLeft = Engine.stepAim(state, "left");
+  assert.deepStrictEqual(edgeLeft, { aimIndex: 0, moved: false, hitEdge: true });
+
+  for (let i = 0; i < 6; i += 1) {
+    Engine.stepAim(state, "right");
+  }
+  assert.strictEqual(state.aimIndex, 6);
+  const edgeRight = Engine.stepAim(state, "right");
+  assert.deepStrictEqual(edgeRight, { aimIndex: 6, moved: false, hitEdge: true });
+});
+
+// 4. Straight-Line Raycasting (No Wall Bounces) & Landing Slot Resolution
+test("4. Straight-line raycasting lands cleanly on ceiling or bubble without wall bounces", () => {
+  const state = Engine.createGameState({ mode: "clear", currentBubble: 5, nextBubble: 2 });
+
+  // Center column shoots strictly straight up (ux === 0)
+  const trajCenter = Engine.computeTrajectory(state, 3);
+  assert.strictEqual(trajCenter.hitType, "ceiling");
+  assert.strictEqual(trajCenter.direction.ux, 0);
+  assert.ok(trajCenter.direction.uy < 0);
+  assert.deepStrictEqual(trajCenter.landingCell, { row: 0, col: 3 });
+
+  // Outer columns stay strictly within [0, BOARD_WIDTH] with straight-line ray (no reflection)
+  for (const col of [0, 1, 5, 6]) {
+    const traj = Engine.computeTrajectory(state, col);
+    assert.strictEqual(traj.hitType, "ceiling");
+    assert.deepStrictEqual(traj.landingCell, { row: 0, col });
+    assert.ok(traj.points.length >= 2);
+    for (const pt of traj.points) {
+      assert.ok(pt.x >= 0 && pt.x <= Engine.BOARD_WIDTH, `Point out of bounds: ${pt.x}`);
+    }
+  }
+
+  // Occupied bubble in center column stops ray and lands in adjacent empty slot below
+  state.grid[0][3] = { value: 4 };
+  const trajHit = Engine.computeTrajectory(state, 3);
+  assert.strictEqual(trajHit.hitType, "bubble");
+  assert.ok(trajHit.landingCell && trajHit.landingCell.row === 1);
+  assert.ok(trajHit.landingCell.col === 2 || trajHit.landingCell.col === 3);
+});
+
+// 5. Ordered Fact-Family Matches: Triangle & Ordered Chains
+test("5. Ordered fact-family matches accept triangles and ordered chains (4-6-10, 6-4-10, 10-6-4)", () => {
+  // Triangle: (0,2)=4, (0,3)=6, (1,2)=10
+  {
+    const g = Engine.createEmptyGrid(6, 0);
+    g[0][2] = { value: 4 };
+    g[0][3] = { value: 6 };
+    g[1][2] = { value: 10 };
+    const res = Rules.findFactSentenceMatches(g, { row: 1, col: 2 }, { parityOffset: 0 });
+    assert.strictEqual(res.groups.length, 1);
+    assert.strictEqual(res.groups[0].equation, "4 + 6 = 10");
+    assert.strictEqual(res.groups[0].shape, "triangle");
+    assert.strictEqual(res.matchedCells.length, 3);
+  }
+
+  // Ordered chain: 4 - 6 - 10
+  {
+    const g = Engine.createEmptyGrid(6, 0);
+    g[0][1] = { value: 4 };
+    g[0][2] = { value: 6 };
+    g[0][3] = { value: 10 };
+    const res = Rules.findFactSentenceMatches(g, { row: 0, col: 3 }, { parityOffset: 0 });
+    assert.strictEqual(res.groups.length, 1);
+    assert.strictEqual(res.groups[0].equation, "4 + 6 = 10");
+    assert.strictEqual(res.groups[0].shape, "chain");
+  }
+
+  // Ordered chain: 6 - 4 - 10
+  {
+    const g = Engine.createEmptyGrid(6, 0);
+    g[0][1] = { value: 6 };
+    g[0][2] = { value: 4 };
+    g[0][3] = { value: 10 };
+    const res = Rules.findFactSentenceMatches(g, { row: 0, col: 3 }, { parityOffset: 0 });
+    assert.strictEqual(res.groups.length, 1);
+    assert.strictEqual(res.groups[0].equation, "4 + 6 = 10");
+  }
+
+  // Reverse ordered chain: 10 - 6 - 4
+  {
+    const g = Engine.createEmptyGrid(6, 0);
+    g[0][1] = { value: 10 };
+    g[0][2] = { value: 6 };
+    g[0][3] = { value: 4 };
+    const res = Rules.findFactSentenceMatches(g, { row: 0, col: 3 }, { parityOffset: 0 });
+    assert.strictEqual(res.groups.length, 1);
+    assert.strictEqual(res.groups[0].equation, "4 + 6 = 10");
+  }
+});
+
+// 6. Strict Rejection of Split-Parts (4-10-6) & Support for Doubles (3-3-6)
+test("6. Strictly rejects split-parts (4-10-6, 3-6-3) and accepts doubles (3-3-6)", () => {
+  // Split-parts: 4 - 10 - 6 (parts 4 and 6 do not touch)
+  {
+    const g = Engine.createEmptyGrid(6, 0);
+    g[0][1] = { value: 4 };
+    g[0][2] = { value: 10 };
+    g[0][3] = { value: 6 };
+    const res = Rules.findFactSentenceMatches(g, { row: 0, col: 3 }, { parityOffset: 0 });
+    assert.strictEqual(res.groups.length, 0);
+    assert.strictEqual(res.matchedCells.length, 0);
+  }
+
+  // Split-parts doubles: 3 - 6 - 3
+  {
+    const g = Engine.createEmptyGrid(6, 0);
+    g[0][1] = { value: 3 };
+    g[0][2] = { value: 6 };
+    g[0][3] = { value: 3 };
+    const res = Rules.findFactSentenceMatches(g, { row: 0, col: 3 }, { parityOffset: 0 });
+    assert.strictEqual(res.groups.length, 0);
+    assert.strictEqual(res.matchedCells.length, 0);
+  }
+
+  // Valid ordered doubles: 3 - 3 - 6
+  {
+    const g = Engine.createEmptyGrid(6, 0);
+    g[0][1] = { value: 3 };
+    g[0][2] = { value: 3 };
+    g[0][3] = { value: 6 };
+    const res = Rules.findFactSentenceMatches(g, { row: 0, col: 3 }, { parityOffset: 0 });
+    assert.strictEqual(res.groups.length, 1);
+    assert.strictEqual(res.groups[0].equation, "3 + 3 = 6");
+  }
+});
+
+// 7. Multi-Family Combos in a Single Shot
+test("7. Multi-family combo returns all completed fact sentences and deduplicated cells", () => {
+  const g = Engine.createEmptyGrid(6, 0);
+  g[0][2] = { value: 4 };
+  g[0][3] = { value: 6 };
+  g[1][1] = { value: 2 };
+  g[2][2] = { value: 8 };
+  g[1][2] = { value: 10 };
+
+  const res = Rules.findFactSentenceMatches(g, { row: 1, col: 2 }, { parityOffset: 0 });
+  const eqs = res.groups.map((gr) => gr.equation);
+  assert.ok(eqs.includes("4 + 6 = 10"), "Must include 4 + 6 = 10");
+  assert.ok(eqs.includes("2 + 8 = 10"), "Must include 2 + 8 = 10");
+  assert.strictEqual(res.matchedCells.length, 5);
+});
+
+// 8. Floating-Cluster BFS Drops & Clear-the-Board Win Condition
+test("8. BFS ceiling-anchor drops unanchored hanging bubbles and wins Clear the Board", () => {
+  const g = Engine.createEmptyGrid(8, 0);
+  g[0][2] = { value: 4 };
+  g[0][3] = { value: 6 };
+  g[1][1] = { value: 9 }; // hangs off (0,2), not ceiling-anchored
+
+  const state = Engine.createGameState({
+    mode: "clear",
+    initialGrid: g,
+    aimIndex: 3,
+    currentBubble: 10,
+    nextBubble: 2,
+  });
+
+  const shot = Engine.fireBubble(state, {
+    matchRule: (grid, placed, ctx) =>
+      Rules.findFactSentenceMatches(grid, placed, ctx),
+    spawnNext: () => 3,
+  });
+
+  assert.strictEqual(shot.ok, true);
+  assert.strictEqual(shot.matchedCells.length, 3);
+  assert.strictEqual(shot.matchGroups.length, 1);
+  assert.strictEqual(shot.matchGroups[0].equation, "4 + 6 = 10");
+  assert.strictEqual(shot.droppedCells.length, 1);
+  assert.deepStrictEqual(
+    { row: shot.droppedCells[0].row, col: shot.droppedCells[0].col },
+    { row: 1, col: 1 }
+  );
+  assert.strictEqual(Engine.countOccupied(state.grid), 0);
+  assert.strictEqual(shot.status, "won");
+  assert.strictEqual(state.status, "won");
+});
+
+// 9. Endless Mode Row Insertion, Parity Preservation & Danger-Line Overflow
+test("9. Endless mode inserts alternating top rows every N shots and detects danger overflow", () => {
+  const g = Engine.createEmptyGrid(6, 0);
+  g[0][0] = { value: 2 };
+
+  const state = Engine.createGameState({
+    mode: "endless",
+    maxRows: 6,
+    dangerRow: 4,
+    endlessRowInterval: 2,
+    initialGrid: g,
+    aimIndex: 6,
+    currentBubble: 3,
+    nextBubble: 4,
+  });
+
+  const s1 = Engine.fireBubble(state, {
+    spawnNext: () => 5,
+    generateTopRow: (cols) => new Array(cols).fill({ value: 7 }),
+  });
+  assert.strictEqual(s1.insertedRow, null);
+  assert.strictEqual(state.rowParityOffset, 0);
+
+  const s2 = Engine.fireBubble(state, {
+    spawnNext: () => 5,
+    generateTopRow: (cols) => new Array(cols).fill({ value: 7 }),
+  });
+  assert.ok(s2.insertedRow && s2.insertedRow.inserted === true);
+  assert.strictEqual(state.rowParityOffset, 1);
+  assert.strictEqual(state.grid[0].length, 6);
+  assert.strictEqual(state.grid[1].length, 7);
+  assert.strictEqual(state.grid[1][0].value, 2);
+
+  // Pushing bubbles down past dangerRow triggers lost status
+  state.grid[3][0] = { value: 8 };
+  const overflow = Engine.insertTopRow(state, [1, 2, 3, 4, 5, 6, 7]);
+  assert.strictEqual(overflow.overflowed, true);
+  assert.strictEqual(state.status, "lost");
+});
+
+// 10. Configurable Number Ranges Strictly Under 12 (Testing Presets) & Extensible Cap
+test("10. Number range presets stay strictly under 12 (no 0) while engine remains extensible", () => {
+  assert.strictEqual(Rules.TESTING_MAX_CAP, 11);
+  assert.strictEqual(Rules.RANGE_PRESETS.length, 4);
+  for (const preset of Rules.RANGE_PRESETS) {
+    assert.strictEqual(preset.minNumber, 1);
+    assert.ok(preset.maxNumber < 12, `Testing preset ${preset.id} must be < 12`);
+  }
+
+  assert.deepStrictEqual(Rules.normalizeRange("1-5"), { minNumber: 1, maxNumber: 5 });
+  assert.deepStrictEqual(Rules.normalizeRange("1-11"), { minNumber: 1, maxNumber: 11 });
+  assert.deepStrictEqual(Rules.normalizeRange({ minNumber: 0, maxNumber: 8 }), {
+    minNumber: 1,
+    maxNumber: 8,
+  });
+  // Engine remains open to higher caps later
+  assert.deepStrictEqual(Rules.normalizeRange({ minNumber: 1, maxNumber: 20 }), {
+    minNumber: 1,
+    maxNumber: 20,
+  });
+});
+
+// 11. Solvability-Aware Spawner (~78% Normal Weighting & 100% Endgame <= 4 Bubbles)
+test("11. Solvability-aware spawner weights completers (~78% normal, 100% when <= 4 bubbles)", () => {
+  // Endgame Clear-the-Board (<= 4 bubbles): 100% completers
+  const endgameGrid = Engine.createEmptyGrid(6, 0);
+  endgameGrid[0][2] = { value: 4 };
+  endgameGrid[0][3] = { value: 5 };
+  const rngEnd = makeSeededRng(101);
+  for (let i = 0; i < 40; i += 1) {
+    const val = Rules.pickNextBubbleValue(endgameGrid, {
+      mode: "clear",
+      maxNumber: 10,
+      rng: rngEnd,
+    });
+    assert.ok(val === 9 || val === 1, `Endgame must spawn completer 1 or 9, got ${val}`);
+  }
+
+  // Mid-game board (> 4 bubbles): completers appear ~75-80%+ of the time
+  const midGrid = Engine.createEmptyGrid(6, 0);
+  midGrid[0][0] = { value: 2 };
+  midGrid[0][1] = { value: 3 };
+  midGrid[0][2] = { value: 7 };
+  midGrid[0][3] = { value: 1 };
+  midGrid[0][4] = { value: 4 };
+  const completerSet = new Set(
+    Rules.findExposedCompleterValues(midGrid, { maxNumber: 10 })
+  );
+  assert.ok(completerSet.has(5), "Exposed pair (2,3) should offer completer 5");
+
+  const rngMid = makeSeededRng(202);
+  let hits = 0;
+  const trials = 400;
+  for (let i = 0; i < trials; i += 1) {
+    const val = Rules.pickNextBubbleValue(midGrid, {
+      mode: "clear",
+      maxNumber: 10,
+      rng: rngMid,
+    });
+    assert.ok(val >= 1 && val <= 10, `Out of range spawn: ${val}`);
+    if (completerSet.has(val)) hits += 1;
+  }
+  const rate = hits / trials;
+  assert.ok(rate >= 0.72, `Expected completer spawn rate >= 0.72, got ${rate.toFixed(3)}`);
+});
+
+// 12. Starter Board Generator Produces Valid Range & Zero Pre-Existing Deadlocks
+test("12. Starter board generator stays within configured range and yields completable pairs", () => {
+  const rng = makeSeededRng(303);
+  const board = Rules.generateInitialBoard({ preset: "1-8", rows: 3, maxRows: 10, rng });
+  assert.strictEqual(board.length, 10);
+  assert.strictEqual(board[0].length, 7);
+  assert.strictEqual(board[1].length, 6);
+  for (let r = 0; r < 3; r += 1) {
+    for (let c = 0; c < board[r].length; c += 1) {
+      assert.ok(board[r][c] && board[r][c].value >= 1 && board[r][c].value <= 8);
+    }
+  }
+  const completers = Rules.findExposedCompleterValues(board, { preset: "1-8" });
+  assert.ok(completers.length > 0, "Initial board must expose at least one completable pair");
+});
