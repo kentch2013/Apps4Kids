@@ -15,7 +15,10 @@
     <!-- Screen 1: Parent Touch Setup Launcher -->
     <section id="screenSetup" class="screen">
       <header class="setup-header">
-        <h1>Apps4Kids</h1>
+        <div class="setup-brand">
+          <h1>Apps4Kids</h1>
+          <span id="appVersionBadge" class="version-badge">v0.1.0 &middot; SW v13</span>
+        </div>
         <span id="swStatus" class="status-pill">Loading...</span>
       </header>
 
@@ -44,7 +47,10 @@
       </div>
 
       <p id="setupError" class="error-text" role="alert"></p>
-      <button id="startSetupBtn" type="button" class="primary-btn">Continue to Mic Check</button>
+      <div class="setup-actions">
+        <button id="startSetupBtn" type="button" class="primary-btn">Play</button>
+        <button id="micCheckBtn" type="button" class="ghost-btn setup-secondary-btn">Mic Check (Optional)</button>
+      </div>
     </section>
 
     <!-- Screen 2: Pre-Game 2-Stage Mic Calibration -->
@@ -59,7 +65,10 @@
         <div class="meter-track" aria-label="Microphone level">
           <div id="calibMeter" class="meter-fill"></div>
         </div>
-        <button id="calibStartBtn" type="button" class="primary-btn">Tap to Start Mic Check</button>
+        <div class="calib-actions">
+          <button id="calibStartBtn" type="button" class="primary-btn">Tap to Start Mic Check</button>
+          <button id="calibSkipBtn" type="button" class="ghost-btn calib-skip-btn">Skip Mic Check</button>
+        </div>
         <div id="calibDryRunBar" class="sim-bar" hidden>
           <span>Dry-run voice simulator:</span>
           <button type="button" class="sim-btn" data-calib-word="red">red</button>
