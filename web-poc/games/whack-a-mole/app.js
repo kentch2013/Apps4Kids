@@ -932,6 +932,7 @@
         items: filtered,
         tier: sessionCfg.tier,
         voiceMatcher: VoiceMatcher,
+        bopCooldownMs: BOP_REACTION_MS,
       });
     }
 
