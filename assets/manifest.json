@@ -147,187 +147,187 @@
       "path": "assets/audio/prompts/trail_hop_to.wav",
       "text": "Hop to",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1132
     },
     "trail_num_bigger": {
       "path": "assets/audio/prompts/trail_num_bigger.wav",
       "text": "Hop to the bigger number!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1773
     },
     "trail_num_smaller": {
       "path": "assets/audio/prompts/trail_num_smaller.wav",
       "text": "Hop to the smaller number!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 2673
     },
     "trail_num_after": {
       "path": "assets/audio/prompts/trail_num_after.wav",
       "text": "Hop to the number right after",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 2485
     },
     "trail_shape_round": {
       "path": "assets/audio/prompts/trail_shape_round.wav",
       "text": "Hop to the round shape!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 2211
     },
     "trail_shape_3_sides": {
       "path": "assets/audio/prompts/trail_shape_3_sides.wav",
       "text": "Hop to the shape with three sides!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 3147
     },
     "trail_shape_4_equal_sides": {
       "path": "assets/audio/prompts/trail_shape_4_equal_sides.wav",
       "text": "Hop to the shape with four equal sides!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 3509
     },
     "trail_shape_rectangle": {
       "path": "assets/audio/prompts/trail_shape_rectangle.wav",
       "text": "Hop to the shape with two long sides and two short sides!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 6283
     },
     "trail_shape_star": {
       "path": "assets/audio/prompts/trail_shape_star.wav",
       "text": "Hop to the shape that shines in the sky!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 3825
     },
     "trail_shape_heart": {
       "path": "assets/audio/prompts/trail_shape_heart.wav",
       "text": "Hop to the shape that means love!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 2333
     },
     "trail_shape_oval": {
       "path": "assets/audio/prompts/trail_shape_oval.wav",
       "text": "Hop to the shape shaped like an egg!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 3769
     },
     "trail_shape_diamond": {
       "path": "assets/audio/prompts/trail_shape_diamond.wav",
       "text": "Hop to the shape shaped like a kite!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 3627
     },
     "trail_shape_5_sides": {
       "path": "assets/audio/prompts/trail_shape_5_sides.wav",
       "text": "Hop to the shape with five sides!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 3128
     },
     "trail_shape_6_sides": {
       "path": "assets/audio/prompts/trail_shape_6_sides.wav",
       "text": "Hop to the shape with six sides!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 2841
     },
     "trail_shape_8_sides": {
       "path": "assets/audio/prompts/trail_shape_8_sides.wav",
       "text": "Hop to the shape with eight sides!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 2744
     },
     "trail_shape_crescent": {
       "path": "assets/audio/prompts/trail_shape_crescent.wav",
       "text": "Hop to the shape shaped like the moon!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 3176
     },
     "trail_shape_sphere": {
       "path": "assets/audio/prompts/trail_shape_sphere.wav",
       "text": "Hop to the shape shaped like a ball!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 2921
     },
     "trail_shape_cube": {
       "path": "assets/audio/prompts/trail_shape_cube.wav",
       "text": "Hop to the shape shaped like a box!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 3443
     },
     "trail_shape_cone": {
       "path": "assets/audio/prompts/trail_shape_cone.wav",
       "text": "Hop to the shape shaped like an ice cream cone!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 3824
     },
     "trail_shape_cylinder": {
       "path": "assets/audio/prompts/trail_shape_cylinder.wav",
       "text": "Hop to the shape shaped like a soup can!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 3330
     },
     "trail_color_red": {
       "path": "assets/audio/prompts/trail_color_red.wav",
       "text": "Hop to the color of a fire truck!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 3941
     },
     "trail_color_blue": {
       "path": "assets/audio/prompts/trail_color_blue.wav",
       "text": "Hop to the color of the sky!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 2304
     },
     "trail_color_yellow": {
       "path": "assets/audio/prompts/trail_color_yellow.wav",
       "text": "Hop to the color of the sun!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 2446
     },
     "trail_color_green": {
       "path": "assets/audio/prompts/trail_color_green.wav",
       "text": "Hop to the color of grass!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 3410
     },
     "trail_color_orange": {
       "path": "assets/audio/prompts/trail_color_orange.wav",
       "text": "Hop to the color of a pumpkin!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 2569
     },
     "trail_color_purple": {
       "path": "assets/audio/prompts/trail_color_purple.wav",
       "text": "Hop to the color of grapes!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 2863
     },
     "trail_color_pink": {
       "path": "assets/audio/prompts/trail_color_pink.wav",
       "text": "Hop to the color of a flamingo!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 3136
     },
     "trail_color_brown": {
       "path": "assets/audio/prompts/trail_color_brown.wav",
       "text": "Hop to the color of a teddy bear!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 2599
     },
     "trail_color_white": {
       "path": "assets/audio/prompts/trail_color_white.wav",
       "text": "Hop to the color of snow!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 2160
     },
     "trail_color_black": {
       "path": "assets/audio/prompts/trail_color_black.wav",
       "text": "Hop to the color of the night sky!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 3093
     },
     "trail_color_gray": {
       "path": "assets/audio/prompts/trail_color_gray.wav",
       "text": "Hop to the color of a rainy cloud!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 3675
     }
   },
   "items": {

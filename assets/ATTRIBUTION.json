@@ -1515,9 +1515,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_color_blue.wav",
@@ -1526,9 +1526,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_color_brown.wav",
@@ -1537,9 +1537,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_color_gray.wav",
@@ -1548,9 +1548,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_color_green.wav",
@@ -1559,9 +1559,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_color_orange.wav",
@@ -1570,9 +1570,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_color_pink.wav",
@@ -1581,9 +1581,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_color_purple.wav",
@@ -1592,9 +1592,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_color_red.wav",
@@ -1603,9 +1603,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_color_white.wav",
@@ -1614,9 +1614,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_color_yellow.wav",
@@ -1625,9 +1625,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_hop_to.wav",
@@ -1636,9 +1636,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_num_after.wav",
@@ -1647,9 +1647,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_num_bigger.wav",
@@ -1658,9 +1658,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_num_smaller.wav",
@@ -1669,9 +1669,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_shape_3_sides.wav",
@@ -1680,9 +1680,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_shape_4_equal_sides.wav",
@@ -1691,9 +1691,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_shape_5_sides.wav",
@@ -1702,9 +1702,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_shape_6_sides.wav",
@@ -1713,9 +1713,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_shape_8_sides.wav",
@@ -1724,9 +1724,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_shape_cone.wav",
@@ -1735,9 +1735,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_shape_crescent.wav",
@@ -1746,9 +1746,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_shape_cube.wav",
@@ -1757,9 +1757,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_shape_cylinder.wav",
@@ -1768,9 +1768,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_shape_diamond.wav",
@@ -1779,9 +1779,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_shape_heart.wav",
@@ -1790,9 +1790,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_shape_oval.wav",
@@ -1801,9 +1801,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_shape_rectangle.wav",
@@ -1812,9 +1812,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_shape_round.wav",
@@ -1823,9 +1823,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_shape_sphere.wav",
@@ -1834,9 +1834,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/trail_shape_star.wav",
@@ -1845,9 +1845,9 @@
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
-      "creation_method": "offline_sapi_tts_poc_placeholder",
-      "commercial_terms_verified": false,
-      "notes": "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
     },
     {
       "path": "assets/audio/prompts/try_again_gentle.wav",
