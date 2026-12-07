@@ -48,6 +48,147 @@
     }),
   });
 
+  const DEFAULT_BOP_COOLDOWN_MS = 820;
+
+  const CONCEPT_WORD_TO_NUMBER = Object.freeze({
+    zero: 0,
+    one: 1,
+    two: 2,
+    three: 3,
+    four: 4,
+    five: 5,
+    six: 6,
+    seven: 7,
+    eight: 8,
+    nine: 9,
+    ten: 10,
+    eleven: 11,
+    twelve: 12,
+    thirteen: 13,
+    fourteen: 14,
+    fifteen: 15,
+    sixteen: 16,
+    seventeen: 17,
+    eighteen: 18,
+    nineteen: 19,
+    twenty: 20,
+  });
+
+  const CONCEPT_ORDINAL_TO_NUMBER = Object.freeze({
+    first: 1,
+    "1st": 1,
+    second: 2,
+    "2nd": 2,
+    third: 3,
+    "3rd": 3,
+    fourth: 4,
+    "4th": 4,
+    fifth: 5,
+    "5th": 5,
+    sixth: 6,
+    "6th": 6,
+    seventh: 7,
+    "7th": 7,
+    eighth: 8,
+    "8th": 8,
+    ninth: 9,
+    "9th": 9,
+    tenth: 10,
+    "10th": 10,
+  });
+
+  function normalizeConceptText(raw) {
+    return String(raw || "")
+      .toLowerCase()
+      .replace(/\b(five|ten)[\s-]+frame(s)?\b/g, " ")
+      .replace(/[^a-z0-9\s]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function extractOrdinalFromText(raw) {
+    const tokens = normalizeConceptText(raw).split(" ").filter(Boolean);
+    for (const tok of tokens) {
+      if (Object.prototype.hasOwnProperty.call(CONCEPT_ORDINAL_TO_NUMBER, tok)) {
+        return CONCEPT_ORDINAL_TO_NUMBER[tok];
+      }
+    }
+    return null;
+  }
+
+  function extractNumberFromText(raw) {
+    const cleaned = normalizeConceptText(raw);
+    if (!cleaned) return null;
+    const tokens = cleaned.split(" ");
+    for (const tok of tokens) {
+      if (/^\d+$/.test(tok)) {
+        const n = parseInt(tok, 10);
+        if (n >= 0 && n <= 20) return n;
+      }
+      if (Object.prototype.hasOwnProperty.call(CONCEPT_WORD_TO_NUMBER, tok)) {
+        return CONCEPT_WORD_TO_NUMBER[tok];
+      }
+    }
+    return null;
+  }
+
+  function getCanonicalConceptKey(item) {
+    if (!item || typeof item !== "object") return "";
+
+    const ordinalSources = [item.spoken_text, item.label, item.display_token, item.id];
+    for (const src of ordinalSources) {
+      const ord = extractOrdinalFromText(src);
+      if (ord !== null) return `ord:${ord}`;
+    }
+
+    if (typeof item.display_token === "string" && /^\d+$/.test(item.display_token.trim())) {
+      const n = parseInt(item.display_token.trim(), 10);
+      if (n >= 0 && n <= 20) return `num:${n}`;
+    }
+
+    const textSources = [item.spoken_text, item.label];
+    for (const src of textSources) {
+      const n = extractNumberFromText(src);
+      if (n !== null) return `num:${n}`;
+    }
+
+    if (typeof item.id === "string") {
+      const idMatch = item.id.toLowerCase().match(/(?:^|[-_])(\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)$/);
+      if (idMatch) {
+        const tok = idMatch[1];
+        if (/^\d+$/.test(tok)) {
+          const n = parseInt(tok, 10);
+          if (n >= 0 && n <= 20) return `num:${n}`;
+        } else if (Object.prototype.hasOwnProperty.call(CONCEPT_WORD_TO_NUMBER, tok)) {
+          return `num:${CONCEPT_WORD_TO_NUMBER[tok]}`;
+        }
+      }
+    }
+
+    if (Array.isArray(item.accepted_utterances)) {
+      for (const utt of item.accepted_utterances) {
+        const n = extractNumberFromText(utt);
+        if (n !== null) return `num:${n}`;
+      }
+    }
+
+    const spokenNorm = normalizeConceptText(item.spoken_text);
+    if (spokenNorm) return `concept:${spokenNorm}`;
+
+    const labelNorm = normalizeConceptText(item.label);
+    if (labelNorm) return `concept:${labelNorm}`;
+
+    if (typeof item.id === "string") {
+      const prefixMatch = item.id.toLowerCase().match(/^(?:color|shape-2d|shape-3d|letter)-([a-z0-9-]+)$/);
+      if (prefixMatch) {
+        const cleanedId = normalizeConceptText(prefixMatch[1]);
+        if (cleanedId) return `concept:${cleanedId}`;
+      }
+    }
+
+    return "";
+  }
+
   function normalizeUtteranceSet(item) {
     const out = new Set();
     if (!item || !Array.isArray(item.accepted_utterances)) return out;
@@ -63,7 +204,7 @@
     return out;
   }
 
-  // Enforces both symmetric confusable_with AND dynamic utterance-overlap exclusion
+  // Enforces symmetric confusable_with, dynamic utterance-overlap, AND canonical concept equivalence
   function isConfusablePair(itemA, itemB) {
     if (!itemA || !itemB) return false;
     if (itemA.id === itemB.id) return true;
@@ -71,6 +212,12 @@
     const confA = Array.isArray(itemA.confusable_with) ? itemA.confusable_with : [];
     const confB = Array.isArray(itemB.confusable_with) ? itemB.confusable_with : [];
     if (confA.includes(itemB.id) || confB.includes(itemA.id)) {
+      return true;
+    }
+
+    const conceptA = getCanonicalConceptKey(itemA);
+    const conceptB = getCanonicalConceptKey(itemB);
+    if (conceptA && conceptB && conceptA === conceptB) {
       return true;
     }
 
@@ -127,6 +274,10 @@
           : preset.maxRetriesBeforeHint,
       postHintGraceMs: opts.postHintGraceMs || preset.postHintGraceMs,
       holeCount: opts.holeCount || HOLE_COUNT,
+      bopCooldownMs:
+        typeof opts.bopCooldownMs === "number"
+          ? Math.max(0, opts.bopCooldownMs)
+          : DEFAULT_BOP_COOLDOWN_MS,
     };
 
     const matcherMod = opts.voiceMatcher;
@@ -147,6 +298,7 @@
     let micGated = false;
     let lastSpawnMs = -Infinity;
     let activeMoles = [];
+    let recentBops = [];
     let requeueIds = [];
     let drawDeck = [];
 
@@ -163,9 +315,21 @@
       }
     }
 
+    function pruneRecentBops(nowMs) {
+      if (recentBops.length === 0) return;
+      recentBops = recentBops.filter(function (entry) {
+        return nowMs < entry.expiresAtMs;
+      });
+    }
+
     function canCoexistWithActive(candidateItem) {
       for (const mole of activeMoles) {
         if (isConfusablePair(candidateItem, mole.item)) {
+          return false;
+        }
+      }
+      for (const entry of recentBops) {
+        if (isConfusablePair(candidateItem, entry.item)) {
           return false;
         }
       }
@@ -205,10 +369,23 @@
           return m.holeIndex;
         })
       );
-      const free = [];
+      const coolingHoles = new Set(
+        recentBops.map(function (entry) {
+          return entry.holeIndex;
+        })
+      );
+      const preferredFree = [];
+      const fallbackFree = [];
       for (let i = 0; i < config.holeCount; i++) {
-        if (!occupied.has(i)) free.push(i);
+        if (!occupied.has(i)) {
+          if (!coolingHoles.has(i)) {
+            preferredFree.push(i);
+          } else {
+            fallbackFree.push(i);
+          }
+        }
       }
+      const free = preferredFree.length > 0 ? preferredFree : fallbackFree;
       if (free.length === 0) return -1;
       const pick = Math.floor(rng() * free.length);
       return free[Math.min(free.length - 1, Math.max(0, pick))];
@@ -223,6 +400,7 @@
       unrecognizedCount = 0;
       micGated = false;
       activeMoles = [];
+      recentBops = [];
       requeueIds = [];
       refillDeck();
       lastSpawnMs = t - config.spawnIntervalMs;
@@ -239,6 +417,8 @@
       const t = typeof nowMs === "number" ? nowMs : Date.now();
       const events = [];
       if (status !== "playing") return events;
+
+      pruneRecentBops(t);
 
       // Pause expiry timers while prerecorded hint audio is playing
       if (!micGated) {
@@ -328,6 +508,13 @@
         });
         if (idx !== -1) {
           const bopped = activeMoles.splice(idx, 1)[0];
+          if (config.bopCooldownMs > 0) {
+            recentBops.push({
+              item: bopped.item,
+              holeIndex: bopped.holeIndex,
+              expiresAtMs: t + config.bopCooldownMs,
+            });
+          }
           bops++;
           unrecognizedCount = 0;
           const roundComplete = bops >= config.roundTargetBops;
@@ -422,7 +609,9 @@
 
   return {
     HOLE_COUNT,
+    DEFAULT_BOP_COOLDOWN_MS,
     TIER_CONFIG,
+    getCanonicalConceptKey,
     normalizeUtteranceSet,
     isConfusablePair,
     filterItemsForSession,

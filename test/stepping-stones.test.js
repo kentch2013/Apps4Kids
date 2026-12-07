@@ -436,4 +436,72 @@ assert.strictEqual(/\bwindow\./.test(engineSrc), false, "engine.js must not refe
   );
 }
 
+// 11. Issue #62 — Canonical concept-equivalence prevents duplicate forms in the same row
+{
+  assert.strictEqual(
+    typeof engineMod.getCanonicalConceptKey,
+    "function",
+    "stepping-stones/engine.js must export getCanonicalConceptKey"
+  );
+
+  const num4Digit = {
+    id: "num-digit-4",
+    domain: "02_numbers_quantities",
+    tier: 1,
+    label: "4",
+    display_token: "4",
+    accepted_utterances: ["4"],
+    confusable_with: [],
+  };
+  const num4Dots = {
+    id: "qty-dots-4",
+    domain: "02_numbers_quantities",
+    tier: 1,
+    label: "4 dots",
+    accepted_utterances: ["four dots"],
+    confusable_with: [],
+  };
+  const num4Fingers = {
+    id: "qty-fingers-4",
+    domain: "02_numbers_quantities",
+    tier: 1,
+    label: "Four fingers",
+    accepted_utterances: ["four fingers"],
+    confusable_with: [],
+  };
+  const num3Digit = {
+    id: "num-digit-3",
+    domain: "02_numbers_quantities",
+    tier: 1,
+    label: "3",
+    display_token: "3",
+    accepted_utterances: ["3", "three"],
+    confusable_with: [],
+  };
+
+  assert.strictEqual(engineMod.getCanonicalConceptKey(num4Digit), "num:4");
+  assert.strictEqual(engineMod.getCanonicalConceptKey(num4Dots), "num:4");
+  assert.strictEqual(engineMod.getCanonicalConceptKey(num4Fingers), "num:4");
+  assert.strictEqual(engineMod.isConfusablePair(num4Digit, num4Dots), true);
+  assert.strictEqual(engineMod.isConfusablePair(num4Dots, num4Fingers), true);
+  assert.strictEqual(engineMod.isConfusablePair(num4Digit, num3Digit), false);
+
+  const trailEng = engineMod.createSteppingStonesEngine({
+    items: [num4Digit, num4Dots, num4Fingers, num3Digit],
+    tier: 1,
+    voiceMatcher,
+    seed: 123,
+  });
+  const state = trailEng.start(0);
+  for (const row of state.trail) {
+    const keys = row.stones.map((s) => engineMod.getCanonicalConceptKey(s.item));
+    const uniqueKeys = new Set(keys);
+    assert.strictEqual(
+      uniqueKeys.size,
+      keys.length,
+      `Stepping Stones row ${row.rowIndex} must not contain duplicate concepts: ${keys.join(", ")}`
+    );
+  }
+}
+
 console.log("STEPPING STONES ENGINE & UI WIRING TESTS PASSED | domains=3 tiers=1..4");
