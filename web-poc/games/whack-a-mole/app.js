@@ -20,6 +20,7 @@
 
   const els = {
     swStatus: document.getElementById("swStatus"),
+    appVersionBadge: document.getElementById("appVersionBadge"),
     flowSkillBtn: document.getElementById("flowSkillBtn"),
     flowGameBtn: document.getElementById("flowGameBtn"),
     domainList: document.getElementById("domainList"),
@@ -28,9 +29,11 @@
     tierList: document.getElementById("tierList"),
     gameList: document.getElementById("gameList"),
     startSetupBtn: document.getElementById("startSetupBtn"),
+    micCheckBtn: document.getElementById("micCheckBtn"),
     setupError: document.getElementById("setupError"),
 
     calibStartBtn: document.getElementById("calibStartBtn"),
+    calibSkipBtn: document.getElementById("calibSkipBtn"),
     calibBackBtn: document.getElementById("calibBackBtn"),
     calibPrompt: document.getElementById("calibPrompt"),
     calibError: document.getElementById("calibError"),
@@ -90,7 +93,14 @@
     });
   }
 
-  const SW_CACHE_NAME = "apps4kids-webpoc-v12";
+  const APP_VERSION = "0.1.0";
+  const SW_CACHE_NAME = "apps4kids-webpoc-v13";
+
+  function formatVersionBadge(appVersion, cacheName) {
+    const match = String(cacheName || "").match(/-(v\d+)$/);
+    const swTag = match ? match[1] : String(cacheName || "sw");
+    return "v" + appVersion + " \u00b7 SW " + swTag;
+  }
   const REQUIRED_SHELL_URLS = [
     "./index.html",
     "./styles.css",
@@ -401,6 +411,7 @@
       empty.textContent = "No games match this skill selection yet.";
       els.gameList.appendChild(empty);
       els.startSetupBtn.disabled = true;
+      if (els.micCheckBtn) els.micCheckBtn.disabled = true;
       return;
     }
 
@@ -425,6 +436,7 @@
       els.gameList.appendChild(card);
     }
     els.startSetupBtn.disabled = false;
+    if (els.micCheckBtn) els.micCheckBtn.disabled = false;
   }
 
   function renderStars(container, filled, total) {
@@ -814,6 +826,9 @@
       recognizer = null;
     }
     els.calibStartBtn.disabled = false;
+    if (els.calibSkipBtn) els.calibSkipBtn.disabled = false;
+    if (els.startSetupBtn) els.startSetupBtn.disabled = false;
+    if (els.micCheckBtn) els.micCheckBtn.disabled = false;
     if (els.calibError) {
       els.calibError.textContent = "";
       els.calibError.hidden = true;
@@ -896,15 +911,19 @@
     captureNode = legacyNode;
   }
 
-  async function startCalibration() {
+  async function initializeSessionAndAudio(options) {
+    const skipCalibration = Boolean(options && options.skipCalibration);
     sessionToken += 1;
     const myToken = sessionToken;
-    els.calibStartBtn.disabled = true;
-    if (els.calibError) {
-      els.calibError.textContent = "";
-      els.calibError.hidden = true;
+
+    if (!skipCalibration) {
+      els.calibStartBtn.disabled = true;
+      if (els.calibError) {
+        els.calibError.textContent = "";
+        els.calibError.hidden = true;
+      }
+      els.calibPrompt.textContent = "Unlocking microphone...";
     }
-    els.calibPrompt.textContent = "Unlocking microphone...";
 
     const sessionCfg =
       activeSessionConfig ||
@@ -1011,6 +1030,22 @@
     }
     recognizer = createdRecognizer;
 
+    if (skipCalibration) {
+      if (audioCtx && mediaStream) {
+        const source = audioCtx.createMediaStreamSource(mediaStream);
+        await attachAudioCapture(source);
+        if (myToken !== sessionToken) {
+          if (captureNode) {
+            captureNode.disconnect();
+            captureNode = null;
+          }
+          return;
+        }
+      }
+      beginGameplay();
+      return;
+    }
+
     if (recognizer.fallbackReason && els.calibError) {
       els.calibError.textContent =
         "Offline voice engine unavailable (" +
@@ -1044,7 +1079,28 @@
     }
   }
 
+  async function startCalibration() {
+    return initializeSessionAndAudio({ skipCalibration: false });
+  }
+
+  async function startDirectPlay() {
+    if (els.startSetupBtn) els.startSetupBtn.disabled = true;
+    if (els.micCheckBtn) els.micCheckBtn.disabled = true;
+    if (els.calibSkipBtn) els.calibSkipBtn.disabled = true;
+    try {
+      await initializeSessionAndAudio({ skipCalibration: true });
+    } catch (err) {
+      els.setupError.textContent = err && err.message ? err.message : "Unable to start game.";
+      if (els.startSetupBtn) els.startSetupBtn.disabled = false;
+      if (els.micCheckBtn) els.micCheckBtn.disabled = false;
+      if (els.calibSkipBtn) els.calibSkipBtn.disabled = false;
+    }
+  }
+
   async function init() {
+    if (els.appVersionBadge) {
+      els.appVersionBadge.textContent = formatVersionBadge(APP_VERSION, SW_CACHE_NAME);
+    }
     registerServiceWorker();
 
     if (Critters && typeof Critters.preloadCritterSprites === "function") {
@@ -1104,18 +1160,43 @@
     renderSetup();
   });
   els.startSetupBtn.addEventListener("click", function () {
+    els.setupError.textContent = "";
     try {
       activeSessionConfig = Launcher.buildSessionConfig(gamesManifest, {
         gameId: selectedGameId,
         domains: selectedDomains,
         tier: selectedTier,
       });
-      showScreen("calib");
+      startDirectPlay();
     } catch (err) {
       els.setupError.textContent = err.message;
     }
   });
+  if (els.micCheckBtn) {
+    els.micCheckBtn.addEventListener("click", function () {
+      els.setupError.textContent = "";
+      try {
+        activeSessionConfig = Launcher.buildSessionConfig(gamesManifest, {
+          gameId: selectedGameId,
+          domains: selectedDomains,
+          tier: selectedTier,
+        });
+        showScreen("calib");
+      } catch (err) {
+        els.setupError.textContent = err.message;
+      }
+    });
+  }
   els.calibStartBtn.addEventListener("click", startCalibration);
+  if (els.calibSkipBtn) {
+    els.calibSkipBtn.addEventListener("click", function () {
+      if (engine && recognizer && (voicePhase === "stageA" || voicePhase === "stageB")) {
+        beginGameplay();
+        return;
+      }
+      startDirectPlay();
+    });
+  }
   els.calibBackBtn.addEventListener("click", function () {
     teardownSession();
     showScreen("setup");
