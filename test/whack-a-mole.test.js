@@ -823,11 +823,11 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   assert.ok(/\.mole-stage\s*\{[^}]*z-index\s*:\s*2/s.test(pocCss), "web-poc/styles.css must define .mole-stage with z-index: 2");
   assert.ok(/\.mole-hole-front\s*\{[^}]*height\s*:\s*19%[^}]*z-index\s*:\s*4/s.test(pocCss), "web-poc/styles.css .mole-hole-front must use responsive height: 19% and z-index: 4");
 
-  // 15d. app.js 3-layer hole rendering & SW cache v12 lockstep
+  // 15d. app.js 3-layer hole rendering & SW cache lockstep
   const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
   assert.ok(whackApp.includes("renderDirtHoleBackSvg") && whackApp.includes("renderDirtHoleFrontSvg"), "whack-a-mole/app.js must call renderDirtHoleBackSvg and renderDirtHoleFrontSvg");
   assert.ok(whackApp.includes("mole-hole-back") && whackApp.includes("mole-hole-front"), "whack-a-mole/app.js must render .mole-hole-back and .mole-hole-front layers");
-  assert.ok(whackApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v12"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v12");
+  assert.ok(whackApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v13"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v13");
 
   // 15e. v3 refreshed sprites (frog, hedgehog, chipmunk) + v2 retained sprites attribution & no stray README.txt
   assert.strictEqual(
@@ -1057,6 +1057,94 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   );
 }
 
+// 17. Issue #61 — Direct Play CTA, optional Mic Check, visible version badge & SW v13 lockstep
+{
+  const pocHtml = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
+  const pocCss = fs.readFileSync(path.join(WEB_POC_DIR, "styles.css"), "utf8");
+  const whackAppSrc = fs.readFileSync(
+    path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"),
+    "utf8"
+  );
+  const pkgJson = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+
+  // 17a. Primary Play CTA & secondary optional Mic Check button on #screenSetup
+  assert.ok(
+    /<button[^>]*id="startSetupBtn"[^>]*>\s*Play\s*<\/button>/.test(pocHtml),
+    "web-poc/index.html #startSetupBtn must be labeled 'Play'"
+  );
+  assert.ok(
+    /<button[^>]*id="micCheckBtn"[^>]*class="ghost-btn[^"]*"[^>]*>\s*Mic Check \(Optional\)\s*<\/button>/.test(
+      pocHtml
+    ),
+    "web-poc/index.html must include secondary #micCheckBtn ('Mic Check (Optional)') with .ghost-btn class"
+  );
+  assert.ok(
+    pocHtml.includes('class="setup-actions"'),
+    "web-poc/index.html must group Play and Mic Check (Optional) inside .setup-actions"
+  );
+  assert.ok(
+    /<button[^>]*id="calibSkipBtn"[^>]*class="ghost-btn[^"]*"[^>]*>\s*Skip Mic Check\s*<\/button>/.test(
+      pocHtml
+    ),
+    "web-poc/index.html #screenCalib must include #calibSkipBtn ('Skip Mic Check')"
+  );
+
+  // 17b. Offline-sourced version badge on #screenSetup matching package.json & SW v13
+  assert.ok(
+    /<span[^>]*id="appVersionBadge"[^>]*class="version-badge"[^>]*>/.test(pocHtml),
+    "web-poc/index.html must render #appVersionBadge in #screenSetup header"
+  );
+  assert.ok(
+    pocHtml.includes(`v${pkgJson.version}`) && pocHtml.includes("SW v13"),
+    "web-poc/index.html #appVersionBadge fallback must reflect package.json version and SW v13"
+  );
+  assert.ok(
+    whackAppSrc.includes(`APP_VERSION = "${pkgJson.version}"`),
+    `whack-a-mole/app.js must define APP_VERSION = "${pkgJson.version}"`
+  );
+  assert.ok(
+    whackAppSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v13"'),
+    'whack-a-mole/app.js must define SW_CACHE_NAME = "apps4kids-webpoc-v13"'
+  );
+  assert.ok(
+    whackAppSrc.includes("formatVersionBadge"),
+    "whack-a-mole/app.js must derive #appVersionBadge text from APP_VERSION and SW_CACHE_NAME"
+  );
+
+  // 17c. Direct Play session initialization bypasses #screenCalib and preserves optional Mic Check
+  assert.ok(
+    whackAppSrc.includes("startDirectPlay"),
+    "whack-a-mole/app.js must implement startDirectPlay() for direct #screenSetup -> #screenGame launch"
+  );
+  assert.ok(
+    whackAppSrc.includes("initializeSessionAndAudio"),
+    "whack-a-mole/app.js must factor shared initializeSessionAndAudio() for direct Play and Mic Check"
+  );
+  assert.ok(
+    /els\.micCheckBtn\.addEventListener\("click"/.test(whackAppSrc),
+    "whack-a-mole/app.js must wire #micCheckBtn to open optional #screenCalib"
+  );
+  assert.ok(
+    /els\.calibSkipBtn\.addEventListener\("click"/.test(whackAppSrc),
+    "whack-a-mole/app.js must wire #calibSkipBtn to skip Mic Check and start gameplay"
+  );
+
+  // 17d. CSS layout & CSP hygiene (zero inline styles, responsive .setup-actions & .version-badge)
+  assert.strictEqual(
+    /\bstyle\s*=/i.test(pocHtml),
+    false,
+    "web-poc/index.html must contain zero inline style= attributes"
+  );
+  assert.ok(
+    /\.setup-actions\s*\{[^}]*display\s*:\s*grid/s.test(pocCss),
+    "web-poc/styles.css must style .setup-actions as a compact grid row"
+  );
+  assert.ok(
+    /\.version-badge\s*\{/.test(pocCss),
+    "web-poc/styles.css must define .version-badge styling"
+  );
+}
+
 console.log(
-  "WHACK-A-MOLE POC TESTS PASSED | Launcher, anti-confusion spawner, canonical concept dedupe & bop cooldown, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW, >=44px mobile touch targets / compact fold, VAD/session lifecycle guards, ARIA tab / disclosure indicator, consolidated Version B Peek-then-Pop, A1 top-held belly panels, and 3-layer pop-out dirt hole verified."
+  "WHACK-A-MOLE POC TESTS PASSED | Launcher, direct Play + optional Mic Check + version badge, anti-confusion spawner, canonical concept dedupe & bop cooldown, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW v13, >=44px mobile touch targets / compact fold, VAD/session lifecycle guards, ARIA tab / disclosure indicator, consolidated Version B Peek-then-Pop, A1 top-held belly panels, and 3-layer pop-out dirt hole verified."
 );
