@@ -48,6 +48,119 @@
     }),
   });
 
+  const SHAPE_ATTRIBUTE_RULES = Object.freeze({
+    "shape-2d-circle": Object.freeze({
+      ruleId: "shape_round",
+      promptKey: "trail_shape_round",
+      clueText: "Hop to the round shape!",
+      ambiguousWith: ["shape-2d-circle", "shape-2d-oval", "shape-3d-sphere", "shape-2d-semicircle"],
+    }),
+    "shape-2d-triangle": Object.freeze({
+      ruleId: "shape_3_sides",
+      promptKey: "trail_shape_3_sides",
+      clueText: "Hop to the shape with three sides!",
+      ambiguousWith: ["shape-2d-triangle", "shape-3d-pyramid", "shape-3d-cone"],
+    }),
+    "shape-2d-square": Object.freeze({
+      ruleId: "shape_4_equal_sides",
+      promptKey: "trail_shape_4_equal_sides",
+      clueText: "Hop to the shape with four equal sides!",
+      ambiguousWith: ["shape-2d-square", "shape-3d-cube"],
+    }),
+    "shape-2d-rectangle": Object.freeze({
+      ruleId: "shape_rectangle",
+      promptKey: "trail_shape_rectangle",
+      clueText: "Hop to the shape with two long sides and two short sides!",
+      ambiguousWith: ["shape-2d-rectangle", "shape-3d-rectangular-prism"],
+    }),
+    "shape-2d-star": Object.freeze({
+      ruleId: "shape_star",
+      promptKey: "trail_shape_star",
+      clueText: "Hop to the shape that shines in the sky!",
+      ambiguousWith: ["shape-2d-star"],
+    }),
+    "shape-2d-heart": Object.freeze({
+      ruleId: "shape_heart",
+      promptKey: "trail_shape_heart",
+      clueText: "Hop to the shape that means love!",
+      ambiguousWith: ["shape-2d-heart"],
+    }),
+    "shape-2d-oval": Object.freeze({
+      ruleId: "shape_oval",
+      promptKey: "trail_shape_oval",
+      clueText: "Hop to the shape shaped like an egg!",
+      ambiguousWith: ["shape-2d-oval", "shape-2d-circle"],
+    }),
+    "shape-2d-diamond": Object.freeze({
+      ruleId: "shape_diamond",
+      promptKey: "trail_shape_diamond",
+      clueText: "Hop to the shape shaped like a kite!",
+      ambiguousWith: ["shape-2d-diamond"],
+    }),
+    "shape-2d-pentagon": Object.freeze({
+      ruleId: "shape_5_sides",
+      promptKey: "trail_shape_5_sides",
+      clueText: "Hop to the shape with five sides!",
+      ambiguousWith: ["shape-2d-pentagon"],
+    }),
+    "shape-2d-hexagon": Object.freeze({
+      ruleId: "shape_6_sides",
+      promptKey: "trail_shape_6_sides",
+      clueText: "Hop to the shape with six sides!",
+      ambiguousWith: ["shape-2d-hexagon"],
+    }),
+    "shape-2d-octagon": Object.freeze({
+      ruleId: "shape_8_sides",
+      promptKey: "trail_shape_8_sides",
+      clueText: "Hop to the shape with eight sides!",
+      ambiguousWith: ["shape-2d-octagon"],
+    }),
+    "shape-2d-crescent": Object.freeze({
+      ruleId: "shape_crescent",
+      promptKey: "trail_shape_crescent",
+      clueText: "Hop to the shape shaped like the moon!",
+      ambiguousWith: ["shape-2d-crescent"],
+    }),
+    "shape-3d-sphere": Object.freeze({
+      ruleId: "shape_sphere",
+      promptKey: "trail_shape_sphere",
+      clueText: "Hop to the shape shaped like a ball!",
+      ambiguousWith: ["shape-3d-sphere", "shape-2d-circle"],
+    }),
+    "shape-3d-cube": Object.freeze({
+      ruleId: "shape_cube",
+      promptKey: "trail_shape_cube",
+      clueText: "Hop to the shape shaped like a box!",
+      ambiguousWith: ["shape-3d-cube", "shape-2d-square", "shape-3d-rectangular-prism"],
+    }),
+    "shape-3d-cone": Object.freeze({
+      ruleId: "shape_cone",
+      promptKey: "trail_shape_cone",
+      clueText: "Hop to the shape shaped like an ice cream cone!",
+      ambiguousWith: ["shape-3d-cone"],
+    }),
+    "shape-3d-cylinder": Object.freeze({
+      ruleId: "shape_cylinder",
+      promptKey: "trail_shape_cylinder",
+      clueText: "Hop to the shape shaped like a soup can!",
+      ambiguousWith: ["shape-3d-cylinder"],
+    }),
+  });
+
+  const COLOR_ASSOCIATION_RULES = Object.freeze({
+    "color-red": Object.freeze({ ruleId: "color_red", promptKey: "trail_color_red", clueText: "Hop to the color of a fire truck!" }),
+    "color-blue": Object.freeze({ ruleId: "color_blue", promptKey: "trail_color_blue", clueText: "Hop to the color of the sky!" }),
+    "color-yellow": Object.freeze({ ruleId: "color_yellow", promptKey: "trail_color_yellow", clueText: "Hop to the color of the sun!" }),
+    "color-green": Object.freeze({ ruleId: "color_green", promptKey: "trail_color_green", clueText: "Hop to the color of grass!" }),
+    "color-orange": Object.freeze({ ruleId: "color_orange", promptKey: "trail_color_orange", clueText: "Hop to the color of a pumpkin!" }),
+    "color-purple": Object.freeze({ ruleId: "color_purple", promptKey: "trail_color_purple", clueText: "Hop to the color of grapes!" }),
+    "color-pink": Object.freeze({ ruleId: "color_pink", promptKey: "trail_color_pink", clueText: "Hop to the color of a flamingo!" }),
+    "color-brown": Object.freeze({ ruleId: "color_brown", promptKey: "trail_color_brown", clueText: "Hop to the color of a teddy bear!" }),
+    "color-white": Object.freeze({ ruleId: "color_white", promptKey: "trail_color_white", clueText: "Hop to the color of snow!" }),
+    "color-black": Object.freeze({ ruleId: "color_black", promptKey: "trail_color_black", clueText: "Hop to the color of the night sky!" }),
+    "color-gray": Object.freeze({ ruleId: "color_gray", promptKey: "trail_color_gray", clueText: "Hop to the color of a rainy cloud!" }),
+  });
+
   function createSeededRng(seed) {
     let s;
     if (seed === undefined || seed === null) {
@@ -212,6 +325,12 @@
     return "";
   }
 
+  function extractCanonicalNumber(item) {
+    const key = getCanonicalConceptKey(item);
+    const m = key.match(/^num:(\d+)$/);
+    return m ? parseInt(m[1], 10) : null;
+  }
+
   function normalizeUtteranceSet(item) {
     const out = new Set();
     if (!item || !Array.isArray(item.accepted_utterances)) return out;
@@ -285,6 +404,124 @@
     return copy;
   }
 
+  function buildRowRule(stones, options) {
+    const opts = options || {};
+    const rng = typeof opts.rng === "function" ? opts.rng : Math.random;
+    const tier = Number(opts.tier || 1);
+    const sessionItems = Array.isArray(opts.sessionItems) ? opts.sessionItems : [];
+
+    if (!Array.isArray(stones) || stones.length === 0) {
+      throw new Error("buildRowRule requires a non-empty stones array");
+    }
+
+    const candidates = [];
+
+    // 1. Numbers: bigger / smaller / after-N when ALL stones in the row are numeric with distinct values
+    const numEntries = stones.map((s) => ({ stone: s, num: extractCanonicalNumber(s.item) }));
+    const allNumeric = numEntries.every((e) => e.num !== null);
+    if (allNumeric && stones.length >= 2) {
+      const uniqueNums = new Set(numEntries.map((e) => e.num));
+      if (uniqueNums.size === stones.length) {
+        let maxEntry = numEntries[0];
+        let minEntry = numEntries[0];
+        for (const e of numEntries) {
+          if (e.num > maxEntry.num) maxEntry = e;
+          if (e.num < minEntry.num) minEntry = e;
+        }
+        candidates.push({
+          ruleId: "num_bigger",
+          promptKey: "trail_num_bigger",
+          clueText: "Hop to the bigger number!",
+          audioSequence: ["prompt:trail_num_bigger"],
+          targetItemId: maxEntry.stone.itemId,
+          domain: "02_numbers_quantities",
+        });
+        candidates.push({
+          ruleId: "num_smaller",
+          promptKey: "trail_num_smaller",
+          clueText: "Hop to the smaller number!",
+          audioSequence: ["prompt:trail_num_smaller"],
+          targetItemId: minEntry.stone.itemId,
+          domain: "02_numbers_quantities",
+        });
+        if (tier >= 2 && sessionItems.length > 0) {
+          for (const e of numEntries) {
+            if (e.num >= 1) {
+              const prevItem = sessionItems.find(
+                (it) => it && it.id && extractCanonicalNumber(it) === e.num - 1
+              );
+              if (prevItem) {
+                candidates.push({
+                  ruleId: "num_after",
+                  promptKey: "trail_num_after",
+                  clueText: "Hop to the number right after " + (e.num - 1) + "!",
+                  audioSequence: ["prompt:trail_num_after", "item:" + prevItem.id],
+                  targetItemId: e.stone.itemId,
+                  domain: "02_numbers_quantities",
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Shapes: attribute clues with strict single-match anti-ambiguity guard
+    const rowItemIds = stones.map((s) => String(s.itemId || "").toLowerCase());
+    for (const s of stones) {
+      const idKey = String(s.itemId || "").toLowerCase();
+      const shapeRule = SHAPE_ATTRIBUTE_RULES[idKey];
+      if (shapeRule) {
+        const ambigSet = new Set(shapeRule.ambiguousWith);
+        const matchCount = rowItemIds.filter((rid) => ambigSet.has(rid)).length;
+        if (matchCount === 1) {
+          candidates.push({
+            ruleId: shapeRule.ruleId,
+            promptKey: shapeRule.promptKey,
+            clueText: shapeRule.clueText,
+            audioSequence: ["prompt:" + shapeRule.promptKey],
+            targetItemId: s.itemId,
+            domain: "04_shapes_spatial",
+          });
+        }
+      }
+    }
+
+    // 3. Colors: real-world association clues (unique per row via isConfusablePair)
+    for (const s of stones) {
+      const idKey = String(s.itemId || "").toLowerCase();
+      const colorRule = COLOR_ASSOCIATION_RULES[idKey];
+      if (colorRule) {
+        candidates.push({
+          ruleId: colorRule.ruleId,
+          promptKey: colorRule.promptKey,
+          clueText: colorRule.clueText,
+          audioSequence: ["prompt:" + colorRule.promptKey],
+          targetItemId: s.itemId,
+          domain: "05_colors_measurement",
+        });
+      }
+    }
+
+    if (candidates.length > 0) {
+      const idx = Math.floor(rng() * candidates.length);
+      return candidates[idx];
+    }
+
+    // 4. Deterministic fallback: direct spoken clue
+    const fallbackIdx = Math.floor(rng() * stones.length);
+    const target = stones[fallbackIdx];
+    const spoken = (target.item && (target.item.spoken_text || target.item.label)) || target.itemId;
+    return {
+      ruleId: "direct_hop",
+      promptKey: "trail_hop_to",
+      clueText: "Hop to " + spoken + "!",
+      audioSequence: ["prompt:trail_hop_to", "item:" + target.itemId],
+      targetItemId: target.itemId,
+      domain: (target.item && (target.item.domain || target.item.domain_id)) || "",
+    };
+  }
+
   function createSteppingStonesEngine(options) {
     const opts = options || {};
     const rawItems = Array.isArray(opts.items) ? opts.items : [];
@@ -314,7 +551,6 @@
     let trail = [];
     let currentRowIndex = 0;
     let stars = 0;
-    let bonusStarsEarned = 0;
     let splashCount = 0;
     let totalHints = 0;
     let unrecognizedCount = 0;
@@ -338,51 +574,60 @@
 
       const built = [];
       for (let rowIndex = 0; rowIndex < config.rows; rowIndex++) {
-        let targetKinds;
-        if (config.stonesPerRow === 2) {
-          targetKinds = rowIndex % 2 === 0 ? ["safe", "bonus"] : ["safe", "muddy"];
-        } else {
-          targetKinds = ["safe", "bonus", "muddy"];
-          while (targetKinds.length < config.stonesPerRow) {
-            targetKinds.push("safe");
-          }
-        }
-
-        const chosen = [];
+        const chosenItems = [];
         const pool = nextCandidatePool();
 
-        for (const kind of targetKinds) {
+        for (let slot = 0; slot < config.stonesPerRow; slot++) {
           let picked = null;
           for (const candidate of pool) {
-            if (chosen.every((existing) => !isConfusablePair(candidate, existing.item))) {
+            if (chosenItems.every((existing) => !isConfusablePair(candidate, existing))) {
               picked = candidate;
               break;
             }
           }
           if (picked) {
-            chosen.push({ item: picked, kind });
-          } else if (chosen.length === 0 && pool.length > 0) {
-            chosen.push({ item: pool[0], kind: kind === "muddy" ? "safe" : kind });
+            chosenItems.push(picked);
+          } else if (chosenItems.length === 0 && pool.length > 0) {
+            chosenItems.push(pool[0]);
           }
         }
 
-        const shuffled = shuffleArray(chosen, rng);
-        const stones = shuffled.map((entry, stoneIndex) => ({
+        const shuffledItems = shuffleArray(chosenItems, rng);
+        const draftStones = shuffledItems.map((item, stoneIndex) => ({
           uid: "stone-" + rowIndex + "-" + stoneIndex,
           rowIndex,
           stoneIndex,
-          itemId: entry.item.id,
-          item: entry.item,
-          kind: entry.kind,
-          bonusStars: entry.kind === "bonus" ? 1 : 0,
-          hinted: false,
-          splashed: false,
-          stepped: false,
+          itemId: item.id,
+          item,
         }));
+
+        const rule = buildRowRule(draftStones, {
+          tier: config.tier,
+          rng,
+          sessionItems: items,
+        });
+
+        const stones = draftStones.map((entry) => {
+          const isTarget = entry.itemId === rule.targetItemId;
+          return {
+            uid: entry.uid,
+            rowIndex: entry.rowIndex,
+            stoneIndex: entry.stoneIndex,
+            itemId: entry.itemId,
+            item: entry.item,
+            isTarget,
+            kind: isTarget ? "correct" : "wrong",
+            hinted: false,
+            splashed: false,
+            stepped: false,
+          };
+        });
 
         built.push({
           rowIndex,
           stones,
+          targetItemId: rule.targetItemId,
+          rule,
           completed: false,
         });
       }
@@ -393,6 +638,11 @@
       return status === "playing" && trail[currentRowIndex] ? trail[currentRowIndex] : null;
     }
 
+    function getCurrentRule() {
+      const row = getCurrentRow();
+      return row ? row.rule : null;
+    }
+
     function getState() {
       return {
         status,
@@ -400,12 +650,12 @@
         totalRows: trail.length,
         currentRowIndex,
         stars,
-        bonusStarsEarned,
         splashCount,
         totalHints,
         unrecognizedCount,
         micGated,
         currentRow: getCurrentRow(),
+        currentRule: getCurrentRule(),
         trail: trail.slice(),
         pathHistory: pathHistory.slice(),
       };
@@ -416,7 +666,6 @@
       status = "playing";
       currentRowIndex = 0;
       stars = 0;
-      bonusStarsEarned = 0;
       splashCount = 0;
       totalHints = 0;
       unrecognizedCount = 0;
@@ -434,9 +683,8 @@
     }
 
     function pickHintStone(row) {
-      const safeStones = row.stones.filter((s) => s.kind !== "muddy");
-      const unhinted = safeStones.find((s) => !s.hinted);
-      return unhinted || safeStones[0] || row.stones[0];
+      if (!row || !Array.isArray(row.stones) || row.stones.length === 0) return null;
+      return row.stones.find((s) => s.isTarget) || row.stones[0];
     }
 
     function tick(nowMs) {
@@ -446,6 +694,7 @@
       const t = typeof nowMs === "number" ? nowMs : Date.now();
       if (t - lastActivityMs >= config.idleHintMs) {
         const hintStone = pickHintStone(row);
+        if (!hintStone) return [];
         hintStone.hinted = true;
         micGated = true;
         totalHints += 1;
@@ -487,34 +736,41 @@
       }
       if (match && match.command === "repeat") {
         lastActivityMs = t;
-        return { action: "command", command: "repeat", match };
+        const rule = row ? row.rule : null;
+        return {
+          action: "command",
+          command: "repeat",
+          rule,
+          audioSequence: rule && Array.isArray(rule.audioSequence) ? rule.audioSequence.slice() : [],
+          match,
+        };
       }
 
       if (match && match.matched && match.matchedId && row) {
         const stone = row.stones.find((s) => s.itemId === match.matchedId);
         if (stone) {
-          if (stone.kind === "muddy") {
+          if (!stone.isTarget) {
             stone.splashed = true;
             splashCount += 1;
             unrecognizedCount = 0;
             lastActivityMs = t;
+            const clueSeq = row.rule && Array.isArray(row.rule.audioSequence) ? row.rule.audioSequence : [];
             return {
               action: "splash",
-              sfx: "duck_down",
+              sfx: "river_splash",
               rowIndex: currentRowIndex,
               stone,
               splashCount,
+              rule: row.rule,
+              audioSequence: ["prompt:try_again_gentle"].concat(clueSeq),
               match,
             };
           }
 
           stone.stepped = true;
           row.completed = true;
-          const starsAwarded = stone.kind === "bonus" ? 2 : 1;
+          const starsAwarded = 1;
           stars += starsAwarded;
-          if (stone.kind === "bonus") {
-            bonusStarsEarned += 1;
-          }
           unrecognizedCount = 0;
           lastActivityMs = t;
 
@@ -524,7 +780,7 @@
             rowIndex: prevRowIndex,
             stoneIndex: stone.stoneIndex,
             itemId: stone.itemId,
-            kind: stone.kind,
+            ruleId: row.rule ? row.rule.ruleId : "",
             starsAwarded,
           });
 
@@ -532,18 +788,18 @@
           if (roundComplete) {
             status = "round_complete";
           }
+          const nextRow = !roundComplete && trail[currentRowIndex] ? trail[currentRowIndex] : null;
 
           return {
             action: "step",
-            sfx: "bop",
-            winSfx: roundComplete ? "round_win" : null,
+            sfx: "river_hop",
+            winSfx: roundComplete ? "river_cheer" : null,
             roundComplete,
-            bonus: stone.kind === "bonus",
             starsAwarded,
             stars,
-            bonusStarsEarned,
             rowIndex: prevRowIndex,
             nextRowIndex: currentRowIndex,
+            nextRule: nextRow ? nextRow.rule : null,
             stone,
             match,
           };
@@ -556,17 +812,19 @@
         if (unrecognizedCount >= config.maxRetriesBeforeHint) {
           unrecognizedCount = 0;
           const hintStone = pickHintStone(row);
-          hintStone.hinted = true;
-          micGated = true;
-          totalHints += 1;
-          return {
-            action: "hint",
-            trigger: "retries",
-            rowIndex: currentRowIndex,
-            stone: hintStone,
-            audioSequence: ["prompt:hint_try_saying", "item:" + hintStone.itemId],
-            match,
-          };
+          if (hintStone) {
+            hintStone.hinted = true;
+            micGated = true;
+            totalHints += 1;
+            return {
+              action: "hint",
+              trigger: "retries",
+              rowIndex: currentRowIndex,
+              stone: hintStone,
+              audioSequence: ["prompt:hint_try_saying", "item:" + hintStone.itemId],
+              match,
+            };
+          }
         }
         return {
           action: "retry",
@@ -601,6 +859,7 @@
       finishHintPlayback,
       getGrammar,
       getCurrentRow,
+      getCurrentRule,
       getState,
     };
   }
@@ -608,12 +867,15 @@
   return {
     SUPPORTED_DOMAINS,
     TIER_CONFIG,
+    SHAPE_ATTRIBUTE_RULES,
+    COLOR_ASSOCIATION_RULES,
     createSeededRng,
     getCanonicalConceptKey,
     normalizeUtteranceSet,
     isConfusablePair,
     normalizeDomainKey,
     filterItemsForSession,
+    buildRowRule,
     createSteppingStonesEngine,
   };
 });

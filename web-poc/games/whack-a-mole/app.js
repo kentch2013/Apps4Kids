@@ -94,7 +94,7 @@
   }
 
   const APP_VERSION = "0.1.0";
-  const SW_CACHE_NAME = "apps4kids-webpoc-v13";
+  const SW_CACHE_NAME = "apps4kids-webpoc-v14";
 
   function formatVersionBadge(appVersion, cacheName) {
     const match = String(cacheName || "").match(/-(v\d+)$/);
@@ -307,6 +307,28 @@
     }
   }
 
+  async function playPromptSequence(audioSequence) {
+    if (!Array.isArray(audioSequence) || audioSequence.length === 0) return;
+    const myToken = sessionToken;
+    promptMicGated = true;
+    renderBoard();
+    for (const token of audioSequence) {
+      if (myToken !== sessionToken || voicePhase !== "playing") return;
+      if (token.startsWith("prompt:")) {
+        const key = token.slice("prompt:".length);
+        const entry = assetsManifest && assetsManifest.prompts && assetsManifest.prompts[key];
+        if (entry) await playAudioRel(entry.path);
+      } else if (token.startsWith("item:")) {
+        const id = token.slice("item:".length);
+        const entry = assetsManifest && assetsManifest.items && assetsManifest.items[id];
+        if (entry) await playAudioRel(entry.audio);
+      }
+    }
+    if (myToken !== sessionToken || voicePhase !== "playing") return;
+    promptMicGated = false;
+    renderBoard();
+  }
+
   async function playHintSequence(audioSequence) {
     const myToken = sessionToken;
     for (const token of audioSequence) {
@@ -460,6 +482,7 @@
     steppingStonesCtrl = SteppingStonesApp.createController({
       engineMod: SteppingStonesEngineMod,
       voiceMatcher: VoiceMatcher,
+      crittersMod: Critters,
       boardEl: els.trailBoard,
       dryRunBarEl: els.gameDryRunBar,
       getAssetsManifest: function () {
@@ -482,9 +505,10 @@
         );
       },
       playSfx: playSfx,
+      playPromptSequence: playPromptSequence,
       playHintSequence: playHintSequence,
-      onRoundWin: function (starsEarned, maxStars) {
-        finishRoundWin(starsEarned, maxStars);
+      onRoundWin: function (starsEarned, maxStars, winSfx) {
+        finishRoundWin(starsEarned, maxStars, winSfx);
       },
       onStopCommand: function () {
         teardownSession();
@@ -729,17 +753,17 @@
       initEvents.forEach(function (ev) {
         if (ev.sfx) playSfx(ev.sfx);
       });
-    }
-    if (assetsManifest && assetsManifest.prompts && assetsManifest.prompts.round_start) {
-      promptMicGated = true;
-      renderBoard();
-      playAudioRel(assetsManifest.prompts.round_start.path).then(function () {
-        if (myToken !== sessionToken || voicePhase !== "playing") return;
-        promptMicGated = false;
+      if (assetsManifest && assetsManifest.prompts && assetsManifest.prompts.round_start) {
+        promptMicGated = true;
         renderBoard();
-      });
-    } else {
-      renderBoard();
+        playAudioRel(assetsManifest.prompts.round_start.path).then(function () {
+          if (myToken !== sessionToken || voicePhase !== "playing") return;
+          promptMicGated = false;
+          renderBoard();
+        });
+      } else {
+        renderBoard();
+      }
     }
 
     if (tickTimer) clearInterval(tickTimer);
@@ -759,7 +783,7 @@
     }, 250);
   }
 
-  function finishRoundWin(customFilled, customTotal) {
+  function finishRoundWin(customFilled, customTotal, customWinSfx) {
     if (tickTimer) {
       clearInterval(tickTimer);
       tickTimer = null;
@@ -775,7 +799,7 @@
       activeAudioFinish = null;
       finishFn();
     }
-    playSfx("round_win");
+    playSfx(customWinSfx || "round_win");
     const st = engine.getState();
     const filled = typeof customFilled === "number" ? customFilled : st.bops;
     const total = typeof customTotal === "number" ? customTotal : st.roundTargetBops;
