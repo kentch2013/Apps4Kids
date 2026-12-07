@@ -1,0 +1,564 @@
+(function (root, factory) {
+  const api = factory(
+    root && root.Apps4KidsHexBubbleEngine,
+    root && root.Apps4KidsFactFamilyRules,
+    root && root.Apps4KidsCritters
+  );
+  if (typeof module === "object" && module.exports) {
+    module.exports = api;
+  }
+  if (root) {
+    root.Apps4KidsFactBubbleApp = api;
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function (
+  globalHexEngine,
+  globalRulesMod,
+  globalCrittersMod
+) {
+  "use strict";
+
+  const id = "fact-bubble-shooter";
+  const VOICE_GRAMMAR = Object.freeze(["left", "right", "shoot", "fire", "[unk]"]);
+  const FLIGHT_LOCK_MS = 450;
+  const CELL_PX = 44;
+  const BOARD_PAD_X = 16;
+  const BOARD_PAD_Y = 12;
+  const LAUNCHER_EXTRA_Y = 58;
+  const DEFAULT_MASCOT_SPECIES = "frog";
+  const DEFAULT_CRITTER_PREFIX = "../assets/visuals/critters/";
+
+  function normalizeText(raw) {
+    return String(raw || "")
+      .toLowerCase()
+      .replace(/[^a-z\s]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function parseVoiceCommand(rawText) {
+    const clean = normalizeText(rawText);
+    if (!clean) return null;
+    const tokens = clean.split(" ");
+    for (let i = tokens.length - 1; i >= 0; i -= 1) {
+      const tok = tokens[i];
+      if (tok === "stop" || tok === "quit" || tok === "exit") return "stop";
+      if (tok === "shoot" || tok === "fire") return "shoot";
+      if (tok === "left") return "left";
+      if (tok === "right") return "right";
+    }
+    return null;
+  }
+
+  function toSvgX(boardX) {
+    return Number((BOARD_PAD_X + boardX * CELL_PX).toFixed(2));
+  }
+
+  function toSvgY(boardY) {
+    return Number((BOARD_PAD_Y + boardY * CELL_PX).toFixed(2));
+  }
+
+  function escapeXml(val) {
+    return String(val == null ? "" : val)
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+  }
+
+  function createController(deps) {
+    const hexEngine = (deps && deps.hexEngine) || globalHexEngine;
+    const rulesMod = (deps && deps.rulesMod) || globalRulesMod;
+    const crittersMod = (deps && deps.crittersMod) || globalCrittersMod;
+    let boardEl = (deps && deps.boardEl) || null;
+    const dryRunBarEl = (deps && deps.dryRunBarEl) || null;
+    const getRecognizer = (deps && deps.getRecognizer) || function () { return null; };
+    const renderStars = (deps && deps.renderStars) || function () {};
+    const playSfx = (deps && deps.playSfx) || function () {};
+    const onRoundWin = (deps && deps.onRoundWin) || function () {};
+    const onStopCommand = (deps && deps.onStopCommand) || function () {};
+    const setTimeoutFn = (deps && deps.setTimeoutFn) || setTimeout;
+    const clearTimeoutFn = (deps && deps.clearTimeoutFn) || clearTimeout;
+
+    let state = null;
+    let adapter = null;
+    let sessionOptions = { mode: "clear", rangePreset: "1-10" };
+    let flightLocked = false;
+    let flightLockTimer = null;
+    let roundEndTimer = null;
+    let lastShotSummary = null;
+
+    function clearTimers() {
+      if (flightLockTimer !== null) {
+        clearTimeoutFn(flightLockTimer);
+        flightLockTimer = null;
+      }
+      if (roundEndTimer !== null) {
+        clearTimeoutFn(roundEndTimer);
+        roundEndTimer = null;
+      }
+      flightLocked = false;
+    }
+
+    function getRangeConfig() {
+      return rulesMod.normalizeRange({ preset: sessionOptions.rangePreset || "1-10" });
+    }
+
+    function spawnNextForState(st) {
+      const range = getRangeConfig();
+      return rulesMod.pickNextBubbleValue(st.grid, {
+        mode: st.mode,
+        minNumber: range.minNumber,
+        maxNumber: range.maxNumber,
+        rowParityOffset: st.rowParityOffset,
+      });
+    }
+
+    function buildFreshState(opts) {
+      const mode = opts && opts.mode === "endless" ? "endless" : "clear";
+      const rangePreset = (opts && opts.rangePreset) || "1-10";
+      const range = rulesMod.normalizeRange({ preset: rangePreset });
+      const initialGrid = rulesMod.generateInitialBoard({
+        minNumber: range.minNumber,
+        maxNumber: range.maxNumber,
+        rows: 3,
+        maxRows: hexEngine.DEFAULT_MAX_ROWS,
+        rowParityOffset: 0,
+      });
+      const currentVal = rulesMod.pickNextBubbleValue(initialGrid, {
+        mode: mode,
+        minNumber: range.minNumber,
+        maxNumber: range.maxNumber,
+        rowParityOffset: 0,
+      });
+      const nextVal = rulesMod.pickNextBubbleValue(initialGrid, {
+        mode: mode,
+        minNumber: range.minNumber,
+        maxNumber: range.maxNumber,
+        rowParityOffset: 0,
+      });
+      return hexEngine.createGameState({
+        mode: mode,
+        grid: initialGrid,
+        currentBubble: currentVal,
+        nextBubble: nextVal,
+        aimIndex: 3,
+      });
+    }
+
+    function getActiveGrammar() {
+      return VOICE_GRAMMAR.slice();
+    }
+
+    function syncDryRunBar() {
+      if (!dryRunBarEl || !dryRunBarEl.ownerDocument) return;
+      const rec = getRecognizer();
+      const isDry = Boolean(rec && rec.isDryRun);
+      dryRunBarEl.hidden = !isDry;
+      if (!isDry) {
+        dryRunBarEl.innerHTML = "";
+        return;
+      }
+      const doc = dryRunBarEl.ownerDocument;
+      dryRunBarEl.innerHTML = "";
+      const label = doc.createElement("span");
+      label.textContent = "Dry-run voice commands:";
+      dryRunBarEl.appendChild(label);
+      const cmds = ["left", "right", "shoot", "fire"];
+      for (let i = 0; i < cmds.length; i += 1) {
+        const cmd = cmds[i];
+        const btn = doc.createElement("button");
+        btn.type = "button";
+        btn.className = "sim-btn";
+        btn.textContent = cmd;
+        btn.setAttribute("data-bubble-sim", cmd);
+        btn.addEventListener("click", function () {
+          if (rec && typeof rec.simulateWord === "function") {
+            rec.simulateWord(cmd);
+          } else {
+            onVoiceResult({ text: cmd, isFinal: true });
+          }
+        });
+        dryRunBarEl.appendChild(btn);
+      }
+    }
+
+    function renderBoard() {
+      if (!boardEl || !state) return;
+      const doc = boardEl.ownerDocument;
+      if (!doc) return;
+
+      const svgWidth = Math.round(BOARD_PAD_X * 2 + hexEngine.BOARD_WIDTH * CELL_PX);
+      const dangerBoardY = hexEngine.BUBBLE_RADIUS + state.dangerRow * hexEngine.ROW_HEIGHT;
+      const launcherOrigin = hexEngine.getLauncherOrigin(state.maxRows);
+      const svgHeight = Math.round(
+        BOARD_PAD_Y + launcherOrigin.y * CELL_PX + LAUNCHER_EXTRA_Y
+      );
+      const trajectory = hexEngine.computeTrajectory(
+        state.grid,
+        state.aimIndex,
+        state.rowParityOffset,
+        { maxRows: state.maxRows }
+      );
+
+      boardEl.innerHTML = "";
+
+      const hud = doc.createElement("div");
+      hud.className = "bubble-hud-strip";
+      const modePill = doc.createElement("span");
+      modePill.className = "bubble-pill";
+      modePill.textContent = state.mode === "endless" ? "Endless" : "Clear the Board";
+      const rangePill = doc.createElement("span");
+      rangePill.className = "bubble-pill";
+      rangePill.textContent = "Range " + (sessionOptions.rangePreset || "1-10");
+      const famPill = doc.createElement("span");
+      famPill.className = "bubble-pill bubble-pill-score";
+      famPill.textContent = "Families: " + String(state.familiesPopped || 0);
+      hud.appendChild(modePill);
+      hud.appendChild(rangePill);
+      hud.appendChild(famPill);
+      boardEl.appendChild(hud);
+
+      const stageWrap = doc.createElement("div");
+      stageWrap.className = "bubble-stage-wrap";
+
+      const dangerLineY = toSvgY(dangerBoardY - hexEngine.BUBBLE_RADIUS * 0.4);
+      const bubbleRadiusPx = Number((hexEngine.BUBBLE_RADIUS * CELL_PX - 2).toFixed(2));
+      const ghostRadiusPx = Number((hexEngine.BUBBLE_RADIUS * CELL_PX - 3).toFixed(2));
+      const svgParts = [
+        '<svg class="bubble-svg" viewBox="0 0 ' +
+          svgWidth +
+          " " +
+          svgHeight +
+          '" role="img" aria-label="Fact Bubbles hex board">',
+        '<line class="bubble-danger-line" x1="' +
+          BOARD_PAD_X +
+          '" y1="' +
+          dangerLineY +
+          '" x2="' +
+          (svgWidth - BOARD_PAD_X) +
+          '" y2="' +
+          dangerLineY +
+          '" />',
+      ];
+
+      if (trajectory && trajectory.landingCell) {
+        const landCenter = hexEngine.cellCenter(
+          trajectory.landingCell.row,
+          trajectory.landingCell.col,
+          state.rowParityOffset
+        );
+        svgParts.push(
+          '<line class="bubble-trajectory-line" x1="' +
+            toSvgX(launcherOrigin.x) +
+            '" y1="' +
+            toSvgY(launcherOrigin.y) +
+            '" x2="' +
+            toSvgX(landCenter.x) +
+            '" y2="' +
+            toSvgY(landCenter.y) +
+            '" />'
+        );
+        svgParts.push(
+          '<circle class="bubble-ghost-ring" cx="' +
+            toSvgX(landCenter.x) +
+            '" cy="' +
+            toSvgY(landCenter.y) +
+            '" r="' +
+            ghostRadiusPx +
+            '" />'
+        );
+      }
+
+      for (let r = 0; r < state.grid.length; r += 1) {
+        for (let c = 0; c < state.grid[r].length; c += 1) {
+          const cell = state.grid[r][c];
+          if (!cell) continue;
+          const val = typeof cell === "object" ? cell.value : cell;
+          const center = hexEngine.cellCenter(r, c, state.rowParityOffset);
+          const cx = toSvgX(center.x);
+          const cy = toSvgY(center.y);
+          svgParts.push(
+            '<g class="bubble-cell" data-row="' +
+              r +
+              '" data-col="' +
+              c +
+              '" data-value="' +
+              escapeXml(val) +
+              '"><circle class="bubble-circle" cx="' +
+              cx +
+              '" cy="' +
+              cy +
+              '" r="' +
+              bubbleRadiusPx +
+              '" /><text class="bubble-label" x="' +
+              cx +
+              '" y="' +
+              cy +
+              '">' +
+              escapeXml(val) +
+              "</text></g>"
+          );
+        }
+      }
+
+      const lx = toSvgX(launcherOrigin.x);
+      const ly = toSvgY(launcherOrigin.y);
+      const curLabel = escapeXml(state.currentBubble != null ? state.currentBubble : "");
+      svgParts.push(
+        '<g class="bubble-launcher-node' +
+          (flightLocked ? " is-locked" : "") +
+          '" data-aim-index="' +
+          state.aimIndex +
+          '"><circle class="bubble-circle bubble-launcher-bubble" cx="' +
+          lx +
+          '" cy="' +
+          ly +
+          '" r="' +
+          bubbleRadiusPx +
+          '" /><text class="bubble-label" x="' +
+          lx +
+          '" y="' +
+          ly +
+          '">' +
+          curLabel +
+          "</text></g></svg>"
+      );
+
+      stageWrap.innerHTML = svgParts.join("");
+      boardEl.appendChild(stageWrap);
+
+      const dock = doc.createElement("div");
+      dock.className = "bubble-dock";
+
+      const mascotWrap = doc.createElement("div");
+      mascotWrap.className = "bubble-mascot-wrap";
+      const mascotImg = doc.createElement("img");
+      mascotImg.className = "bubble-mascot-img";
+      mascotImg.alt = "Launcher mascot";
+      mascotImg.src =
+        crittersMod && typeof crittersMod.getCritterSpritePath === "function"
+          ? crittersMod.getCritterSpritePath(
+              DEFAULT_MASCOT_SPECIES,
+              "normal",
+              DEFAULT_CRITTER_PREFIX
+            )
+          : DEFAULT_CRITTER_PREFIX + DEFAULT_MASCOT_SPECIES + "_normal.webp";
+      mascotWrap.appendChild(mascotImg);
+
+      const voiceCue = doc.createElement("div");
+      voiceCue.className = "bubble-voice-cue";
+      voiceCue.textContent = 'Say "left", "right", or "shoot"';
+
+      const nextBadge = doc.createElement("div");
+      nextBadge.className = "bubble-next-badge";
+      nextBadge.setAttribute("aria-label", "Next bubble " + String(state.nextBubble));
+      const nextCaption = doc.createElement("span");
+      nextCaption.className = "bubble-next-caption";
+      nextCaption.textContent = "Next";
+      const nextOrb = doc.createElement("span");
+      nextOrb.className = "bubble-next-orb";
+      nextOrb.textContent = String(state.nextBubble != null ? state.nextBubble : "");
+      nextBadge.appendChild(nextCaption);
+      nextBadge.appendChild(nextOrb);
+
+      dock.appendChild(mascotWrap);
+      dock.appendChild(voiceCue);
+      dock.appendChild(nextBadge);
+      boardEl.appendChild(dock);
+
+      renderStars(Math.min(5, state.familiesPopped || 0), 5);
+      syncDryRunBar();
+    }
+
+    function handleCommand(cmd) {
+      if (!state || !cmd) return { action: "ignore" };
+      if (cmd === "stop") {
+        onStopCommand();
+        return { action: "stop" };
+      }
+      if (state.status !== "playing") {
+        return { action: "ignore", reason: "round_finished" };
+      }
+      if (flightLocked) {
+        return { action: "ignore", reason: "flight_locked" };
+      }
+      if (cmd === "left" || cmd === "right") {
+        const res = hexEngine.stepAim(state, cmd);
+        playSfx(res.clamped ? "duck_down" : "pop_up");
+        renderBoard();
+        return { action: "aim", direction: cmd, aimIndex: res.aimIndex, clamped: res.clamped };
+      }
+      if (cmd === "shoot") {
+        const range = getRangeConfig();
+        flightLocked = true;
+        const shotRes = hexEngine.fireBubble(state, {
+          matchRule: function (grid, placedCell, ctx) {
+            return rulesMod.findFactSentenceMatches(grid, placedCell, {
+              parityOffset: ctx.parityOffset,
+              getNeighbors: ctx.getNeighbors,
+            });
+          },
+          spawnNext: function (st) {
+            return spawnNextForState(st);
+          },
+          generateTopRow: function (cols) {
+            return rulesMod.generateEndlessRow(cols, {
+              minNumber: range.minNumber,
+              maxNumber: range.maxNumber,
+            });
+          },
+        });
+        lastShotSummary = shotRes;
+        if (shotRes.matchedCells && shotRes.matchedCells.length > 0) {
+          playSfx("bop");
+        } else {
+          playSfx("pop_up");
+        }
+        renderBoard();
+
+        if (flightLockTimer !== null) {
+          clearTimeoutFn(flightLockTimer);
+        }
+        flightLockTimer = setTimeoutFn(function () {
+          flightLockTimer = null;
+          flightLocked = false;
+          renderBoard();
+        }, FLIGHT_LOCK_MS);
+
+        if (state.status === "won" || state.status === "lost") {
+          const finalStatus = state.status;
+          const starsEarned = finalStatus === "won" ? 5 : Math.min(5, Math.max(1, state.familiesPopped));
+          roundEndTimer = setTimeoutFn(function () {
+            roundEndTimer = null;
+            onRoundWin(starsEarned, 5, finalStatus === "won" ? "round_win" : "bop");
+          }, FLIGHT_LOCK_MS);
+        }
+
+        return {
+          action: "shoot",
+          shot: shotRes,
+          flightLocked: true,
+        };
+      }
+      return { action: "ignore" };
+    }
+
+    function onVoiceResult(payload) {
+      if (!state || !payload) return { action: "ignore" };
+      const text = typeof payload === "string" ? payload : payload.text || "";
+      const cmd = parseVoiceCommand(text);
+      if (!cmd) return { action: "ignore" };
+      return handleCommand(cmd);
+    }
+
+    function installTestHook() {
+      if (typeof window !== "undefined") {
+        window.__apps4kidsFactBubbleTestHook = {
+          dispatchCommand: function (cmd) {
+            return onVoiceResult({ text: String(cmd || ""), isFinal: true });
+          },
+          getState: function () {
+            return state;
+          },
+          getActiveGrammar: getActiveGrammar,
+          isFlightLocked: function () {
+            return flightLocked;
+          },
+        };
+      }
+    }
+
+    function removeTestHook() {
+      if (typeof window !== "undefined" && window.__apps4kidsFactBubbleTestHook) {
+        delete window.__apps4kidsFactBubbleTestHook;
+      }
+    }
+
+    function mount(container, sessionConfig) {
+      clearTimers();
+      if (container) {
+        boardEl = container;
+      }
+      const cfg = sessionConfig || {};
+      const opts = cfg.bubbleOptions || {};
+      sessionOptions = {
+        mode: opts.mode === "endless" ? "endless" : "clear",
+        rangePreset: opts.rangePreset || "1-10",
+      };
+      state = buildFreshState(sessionOptions);
+      lastShotSummary = null;
+      adapter = {
+        getGrammar: getActiveGrammar,
+        getState: function () {
+          return state;
+        },
+        getLastShotSummary: function () {
+          return lastShotSummary;
+        },
+      };
+      installTestHook();
+      return adapter;
+    }
+
+    function createEngineForSession(sessionItems, sessionConfig) {
+      void sessionItems;
+      return mount(boardEl, sessionConfig);
+    }
+
+    function getEngine() {
+      return adapter;
+    }
+
+    function getState() {
+      return state;
+    }
+
+    function startRound() {
+      clearTimers();
+      if (!state) return;
+      renderBoard();
+    }
+
+    function advanceRound() {
+      clearTimers();
+      state = buildFreshState(sessionOptions);
+      lastShotSummary = null;
+    }
+
+    function unmount() {
+      clearTimers();
+      removeTestHook();
+      state = null;
+      adapter = null;
+      lastShotSummary = null;
+      if (boardEl) {
+        boardEl.innerHTML = "";
+      }
+    }
+
+    return {
+      mount: mount,
+      createEngineForSession: createEngineForSession,
+      getEngine: getEngine,
+      getState: getState,
+      getActiveGrammar: getActiveGrammar,
+      startRound: startRound,
+      advanceRound: advanceRound,
+      onVoiceResult: onVoiceResult,
+      renderBoard: renderBoard,
+      isFlightLocked: function () {
+        return flightLocked;
+      },
+      unmount: unmount,
+      reset: unmount,
+    };
+  }
+
+  return {
+    id: id,
+    VOICE_GRAMMAR: VOICE_GRAMMAR,
+    FLIGHT_LOCK_MS: FLIGHT_LOCK_MS,
+    parseVoiceCommand: parseVoiceCommand,
+    createController: createController,
+  };
+});

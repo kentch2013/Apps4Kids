@@ -8,6 +8,9 @@
   const SteppingStonesApp = window.Apps4KidsSteppingStonesApp;
   const MemoryMatchEngineMod = window.Apps4KidsMemoryMatchEngine;
   const MemoryMatchApp = window.Apps4KidsMemoryMatchApp;
+  const HexBubbleEngineMod = window.Apps4KidsHexBubbleEngine;
+  const FactFamilyRulesMod = window.Apps4KidsFactFamilyRules;
+  const FactBubbleApp = window.Apps4KidsFactBubbleApp;
   const VoiceMatcher = window.Apps4KidsVoiceMatcher;
   const Cal = window.Apps4KidsCalibration;
   const Resampler = window.Apps4KidsResampler;
@@ -34,6 +37,9 @@
     memoryPresetList: document.getElementById("memoryPresetList"),
     memoryDeckList: document.getElementById("memoryDeckList"),
     memoryChunkList: document.getElementById("memoryChunkList"),
+    bubbleSetupCard: document.getElementById("bubbleSetupCard"),
+    bubbleModeList: document.getElementById("bubbleModeList"),
+    bubbleRangeList: document.getElementById("bubbleRangeList"),
     startSetupBtn: document.getElementById("startSetupBtn"),
     micCheckBtn: document.getElementById("micCheckBtn"),
     setupError: document.getElementById("setupError"),
@@ -51,6 +57,7 @@
     moleGrid: document.getElementById("moleGrid"),
     trailBoard: document.getElementById("trailBoard"),
     memoryBoard: document.getElementById("memoryBoard"),
+    bubbleBoard: document.getElementById("bubbleBoard"),
     parentExitBtn: document.getElementById("parentExitBtn"),
     gameDryRunBar: document.getElementById("gameDryRunBar"),
 
@@ -70,10 +77,13 @@
   let selectedMemoryPreset = "5x2";
   let selectedMemoryDeck = "colors";
   let selectedMemoryChunk = "auto";
+  let selectedBubbleMode = "clear";
+  let selectedBubbleRange = "1-10";
 
   let activeSessionConfig = null;
   let steppingStonesCtrl = null;
   let memoryMatchCtrl = null;
+  let factBubbleCtrl = null;
   let engine = null;
   let tickTimer = null;
   let bopTimers = new Map();
@@ -105,7 +115,7 @@
   }
 
   const APP_VERSION = "0.1.0";
-  const SW_CACHE_NAME = "apps4kids-webpoc-v16";
+  const SW_CACHE_NAME = "apps4kids-webpoc-v17";
 
   function formatVersionBadge(appVersion, cacheName) {
     const match = String(cacheName || "").match(/-(v\d+)$/);
@@ -119,6 +129,8 @@
     "./shared/critters.js",
     "./shared/concept-key.js",
     "./shared/coordinate-grid.js",
+    "./shared/hex-bubble-engine.js",
+    "./shared/fact-family-rules.js",
     "./games/whack-a-mole/engine.js",
     "./games/whack-a-mole/critters.js",
     "./games/whack-a-mole/app.js",
@@ -126,6 +138,7 @@
     "./games/stepping-stones/app.js",
     "./games/memory-match/engine.js",
     "./games/memory-match/app.js",
+    "./games/fact-bubble-shooter/app.js",
     "./spike-voice/index.html",
   ];
   const OPTIONAL_VOSK_URLS = [
@@ -473,6 +486,7 @@
       els.gameList.appendChild(card);
     }
     renderMemorySetupOptions();
+    renderBubbleSetupOptions();
     els.startSetupBtn.disabled = false;
     if (els.micCheckBtn) els.micCheckBtn.disabled = false;
   }
@@ -560,8 +574,90 @@
     return selectedGameId === "stepping-stones" && Boolean(steppingStonesCtrl);
   }
 
+  function renderBubbleSetupOptions() {
+    if (!els.bubbleSetupCard) return;
+    const showBubble = selectedGameId === "fact-bubble-shooter";
+    els.bubbleSetupCard.hidden = !showBubble;
+    if (!showBubble) return;
+
+    if (els.bubbleModeList) {
+      els.bubbleModeList.innerHTML = "";
+      const modes = [
+        { id: "clear", label: "Clear the Board" },
+        { id: "endless", label: "Endless" },
+      ];
+      for (const m of modes) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip" + (selectedBubbleMode === m.id ? " selected" : "");
+        btn.textContent = m.label;
+        btn.addEventListener("click", function () {
+          selectedBubbleMode = m.id;
+          renderBubbleSetupOptions();
+        });
+        els.bubbleModeList.appendChild(btn);
+      }
+    }
+
+    if (els.bubbleRangeList) {
+      els.bubbleRangeList.innerHTML = "";
+      const presets =
+        FactFamilyRulesMod && Array.isArray(FactFamilyRulesMod.RANGE_PRESETS)
+          ? FactFamilyRulesMod.RANGE_PRESETS
+          : [
+              { id: "1-5", label: "1–5" },
+              { id: "1-8", label: "1–8" },
+              { id: "1-10", label: "1–10" },
+              { id: "1-11", label: "1–11" },
+            ];
+      for (const p of presets) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip" + (selectedBubbleRange === p.id ? " selected" : "");
+        btn.textContent = p.label;
+        btn.addEventListener("click", function () {
+          selectedBubbleRange = p.id;
+          renderBubbleSetupOptions();
+        });
+        els.bubbleRangeList.appendChild(btn);
+      }
+    }
+  }
+
   function isMemoryMatchActive() {
     return selectedGameId === "memory-match" && Boolean(memoryMatchCtrl);
+  }
+
+  function isFactBubbleActive() {
+    return selectedGameId === "fact-bubble-shooter" && Boolean(factBubbleCtrl);
+  }
+
+  function ensureFactBubbleController() {
+    if (factBubbleCtrl || !FactBubbleApp || !HexBubbleEngineMod || !FactFamilyRulesMod) {
+      return factBubbleCtrl;
+    }
+    factBubbleCtrl = FactBubbleApp.createController({
+      hexEngine: HexBubbleEngineMod,
+      rulesMod: FactFamilyRulesMod,
+      crittersMod: Critters,
+      boardEl: els.bubbleBoard,
+      dryRunBarEl: els.gameDryRunBar,
+      getRecognizer: function () {
+        return recognizer;
+      },
+      renderStars: function (filled, total) {
+        renderStars(els.starBar, filled, total);
+      },
+      playSfx: playSfx,
+      onRoundWin: function (starsEarned, maxStars, winSfx) {
+        finishRoundWin(starsEarned, maxStars, winSfx);
+      },
+      onStopCommand: function () {
+        teardownSession();
+        showScreen("setup");
+      },
+    });
+    return factBubbleCtrl;
   }
 
   function ensureMemoryMatchController() {
@@ -784,6 +880,10 @@
         memoryMatchCtrl.onVoiceResult(payload);
         return;
       }
+      if (isFactBubbleActive()) {
+        factBubbleCtrl.onVoiceResult(payload);
+        return;
+      }
       const res = engine.handleUtterance(text, { nowMs: Date.now() });
       if (res.action === "bop") {
         playSfx("bop");
@@ -875,7 +975,8 @@
     clearBopReactions();
     const trailActive = isSteppingStonesActive();
     const memoryActive = isMemoryMatchActive();
-    els.moleGrid.hidden = trailActive || memoryActive;
+    const bubbleActive = isFactBubbleActive();
+    els.moleGrid.hidden = trailActive || memoryActive || bubbleActive;
     const variant = getActiveWhackVariant();
     els.moleGrid.classList.remove("variant-a", "variant-b");
     els.moleGrid.classList.add("variant-" + variant);
@@ -886,11 +987,16 @@
     if (els.memoryBoard) {
       els.memoryBoard.hidden = !memoryActive;
     }
+    if (els.bubbleBoard) {
+      els.bubbleBoard.hidden = !bubbleActive;
+    }
     showScreen("game");
     if (trailActive) {
       steppingStonesCtrl.startRound(Date.now());
     } else if (memoryActive) {
       memoryMatchCtrl.startRound();
+    } else if (bubbleActive) {
+      factBubbleCtrl.startRound();
     } else {
       engine.start(Date.now());
       const initEvents = engine.tick(Date.now());
@@ -917,7 +1023,7 @@
         steppingStonesCtrl.handleTick(Date.now());
         return;
       }
-      if (isMemoryMatchActive()) {
+      if (isMemoryMatchActive() || isFactBubbleActive()) {
         return;
       }
       const events = engine.tick(Date.now());
@@ -1009,6 +1115,9 @@
     }
     if (memoryMatchCtrl) {
       memoryMatchCtrl.unmount();
+    }
+    if (factBubbleCtrl) {
+      factBubbleCtrl.unmount();
     }
     engine = null;
     els.calibDryRunBar.hidden = true;
@@ -1128,6 +1237,14 @@
         },
       });
       engine = memoryMatchCtrl.createEngineForSession(allDeckItems, memSessionCfg);
+    } else if (sessionCfg.gameId === "fact-bubble-shooter" && ensureFactBubbleController()) {
+      const bubbleSessionCfg = Object.assign({}, sessionCfg, {
+        bubbleOptions: {
+          mode: selectedBubbleMode,
+          rangePreset: selectedBubbleRange,
+        },
+      });
+      engine = factBubbleCtrl.createEngineForSession(sessionItems, bubbleSessionCfg);
     } else {
       const filtered = EngineMod.filterItemsForSession(
         sessionItems,
@@ -1395,6 +1512,8 @@
   els.playAgainBtn.addEventListener("click", function () {
     if (isMemoryMatchActive()) {
       memoryMatchCtrl.advanceRound();
+    } else if (isFactBubbleActive()) {
+      factBubbleCtrl.advanceRound();
     }
     beginGameplay();
   });

@@ -1063,3 +1063,154 @@ html, body {
   color: #451a03;
   animation: memoryDisambiguatePulse 900ms ease-in-out infinite;
 }
+
+/* Fact-Family Bubble Shooter */
+.bubble-setup-card[hidden],
+.bubble-board[hidden] {
+  display: none;
+}
+.bubble-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+}
+.bubble-hud-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+.bubble-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  border: 1.5px solid #38bdf8;
+  color: #0c4a6e;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.bubble-pill-score {
+  background: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+.bubble-stage-wrap {
+  width: 100%;
+  background: linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
+  border: 2px solid #cbd5e1;
+  border-radius: 18px;
+  padding: 6px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+.bubble-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 58vh;
+}
+.bubble-danger-line {
+  stroke: #f87171;
+  stroke-width: 2;
+  stroke-dasharray: 6 6;
+  opacity: 0.7;
+}
+.bubble-trajectory-line {
+  stroke: #0284c7;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 4 7;
+}
+.bubble-ghost-ring {
+  fill: rgba(56, 189, 248, 0.16);
+  stroke: #0284c7;
+  stroke-width: 2.5;
+  stroke-dasharray: 4 4;
+}
+.bubble-circle {
+  fill: #e0f2fe;
+  stroke: #0369a1;
+  stroke-width: 2.5;
+}
+.bubble-launcher-bubble {
+  fill: #dbeafe;
+  stroke: #1d4ed8;
+  stroke-width: 3;
+}
+.bubble-launcher-node.is-locked {
+  opacity: 0.65;
+}
+.bubble-label {
+  fill: #0f172a;
+  font-size: 18px;
+  font-weight: 800;
+  text-anchor: middle;
+  dominant-baseline: central;
+  user-select: none;
+}
+.bubble-dock {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 2px solid #e2e8f0;
+  box-sizing: border-box;
+}
+.bubble-mascot-wrap {
+  flex: 0 0 auto;
+  width: 48px;
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bubble-mascot-img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+}
+.bubble-voice-cue {
+  flex: 1 1 auto;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #334155;
+  text-align: center;
+}
+.bubble-next-badge {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.bubble-next-caption {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #64748b;
+  letter-spacing: 0.04em;
+}
+.bubble-next-orb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  border: 2.5px solid #0369a1;
+  color: #0f172a;
+  font-size: 1rem;
+  font-weight: 800;
+}
