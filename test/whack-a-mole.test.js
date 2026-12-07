@@ -29,10 +29,10 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
 
   // Path A: Skill -> Games
   const gamesForNumbers = launcher.getEligibleGames(manifest, ["02_numbers_quantities"], 1);
-  assert.strictEqual(gamesForNumbers.length, 2, "Active Numbers domain must return Whack-a-Mole and Stepping Stones");
+  assert.strictEqual(gamesForNumbers.length, 3, "Active Numbers domain must return Whack-a-Mole, Stepping Stones, and Memory Match");
   assert.deepStrictEqual(
     gamesForNumbers.map((g) => g.id).sort(),
-    ["stepping-stones", "whack-a-mole"]
+    ["memory-match", "stepping-stones", "whack-a-mole"]
   );
 
   const gamesForBoth = launcher.getEligibleGames(
@@ -40,16 +40,16 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     ["02_numbers_quantities", "05_colors_measurement"],
     2
   );
-  assert.strictEqual(gamesForBoth.length, 2, "Numbers + Colors must return all 2 active game entries");
+  assert.strictEqual(gamesForBoth.length, 3, "Numbers + Colors must return all 3 active game entries");
 
   const gamesForInactive = launcher.getEligibleGames(manifest, ["01_letters"], 1);
   assert.strictEqual(gamesForInactive.length, 0, "Inactive domains must return no eligible games");
 
   const gamesForShapes = launcher.getEligibleGames(manifest, ["04_shapes_spatial"], 1);
-  assert.strictEqual(gamesForShapes.length, 2, "Active 04_shapes_spatial domain must return all 2 active game entries");
+  assert.strictEqual(gamesForShapes.length, 3, "Active 04_shapes_spatial domain must return all 3 active game entries");
   assert.deepStrictEqual(
     gamesForShapes.map((g) => g.id).sort(),
-    ["stepping-stones", "whack-a-mole"]
+    ["memory-match", "stepping-stones", "whack-a-mole"]
   );
 
   // Path B: Game -> Skills
@@ -827,7 +827,7 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
   assert.ok(whackApp.includes("renderDirtHoleBackSvg") && whackApp.includes("renderDirtHoleFrontSvg"), "whack-a-mole/app.js must call renderDirtHoleBackSvg and renderDirtHoleFrontSvg");
   assert.ok(whackApp.includes("mole-hole-back") && whackApp.includes("mole-hole-front"), "whack-a-mole/app.js must render .mole-hole-back and .mole-hole-front layers");
-  assert.ok(whackApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v14"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v14");
+  assert.ok(whackApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v15"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v15");
 
   // 15e. v3 refreshed sprites (frog, hedgehog, chipmunk) + v2 retained sprites attribution & no stray README.txt
   assert.strictEqual(
@@ -1089,22 +1089,22 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     "web-poc/index.html #screenCalib must include #calibSkipBtn ('Skip Mic Check')"
   );
 
-  // 17b. Offline-sourced version badge on #screenSetup matching package.json & SW v14
+  // 17b. Offline-sourced version badge on #screenSetup matching package.json & SW v15
   assert.ok(
     /<span[^>]*id="appVersionBadge"[^>]*class="version-badge"[^>]*>/.test(pocHtml),
     "web-poc/index.html must render #appVersionBadge in #screenSetup header"
   );
   assert.ok(
-    pocHtml.includes(`v${pkgJson.version}`) && pocHtml.includes("SW v14"),
-    "web-poc/index.html #appVersionBadge fallback must reflect package.json version and SW v14"
+    pocHtml.includes(`v${pkgJson.version}`) && pocHtml.includes("SW v15"),
+    "web-poc/index.html #appVersionBadge fallback must reflect package.json version and SW v15"
   );
   assert.ok(
     whackAppSrc.includes(`APP_VERSION = "${pkgJson.version}"`),
     `whack-a-mole/app.js must define APP_VERSION = "${pkgJson.version}"`
   );
   assert.ok(
-    whackAppSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v14"'),
-    'whack-a-mole/app.js must define SW_CACHE_NAME = "apps4kids-webpoc-v14"'
+    whackAppSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v15"'),
+    'whack-a-mole/app.js must define SW_CACHE_NAME = "apps4kids-webpoc-v15"'
   );
   assert.ok(
     whackAppSrc.includes("formatVersionBadge"),
@@ -1146,5 +1146,5 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
 }
 
 console.log(
-  "WHACK-A-MOLE POC TESTS PASSED | Launcher, direct Play + optional Mic Check + version badge, anti-confusion spawner, canonical concept dedupe & bop cooldown, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW v14, >=44px mobile touch targets / compact fold, VAD/session lifecycle guards, ARIA tab / disclosure indicator, consolidated Version B Peek-then-Pop, A1 top-held belly panels, and 3-layer pop-out dirt hole verified."
+  "WHACK-A-MOLE POC TESTS PASSED | Launcher, direct Play + optional Mic Check + version badge, anti-confusion spawner, canonical concept dedupe & bop cooldown, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW v15, >=44px mobile touch targets / compact fold, VAD/session lifecycle guards, ARIA tab / disclosure indicator, consolidated Version B Peek-then-Pop, A1 top-held belly panels, and 3-layer pop-out dirt hole verified."
 );
