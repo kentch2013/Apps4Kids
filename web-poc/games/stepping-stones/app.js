@@ -8,21 +8,22 @@
   "use strict";
 
   function computeMaxStars(state) {
-    if (!state || !Array.isArray(state.trail)) {
-      return (state && state.totalRows) || 1;
+    if (!state) return 1;
+    if (Array.isArray(state.trail) && state.trail.length > 0) {
+      return state.trail.length;
     }
-    let total = 0;
-    for (const row of state.trail) {
-      const hasBonus =
-        Array.isArray(row.stones) && row.stones.some((s) => s.kind === "bonus");
-      total += hasBonus ? 2 : 1;
-    }
-    return Math.max(total, state.totalRows || 1);
+    return Math.max(Number(state.totalRows) || 1, 1);
   }
 
   function createController(deps) {
     const engineMod = deps.engineMod;
     const voiceMatcher = deps.voiceMatcher;
+    const crittersMod =
+      deps.crittersMod ||
+      (typeof globalThis !== "undefined" &&
+        (globalThis.Apps4KidsSharedCritters || globalThis.Apps4KidsCritters)) ||
+      null;
+    const mascotSpecies = deps.mascotSpecies || "frog";
     const boardEl = deps.boardEl || null;
     const dryRunBarEl = deps.dryRunBarEl || null;
     const getAssetsManifest = deps.getAssetsManifest || (() => ({ items: {} }));
@@ -31,11 +32,13 @@
     const renderStars = deps.renderStars || (() => {});
     const setMicIndicator = deps.setMicIndicator || (() => {});
     const playSfx = deps.playSfx || (() => {});
+    const playPromptSequence = deps.playPromptSequence || (() => {});
     const playHintSequence = deps.playHintSequence || (() => {});
     const onRoundWin = deps.onRoundWin || (() => {});
     const onStopCommand = deps.onStopCommand || (() => {});
 
     let engine = null;
+    let mascotAnim = "idle";
 
     function createEngineForSession(sessionItems, sessionConfig, extraOpts) {
       const domains = Array.isArray(sessionConfig && sessionConfig.domains)
@@ -53,6 +56,7 @@
         voiceMatcher: voiceMatcher,
         seed: extraOpts && extraOpts.seed,
       });
+      mascotAnim = "idle";
       return engine;
     }
 
@@ -85,6 +89,15 @@
         });
         dryRunBarEl.appendChild(btn);
       }
+      const repeatBtn = document.createElement("button");
+      repeatBtn.type = "button";
+      repeatBtn.className = "sim-btn secondary";
+      repeatBtn.textContent = "repeat";
+      repeatBtn.addEventListener("click", function () {
+        recognizer.simulateWord("repeat");
+      });
+      dryRunBarEl.appendChild(repeatBtn);
+
       const wrongBtn = document.createElement("button");
       wrongBtn.type = "button";
       wrongBtn.className = "sim-btn secondary";
@@ -107,75 +120,111 @@
         const itemsMap = assetsManifest.items || {};
         boardEl.innerHTML = "";
 
-        const goalBank = document.createElement("div");
-        goalBank.className = "trail-bank goal";
-        goalBank.textContent = "\u2605";
-        boardEl.appendChild(goalBank);
+        // 1. Compact river-crossing progress bar (far bank goal + stepping-stone dots)
+        const progressEl = document.createElement("div");
+        progressEl.className = "trail-progress";
+        progressEl.setAttribute("aria-label", "River crossing progress");
 
-        const rowsWrap = document.createElement("div");
-        rowsWrap.className = "trail-rows";
-
-        for (let rIdx = 0; rIdx < state.trail.length; rIdx++) {
-          const row = state.trail[rIdx];
-          const rowEl = document.createElement("div");
-          const colsClass = row.stones.length >= 3 ? "cols-3" : "cols-2";
-          let statusClass = "upcoming";
-          if (rIdx < state.currentRowIndex || state.status === "round_complete") {
-            statusClass = "completed";
-          } else if (rIdx === state.currentRowIndex) {
-            statusClass = "active";
+        const dotsWrap = document.createElement("div");
+        dotsWrap.className = "trail-progress-dots";
+        const totalSteps = state.trail.length || 1;
+        for (let idx = 0; idx < totalSteps; idx++) {
+          const dot = document.createElement("span");
+          let dotCls = "trail-dot upcoming";
+          if (idx < state.currentRowIndex || state.status === "round_complete") {
+            dotCls = "trail-dot done";
+          } else if (idx === state.currentRowIndex) {
+            dotCls = "trail-dot current";
           }
-          rowEl.className = "trail-row " + colsClass + " " + statusClass;
+          dot.className = dotCls;
+          dotsWrap.appendChild(dot);
+        }
+        progressEl.appendChild(dotsWrap);
 
-          for (const stone of row.stones) {
+        const goalPill = document.createElement("span");
+        goalPill.className = "trail-goal-star";
+        goalPill.setAttribute("aria-hidden", "true");
+        goalPill.textContent = "\u2605";
+        progressEl.appendChild(goalPill);
+        boardEl.appendChild(progressEl);
+
+        // 2. Spotlight ONLY the active row (2-3 large, clear stones)
+        const stageEl = document.createElement("div");
+        stageEl.className = "trail-river-stage";
+
+        const activeRow =
+          state.currentRow ||
+          (state.trail.length > 0 ? state.trail[state.trail.length - 1] : null);
+
+        if (activeRow) {
+          const rowEl = document.createElement("div");
+          const colsClass = activeRow.stones.length >= 3 ? "cols-3" : "cols-2";
+          const rowStatus = state.status === "round_complete" ? "completed" : "active";
+          rowEl.className = "trail-row " + colsClass + " " + rowStatus;
+
+          for (const stone of activeRow.stones) {
             const stoneEl = document.createElement("div");
-            let cls = "trail-stone kind-" + stone.kind;
+            let cls = "trail-stone";
             if (stone.stepped) cls += " stepped";
             if (stone.splashed) cls += " splashed";
             if (stone.hinted) cls += " hinted";
             stoneEl.className = cls;
+            stoneEl.setAttribute("data-item-id", stone.itemId);
+            stoneEl.setAttribute("data-stone-index", String(stone.stoneIndex));
+
+            const ripple = document.createElement("span");
+            ripple.className = "trail-stone-ripple";
+            ripple.setAttribute("aria-hidden", "true");
+            stoneEl.appendChild(ripple);
 
             const asset = itemsMap[stone.itemId];
             if (asset && asset.visual && asset.visual.svg) {
               const img = document.createElement("img");
               img.src = "../" + asset.visual.svg.replace(/^\.?\//, "");
               img.alt = "";
+              img.draggable = false;
               stoneEl.appendChild(img);
             }
 
-            let badgeText = "";
-            if (stone.stepped) {
-              badgeText = "\u2713";
-            } else if (stone.kind === "bonus") {
-              badgeText = "\u2605";
-            } else if (stone.kind === "muddy") {
-              badgeText = "\u2248";
-            }
-            if (badgeText) {
-              const badge = document.createElement("span");
-              badge.className = "stone-badge";
-              badge.textContent = badgeText;
-              stoneEl.appendChild(badge);
-            }
             rowEl.appendChild(stoneEl);
           }
-          rowsWrap.appendChild(rowEl);
+          stageEl.appendChild(rowEl);
         }
-        boardEl.appendChild(rowsWrap);
+        boardEl.appendChild(stageEl);
 
-        const startBank = document.createElement("div");
-        startBank.className = "trail-bank start";
-        startBank.textContent = "\u25B2";
-        boardEl.appendChild(startBank);
+        // 3. Shared illustrated storybook critter mascot on the near bank
+        const mascotDock = document.createElement("div");
+        mascotDock.className = "trail-mascot-dock";
+        const mascotImg = document.createElement("img");
+        const spriteSrc =
+          crittersMod && typeof crittersMod.getCritterSpritePath === "function"
+            ? crittersMod.getCritterSpritePath(mascotSpecies, "normal")
+            : "../assets/visuals/critters/" + mascotSpecies + "_normal.webp";
+        mascotImg.className = "trail-mascot mood-" + mascotAnim;
+        mascotImg.src = spriteSrc;
+        mascotImg.alt = "";
+        mascotImg.draggable = false;
+        mascotDock.appendChild(mascotImg);
+        boardEl.appendChild(mascotDock);
       }
 
       renderDryRunBar(state);
     }
 
+    function playRuleClue(rule) {
+      if (rule && Array.isArray(rule.audioSequence) && rule.audioSequence.length > 0) {
+        playPromptSequence(rule.audioSequence);
+      }
+    }
+
     function startRound(nowMs) {
       if (!engine) return;
-      engine.start(nowMs);
+      mascotAnim = "idle";
+      const state = engine.start(nowMs);
       renderBoard();
+      if (state && state.currentRule) {
+        playRuleClue(state.currentRule);
+      }
     }
 
     function handleUtterance(text, nowMs) {
@@ -184,21 +233,33 @@
       }
       const res = engine.handleUtterance(text, { nowMs: nowMs });
       if (res.action === "step") {
-        playSfx(res.sfx || "bop");
+        mascotAnim = "hop";
+        playSfx(res.sfx || "river_hop");
         renderBoard();
         if (res.roundComplete) {
-          onRoundWin(res.stars, computeMaxStars(engine.getState()));
+          onRoundWin(res.stars, computeMaxStars(engine.getState()), res.winSfx || "river_cheer");
+        } else if (res.nextRule) {
+          playRuleClue(res.nextRule);
         }
       } else if (res.action === "splash") {
-        playSfx(res.sfx || "duck_down");
+        mascotAnim = "wiggle";
+        playSfx(res.sfx || "river_splash");
         renderBoard();
+        if (Array.isArray(res.audioSequence) && res.audioSequence.length > 0) {
+          playPromptSequence(res.audioSequence);
+        }
       } else if (res.action === "hint") {
+        mascotAnim = "idle";
         renderBoard();
         playHintSequence(res.audioSequence);
       } else if (res.action === "command" && res.command === "stop") {
         onStopCommand();
       } else if (res.action === "command" && res.command === "repeat") {
+        mascotAnim = "idle";
         renderBoard();
+        if (Array.isArray(res.audioSequence) && res.audioSequence.length > 0) {
+          playPromptSequence(res.audioSequence);
+        }
       }
       return res;
     }
@@ -227,6 +288,7 @@
 
     function reset() {
       engine = null;
+      mascotAnim = "idle";
       if (boardEl) {
         boardEl.innerHTML = "";
       }

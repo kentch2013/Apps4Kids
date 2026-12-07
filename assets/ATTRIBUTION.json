@@ -1509,6 +1509,347 @@
       "notes": "Offline Windows SAPI TTS placeholder for browser PoC; replace with human/CC0 voice recordings before App Store release"
     },
     {
+      "path": "assets/audio/prompts/trail_color_black.wav",
+      "title": "Prompt: trail_color_black",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_color_blue.wav",
+      "title": "Prompt: trail_color_blue",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_color_brown.wav",
+      "title": "Prompt: trail_color_brown",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_color_gray.wav",
+      "title": "Prompt: trail_color_gray",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_color_green.wav",
+      "title": "Prompt: trail_color_green",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_color_orange.wav",
+      "title": "Prompt: trail_color_orange",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_color_pink.wav",
+      "title": "Prompt: trail_color_pink",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_color_purple.wav",
+      "title": "Prompt: trail_color_purple",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_color_red.wav",
+      "title": "Prompt: trail_color_red",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_color_white.wav",
+      "title": "Prompt: trail_color_white",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_color_yellow.wav",
+      "title": "Prompt: trail_color_yellow",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_hop_to.wav",
+      "title": "Prompt: trail_hop_to",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_num_after.wav",
+      "title": "Prompt: trail_num_after",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_num_bigger.wav",
+      "title": "Prompt: trail_num_bigger",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_num_smaller.wav",
+      "title": "Prompt: trail_num_smaller",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_shape_3_sides.wav",
+      "title": "Prompt: trail_shape_3_sides",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_shape_4_equal_sides.wav",
+      "title": "Prompt: trail_shape_4_equal_sides",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_shape_5_sides.wav",
+      "title": "Prompt: trail_shape_5_sides",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_shape_6_sides.wav",
+      "title": "Prompt: trail_shape_6_sides",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_shape_8_sides.wav",
+      "title": "Prompt: trail_shape_8_sides",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_shape_cone.wav",
+      "title": "Prompt: trail_shape_cone",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_shape_crescent.wav",
+      "title": "Prompt: trail_shape_crescent",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_shape_cube.wav",
+      "title": "Prompt: trail_shape_cube",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_shape_cylinder.wav",
+      "title": "Prompt: trail_shape_cylinder",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_shape_diamond.wav",
+      "title": "Prompt: trail_shape_diamond",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_shape_heart.wav",
+      "title": "Prompt: trail_shape_heart",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_shape_oval.wav",
+      "title": "Prompt: trail_shape_oval",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_shape_rectangle.wav",
+      "title": "Prompt: trail_shape_rectangle",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_shape_round.wav",
+      "title": "Prompt: trail_shape_round",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_shape_sphere.wav",
+      "title": "Prompt: trail_shape_sphere",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
+      "path": "assets/audio/prompts/trail_shape_star.wav",
+      "title": "Prompt: trail_shape_star",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+    },
+    {
       "path": "assets/audio/prompts/try_again_gentle.wav",
       "title": "Prompt: try_again_gentle",
       "author": "kentch2013",
@@ -1551,6 +1892,39 @@
       "creation_method": "procedural_pcm_synthesis",
       "commercial_terms_verified": true,
       "notes": "Procedural 16kHz 16-bit mono PCM non-verbal SFX generated by scripts/generate-assets.js"
+    },
+    {
+      "path": "assets/audio/sfx/river_cheer.wav",
+      "title": "River Crossing Celebration Chime",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "procedural_pcm_synthesis",
+      "commercial_terms_verified": true,
+      "notes": "Procedural 16kHz 16-bit mono PCM river-crossing SFX generated by scripts/generate-stepping-stones-audio.js"
+    },
+    {
+      "path": "assets/audio/sfx/river_hop.wav",
+      "title": "River Stone Hop Plop",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "procedural_pcm_synthesis",
+      "commercial_terms_verified": true,
+      "notes": "Procedural 16kHz 16-bit mono PCM river-crossing SFX generated by scripts/generate-stepping-stones-audio.js"
+    },
+    {
+      "path": "assets/audio/sfx/river_splash.wav",
+      "title": "Gentle River Water Splash",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "procedural_pcm_synthesis",
+      "commercial_terms_verified": true,
+      "notes": "Procedural 16kHz 16-bit mono PCM river-crossing SFX generated by scripts/generate-stepping-stones-audio.js"
     },
     {
       "path": "assets/audio/sfx/round_win.wav",
@@ -3027,19 +3401,8 @@
       "notes": "Offline vector graphic generated by scripts/generate-assets.js"
     },
     {
-      "path": "assets/visuals/critters/bunny_normal.webp",
-      "title": "Apps4Kids Storybook Critter — bunny (normal)",
-      "author": "kentch2013",
-      "source_url": "original",
-      "license": "Original",
-      "license_url": "LICENSE",
-      "creation_method": "offline_ai_assisted",
-      "commercial_terms_verified": true,
-      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v1.zip"
-    },
-    {
-      "path": "assets/visuals/critters/bunny_bopped.webp",
-      "title": "Apps4Kids Storybook Critter — bunny (bopped)",
+      "path": "assets/visuals/critters/bear_bopped.webp",
+      "title": "Apps4Kids Storybook Critter — bear (bopped)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
@@ -3060,8 +3423,52 @@
       "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v1.zip"
     },
     {
-      "path": "assets/visuals/critters/bear_bopped.webp",
-      "title": "Apps4Kids Storybook Critter — bear (bopped)",
+      "path": "assets/visuals/critters/bunny_bopped.webp",
+      "title": "Apps4Kids Storybook Critter — bunny (bopped)",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v1.zip"
+    },
+    {
+      "path": "assets/visuals/critters/bunny_normal.webp",
+      "title": "Apps4Kids Storybook Critter — bunny (normal)",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v1.zip"
+    },
+    {
+      "path": "assets/visuals/critters/chipmunk_bopped.webp",
+      "title": "Apps4Kids Storybook Critter — chipmunk (bopped)",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v3.zip"
+    },
+    {
+      "path": "assets/visuals/critters/chipmunk_normal.webp",
+      "title": "Apps4Kids Storybook Critter — chipmunk (normal)",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v3.zip"
+    },
+    {
+      "path": "assets/visuals/critters/fox_bopped.webp",
+      "title": "Apps4Kids Storybook Critter — fox (bopped)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
@@ -3082,72 +3489,6 @@
       "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v1.zip"
     },
     {
-      "path": "assets/visuals/critters/fox_bopped.webp",
-      "title": "Apps4Kids Storybook Critter — fox (bopped)",
-      "author": "kentch2013",
-      "source_url": "original",
-      "license": "Original",
-      "license_url": "LICENSE",
-      "creation_method": "offline_ai_assisted",
-      "commercial_terms_verified": true,
-      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v1.zip"
-    },
-    {
-      "path": "assets/visuals/critters/puppy_normal.webp",
-      "title": "Apps4Kids Storybook Critter — puppy (normal)",
-      "author": "kentch2013",
-      "source_url": "original",
-      "license": "Original",
-      "license_url": "LICENSE",
-      "creation_method": "offline_ai_assisted",
-      "commercial_terms_verified": true,
-      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v1.zip"
-    },
-    {
-      "path": "assets/visuals/critters/puppy_bopped.webp",
-      "title": "Apps4Kids Storybook Critter — puppy (bopped)",
-      "author": "kentch2013",
-      "source_url": "original",
-      "license": "Original",
-      "license_url": "LICENSE",
-      "creation_method": "offline_ai_assisted",
-      "commercial_terms_verified": true,
-      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v1.zip"
-    },
-    {
-      "path": "assets/visuals/critters/kitten_normal.webp",
-      "title": "Apps4Kids Storybook Critter — kitten (normal)",
-      "author": "kentch2013",
-      "source_url": "original",
-      "license": "Original",
-      "license_url": "LICENSE",
-      "creation_method": "offline_ai_assisted",
-      "commercial_terms_verified": true,
-      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v1.zip"
-    },
-    {
-      "path": "assets/visuals/critters/kitten_bopped.webp",
-      "title": "Apps4Kids Storybook Critter — kitten (bopped)",
-      "author": "kentch2013",
-      "source_url": "original",
-      "license": "Original",
-      "license_url": "LICENSE",
-      "creation_method": "offline_ai_assisted",
-      "commercial_terms_verified": true,
-      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v1.zip"
-    },
-    {
-      "path": "assets/visuals/critters/frog_normal.webp",
-      "title": "Apps4Kids Storybook Critter — frog (normal)",
-      "author": "kentch2013",
-      "source_url": "original",
-      "license": "Original",
-      "license_url": "LICENSE",
-      "creation_method": "offline_ai_assisted",
-      "commercial_terms_verified": true,
-      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v3.zip"
-    },
-    {
       "path": "assets/visuals/critters/frog_bopped.webp",
       "title": "Apps4Kids Storybook Critter — frog (bopped)",
       "author": "kentch2013",
@@ -3159,8 +3500,8 @@
       "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v3.zip"
     },
     {
-      "path": "assets/visuals/critters/hedgehog_normal.webp",
-      "title": "Apps4Kids Storybook Critter — hedgehog (normal)",
+      "path": "assets/visuals/critters/frog_normal.webp",
+      "title": "Apps4Kids Storybook Critter — frog (normal)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
@@ -3181,8 +3522,52 @@
       "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v3.zip"
     },
     {
-      "path": "assets/visuals/critters/panda_normal.webp",
-      "title": "Apps4Kids Storybook Critter — panda (normal)",
+      "path": "assets/visuals/critters/hedgehog_normal.webp",
+      "title": "Apps4Kids Storybook Critter — hedgehog (normal)",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v3.zip"
+    },
+    {
+      "path": "assets/visuals/critters/kitten_bopped.webp",
+      "title": "Apps4Kids Storybook Critter — kitten (bopped)",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v1.zip"
+    },
+    {
+      "path": "assets/visuals/critters/kitten_normal.webp",
+      "title": "Apps4Kids Storybook Critter — kitten (normal)",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v1.zip"
+    },
+    {
+      "path": "assets/visuals/critters/mole_bopped.webp",
+      "title": "Apps4Kids Storybook Critter — mole (bopped)",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v2.zip"
+    },
+    {
+      "path": "assets/visuals/critters/mole_normal.webp",
+      "title": "Apps4Kids Storybook Critter — mole (normal)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
@@ -3203,30 +3588,8 @@
       "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v2.zip"
     },
     {
-      "path": "assets/visuals/critters/chipmunk_normal.webp",
-      "title": "Apps4Kids Storybook Critter — chipmunk (normal)",
-      "author": "kentch2013",
-      "source_url": "original",
-      "license": "Original",
-      "license_url": "LICENSE",
-      "creation_method": "offline_ai_assisted",
-      "commercial_terms_verified": true,
-      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v3.zip"
-    },
-    {
-      "path": "assets/visuals/critters/chipmunk_bopped.webp",
-      "title": "Apps4Kids Storybook Critter — chipmunk (bopped)",
-      "author": "kentch2013",
-      "source_url": "original",
-      "license": "Original",
-      "license_url": "LICENSE",
-      "creation_method": "offline_ai_assisted",
-      "commercial_terms_verified": true,
-      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v3.zip"
-    },
-    {
-      "path": "assets/visuals/critters/mole_normal.webp",
-      "title": "Apps4Kids Storybook Critter — mole (normal)",
+      "path": "assets/visuals/critters/panda_normal.webp",
+      "title": "Apps4Kids Storybook Critter — panda (normal)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
@@ -3236,15 +3599,26 @@
       "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v2.zip"
     },
     {
-      "path": "assets/visuals/critters/mole_bopped.webp",
-      "title": "Apps4Kids Storybook Critter — mole (bopped)",
+      "path": "assets/visuals/critters/puppy_bopped.webp",
+      "title": "Apps4Kids Storybook Critter — puppy (bopped)",
       "author": "kentch2013",
       "source_url": "original",
       "license": "Original",
       "license_url": "LICENSE",
       "creation_method": "offline_ai_assisted",
       "commercial_terms_verified": true,
-      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v2.zip"
+      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v1.zip"
+    },
+    {
+      "path": "assets/visuals/critters/puppy_normal.webp",
+      "title": "Apps4Kids Storybook Critter — puppy (normal)",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v1.zip"
     }
   ]
 }

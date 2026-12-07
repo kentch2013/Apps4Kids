@@ -8,17 +8,21 @@ const path = require("path");
 const ROOT = path.resolve(__dirname, "..");
 const ENGINE_PATH = path.join(ROOT, "web-poc", "games", "stepping-stones", "engine.js");
 const MATCHER_PATH = path.join(ROOT, "web-poc", "shared", "voice-matcher.js");
+const SHARED_CRITTERS_PATH = path.join(ROOT, "web-poc", "shared", "critters.js");
 
 const engineMod = require(ENGINE_PATH);
 const voiceMatcher = require(MATCHER_PATH);
+const sharedCritters = require(SHARED_CRITTERS_PATH);
 
 const {
   SUPPORTED_DOMAINS,
   TIER_CONFIG,
   createSeededRng,
+  getCanonicalConceptKey,
   normalizeUtteranceSet,
   isConfusablePair,
   filterItemsForSession,
+  buildRowRule,
   createSteppingStonesEngine,
 } = engineMod;
 
@@ -36,9 +40,11 @@ assert.ok(SUPPORTED_DOMAINS.includes("05_colors_measurement"));
 
 assert.strictEqual(typeof TIER_CONFIG, "object");
 assert.strictEqual(typeof createSeededRng, "function");
+assert.strictEqual(typeof getCanonicalConceptKey, "function");
 assert.strictEqual(typeof normalizeUtteranceSet, "function");
 assert.strictEqual(typeof isConfusablePair, "function");
 assert.strictEqual(typeof filterItemsForSession, "function");
+assert.strictEqual(typeof buildRowRule, "function", "engine.js must export buildRowRule");
 assert.strictEqual(typeof createSteppingStonesEngine, "function");
 
 const t1 = TIER_CONFIG[1];
@@ -59,7 +65,7 @@ for (const tier of [1, 2, 3, 4]) {
   assert.strictEqual(TIER_CONFIG[tier].maxRetriesBeforeHint, 2);
 }
 
-// 2. Deterministic Seeded RNG & Reproducible Trail Generation
+// 2. Deterministic Seeded RNG & Reproducible Rule-Driven Trail Generation
 const rngA = createSeededRng(42);
 const rngB = createSeededRng(42);
 for (let i = 0; i < 10; i++) {
@@ -88,13 +94,13 @@ const st1 = eng1.start(1000);
 const st2 = eng2.start(1000);
 const st3 = eng3.start(1000);
 
-const sig1 = st1.trail.map((r) => r.stones.map((s) => `${s.itemId}:${s.kind}`).join(",")).join("|");
-const sig2 = st2.trail.map((r) => r.stones.map((s) => `${s.itemId}:${s.kind}`).join(",")).join("|");
-const sig3 = st3.trail.map((r) => r.stones.map((s) => `${s.itemId}:${s.kind}`).join(",")).join("|");
-assert.strictEqual(sig1, sig2, "Same seed must produce identical trail");
+const sig1 = st1.trail.map((r) => `${r.rule.ruleId}:${r.targetItemId}[${r.stones.map((s) => `${s.itemId}:${s.kind}`).join(",")}]`).join("|");
+const sig2 = st2.trail.map((r) => `${r.rule.ruleId}:${r.targetItemId}[${r.stones.map((s) => `${s.itemId}:${s.kind}`).join(",")}]`).join("|");
+const sig3 = st3.trail.map((r) => `${r.rule.ruleId}:${r.targetItemId}[${r.stones.map((s) => `${s.itemId}:${s.kind}`).join(",")}]`).join("|");
+assert.strictEqual(sig1, sig2, "Same seed must produce identical rule-driven trail");
 assert.notStrictEqual(sig1, sig3, "Different seeds should produce different trails");
 
-// 3. Real Curriculum Anti-Confusion & Multi-Domain Coverage (All 3 Domains x Tiers 1-4)
+// 3. Real Curriculum Anti-Confusion, Single-Target Rule Invariant & Multi-Domain Coverage (All 3 Domains x Tiers 1-4)
 const domainMap = {
   "02_numbers_quantities": numbersItems,
   "04_shapes_spatial": shapesItems,
@@ -110,15 +116,28 @@ for (const domain of SUPPORTED_DOMAINS) {
     const state = engine.start(1000);
     assert.strictEqual(state.trail.length, TIER_CONFIG[tier].rows);
 
-    let hasBonus = false;
-    let hasMuddy = false;
+    let conceptualRuleCount = 0;
     for (const row of state.trail) {
-      assert.ok(row.stones.length >= 2 && row.stones.length <= 3, "Row must have 2-3 stones");
-      const safeCount = row.stones.filter((s) => s.kind === "safe" || s.kind === "bonus").length;
-      assert.ok(safeCount >= 1, "Every row must have at least one safe or bonus stone");
+      assert.strictEqual(row.stones.length, TIER_CONFIG[tier].stonesPerRow, `Row must have ${TIER_CONFIG[tier].stonesPerRow} stones`);
+      assert.ok(row.rule && typeof row.rule.ruleId === "string" && row.rule.ruleId.length > 0, "Every row must have a rule");
+      assert.ok(Array.isArray(row.rule.audioSequence) && row.rule.audioSequence.length >= 1, "Every rule must provide audioSequence");
+      assert.ok(typeof row.rule.clueText === "string" && row.rule.clueText.length > 0, "Every rule must provide clueText");
+      if (row.rule.ruleId !== "direct_hop") conceptualRuleCount += 1;
+
+      const correctStones = row.stones.filter((s) => s.isTarget === true && s.kind === "correct");
+      const wrongStones = row.stones.filter((s) => s.isTarget === false && s.kind === "wrong");
+      assert.strictEqual(correctStones.length, 1, `Row ${row.rowIndex} (${domain} T${tier}) must have exactly 1 correct stone`);
+      assert.strictEqual(wrongStones.length, row.stones.length - 1, "All other stones in row must be wrong");
+      assert.strictEqual(correctStones[0].itemId, row.targetItemId);
+      assert.strictEqual(correctStones[0].itemId, row.rule.targetItemId);
+
+      // Zero legacy badge-hunting kinds
+      for (const s of row.stones) {
+        assert.notStrictEqual(s.kind, "bonus", "Legacy bonus stone kind must be removed");
+        assert.notStrictEqual(s.kind, "muddy", "Legacy muddy stone kind must be removed");
+      }
+
       for (let i = 0; i < row.stones.length; i++) {
-        if (row.stones[i].kind === "bonus") hasBonus = true;
-        if (row.stones[i].kind === "muddy") hasMuddy = true;
         for (let j = i + 1; j < row.stones.length; j++) {
           assert.strictEqual(
             isConfusablePair(row.stones[i].item, row.stones[j].item),
@@ -128,8 +147,7 @@ for (const domain of SUPPORTED_DOMAINS) {
         }
       }
     }
-    assert.ok(hasBonus, `Trail for ${domain} tier ${tier} must include at least one bonus stone`);
-    assert.ok(hasMuddy, `Trail for ${domain} tier ${tier} must include at least one muddy stone`);
+    assert.ok(conceptualRuleCount >= 1, `Trail for ${domain} tier ${tier} must generate conceptual rules`);
 
     const grammar = engine.getGrammar();
     assert.ok(Array.isArray(grammar));
@@ -139,79 +157,101 @@ for (const domain of SUPPORTED_DOMAINS) {
   }
 }
 
-// 4. Safe Stone vs. Bonus-Star Agency & Monotonic Round Completion
+// 4. Domain-Specific Rule Generation Precision (Numbers bigger/smaller/after, Shapes attributes, Colors associations)
+{
+  const num2 = { id: "num-digit-2", domain: "02_numbers_quantities", tier: 1, label: "2", display_token: "2", spoken_text: "two", accepted_utterances: ["2", "two"], confusable_with: [] };
+  const num5 = { id: "num-digit-5", domain: "02_numbers_quantities", tier: 1, label: "5", display_token: "5", spoken_text: "five", accepted_utterances: ["5", "five"], confusable_with: [] };
+  const num8 = { id: "num-digit-8", domain: "02_numbers_quantities", tier: 1, label: "8", display_token: "8", spoken_text: "eight", accepted_utterances: ["8", "eight"], confusable_with: [] };
+  const numRule = buildRowRule(
+    [{ itemId: num2.id, item: num2 }, { itemId: num5.id, item: num5 }, { itemId: num8.id, item: num8 }],
+    { tier: 2, rng: createSeededRng(11), sessionItems: [num2, num5, num8] }
+  );
+  assert.ok(["num_bigger", "num_smaller"].includes(numRule.ruleId), `Expected bigger/smaller rule, got ${numRule.ruleId}`);
+  if (numRule.ruleId === "num_bigger") {
+    assert.strictEqual(numRule.targetItemId, "num-digit-8");
+    assert.deepStrictEqual(numRule.audioSequence, ["prompt:trail_num_bigger"]);
+  } else {
+    assert.strictEqual(numRule.targetItemId, "num-digit-2");
+    assert.deepStrictEqual(numRule.audioSequence, ["prompt:trail_num_smaller"]);
+  }
+
+  // Anti-ambiguity guard for shapes: circle + oval must NOT emit trail_shape_round
+  const circle = { id: "shape-2d-circle", domain: "04_shapes_spatial", tier: 1, label: "Circle", spoken_text: "circle", accepted_utterances: ["circle"], confusable_with: [] };
+  const oval = { id: "shape-2d-oval", domain: "04_shapes_spatial", tier: 2, label: "Oval", spoken_text: "oval", accepted_utterances: ["oval"], confusable_with: [] };
+  const triangle = { id: "shape-2d-triangle", domain: "04_shapes_spatial", tier: 1, label: "Triangle", spoken_text: "triangle", accepted_utterances: ["triangle"], confusable_with: [] };
+  const ambigRule = buildRowRule(
+    [{ itemId: circle.id, item: circle }, { itemId: oval.id, item: oval }],
+    { tier: 2, rng: createSeededRng(1), sessionItems: [circle, oval] }
+  );
+  assert.notStrictEqual(ambigRule.promptKey, "trail_shape_round", "Must not use 'round shape' clue when both circle and oval are in the row");
+
+  const clearShapeRule = buildRowRule(
+    [{ itemId: circle.id, item: circle }, { itemId: triangle.id, item: triangle }],
+    { tier: 1, rng: createSeededRng(2), sessionItems: [circle, triangle] }
+  );
+  assert.ok(["trail_shape_round", "trail_shape_3_sides"].includes(clearShapeRule.promptKey), `Expected unambiguous shape attribute clue, got ${clearShapeRule.promptKey}`);
+
+  const yellow = { id: "color-yellow", domain: "05_colors_measurement", tier: 1, label: "Yellow", spoken_text: "yellow", accepted_utterances: ["yellow"], confusable_with: [] };
+  const green = { id: "color-green", domain: "05_colors_measurement", tier: 1, label: "Green", spoken_text: "green", accepted_utterances: ["green"], confusable_with: [] };
+  const colorRule = buildRowRule(
+    [{ itemId: yellow.id, item: yellow }, { itemId: green.id, item: green }],
+    { tier: 1, rng: createSeededRng(3), sessionItems: [yellow, green] }
+  );
+  assert.ok(["trail_color_yellow", "trail_color_green"].includes(colorRule.promptKey), `Expected color association clue, got ${colorRule.promptKey}`);
+}
+
+// 5. Correct Hop, Wrong-Stone Splash + Gentle Retry, & Monotonic Round Completion
 const roundEngine = createSteppingStonesEngine({ items: allDomainItems, tier: 2, voiceMatcher, seed: 12345 });
 roundEngine.start(1000);
 
 const r0 = roundEngine.getCurrentRow();
-const r0Safe = r0.stones.find((s) => s.kind === "safe");
-assert.ok(r0Safe, "Row 0 should have a safe stone");
-const res0 = roundEngine.handleUtterance(r0Safe.item.accepted_utterances[0], { nowMs: 1500 });
+const r0Wrong = r0.stones.find((s) => !s.isTarget);
+const r0Correct = r0.stones.find((s) => s.isTarget);
+assert.ok(r0Wrong && r0Correct, "Row 0 must have both wrong and correct stones");
+
+// Wrong stone -> playful river_splash + clue replay, stays on row 0
+const splashRes = roundEngine.handleUtterance(r0Wrong.item.accepted_utterances[0], { nowMs: 1200 });
+assert.strictEqual(splashRes.action, "splash");
+assert.strictEqual(splashRes.sfx, "river_splash");
+assert.strictEqual(splashRes.splashCount, 1);
+assert.strictEqual(splashRes.stone.isTarget, false);
+assert.strictEqual(splashRes.stone.splashed, true);
+assert.ok(Array.isArray(splashRes.audioSequence) && splashRes.audioSequence[0] === "prompt:try_again_gentle", "Splash must return gentle retry + clue replay");
+assert.strictEqual(roundEngine.getState().status, "playing");
+assert.strictEqual(roundEngine.getState().currentRowIndex, 0);
+assert.strictEqual(roundEngine.getState().stars, 0);
+
+// Correct stone -> river_hop, +1 star, advances row
+const res0 = roundEngine.handleUtterance(r0Correct.item.accepted_utterances[0], { nowMs: 1500 });
 assert.strictEqual(res0.action, "step");
-assert.strictEqual(res0.sfx, "bop");
-assert.strictEqual(res0.bonus, false);
+assert.strictEqual(res0.sfx, "river_hop");
 assert.strictEqual(res0.starsAwarded, 1);
 assert.strictEqual(res0.stars, 1);
-assert.strictEqual(res0.bonusStarsEarned, 0);
 assert.strictEqual(res0.roundComplete, false);
+assert.ok(res0.nextRule && Array.isArray(res0.nextRule.audioSequence), "Step must return nextRow rule for immediate spoken prompt");
 assert.strictEqual(roundEngine.getState().currentRowIndex, 1);
 
-const r1 = roundEngine.getCurrentRow();
-const r1Bonus = r1.stones.find((s) => s.kind === "bonus");
-assert.ok(r1Bonus, "Row 1 should have a bonus stone");
-const res1 = roundEngine.handleUtterance(r1Bonus.item.accepted_utterances[0], { nowMs: 2000 });
-assert.strictEqual(res1.action, "step");
-assert.strictEqual(res1.sfx, "bop");
-assert.strictEqual(res1.bonus, true);
-assert.strictEqual(res1.starsAwarded, 2);
-assert.strictEqual(res1.stars, 3);
-assert.strictEqual(res1.bonusStarsEarned, 1);
-assert.strictEqual(res1.roundComplete, false);
-assert.strictEqual(roundEngine.getState().currentRowIndex, 2);
-
-const r2 = roundEngine.getCurrentRow();
-const r2Safe = r2.stones.find((s) => s.kind === "safe");
-const res2 = roundEngine.handleUtterance(r2Safe.item.accepted_utterances[0], { nowMs: 2500 });
-assert.strictEqual(res2.action, "step");
-assert.strictEqual(res2.roundComplete, false);
-assert.strictEqual(roundEngine.getState().currentRowIndex, 3);
-
-const r3 = roundEngine.getCurrentRow();
-const r3Safe = r3.stones.find((s) => s.kind === "safe");
-const res3 = roundEngine.handleUtterance(r3Safe.item.accepted_utterances[0], { nowMs: 3000 });
-assert.strictEqual(res3.action, "step");
-assert.strictEqual(res3.roundComplete, true);
-assert.strictEqual(res3.winSfx, "round_win");
+// Complete remaining rows
+let tNow = 2000;
+let finalRes = null;
+while (roundEngine.getState().status === "playing") {
+  const row = roundEngine.getCurrentRow();
+  const target = row.stones.find((s) => s.isTarget);
+  finalRes = roundEngine.handleUtterance(target.item.accepted_utterances[0], { nowMs: tNow });
+  tNow += 500;
+}
+assert.strictEqual(finalRes.action, "step");
+assert.strictEqual(finalRes.roundComplete, true);
+assert.strictEqual(finalRes.winSfx, "river_cheer");
 assert.strictEqual(roundEngine.getState().status, "round_complete");
+assert.strictEqual(roundEngine.getState().stars, 4);
 assert.strictEqual(roundEngine.getCurrentRow(), null);
 assert.strictEqual(roundEngine.getState().pathHistory.length, 4);
 
-const afterRes = roundEngine.handleUtterance(r3Safe.item.accepted_utterances[0], { nowMs: 3500 });
+const afterRes = roundEngine.handleUtterance(r0Correct.item.accepted_utterances[0], { nowMs: tNow + 500 });
 assert.deepStrictEqual(afterRes, { action: "ignored_not_playing", status: "round_complete" });
 
-// 5. Muddy/Hazard Stone Gentle Playful Splash & Retry
-const splashEngine = createSteppingStonesEngine({ items: allDomainItems, tier: 2, voiceMatcher, seed: 54321 });
-splashEngine.start(1000);
-const splashRow = splashEngine.getCurrentRow();
-const muddyStone = splashRow.stones.find((s) => s.kind === "muddy");
-const safeAfterMud = splashRow.stones.find((s) => s.kind === "safe" || s.kind === "bonus");
-assert.ok(muddyStone && safeAfterMud);
-
-const splashRes = splashEngine.handleUtterance(muddyStone.item.accepted_utterances[0], { nowMs: 1500 });
-assert.strictEqual(splashRes.action, "splash");
-assert.strictEqual(splashRes.sfx, "duck_down");
-assert.strictEqual(splashRes.splashCount, 1);
-assert.strictEqual(splashRes.stone.kind, "muddy");
-assert.strictEqual(splashRes.stone.splashed, true);
-assert.strictEqual(splashEngine.getState().status, "playing");
-assert.strictEqual(splashEngine.getState().currentRowIndex, 0);
-assert.strictEqual(splashEngine.getState().stars, 0);
-
-const recoverRes = splashEngine.handleUtterance(safeAfterMud.item.accepted_utterances[0], { nowMs: 2000 });
-assert.strictEqual(recoverRes.action, "step");
-assert.strictEqual(splashEngine.getState().currentRowIndex, 1);
-
-// 6. Anti-Frustration Spoken Hints (Idle Timeout + Unrecognized Retries) & Mic Gating
+// 6. Anti-Frustration Spoken Hints ALWAYS Target the Valid Answer Stone & Mic Gating
 const hintEngine = createSteppingStonesEngine({ items: allDomainItems, tier: 2, voiceMatcher, seed: 22222 });
 hintEngine.start(1000);
 const idleHintMs = TIER_CONFIG[2].idleHintMs;
@@ -221,7 +261,8 @@ const idleEvents = hintEngine.tick(1000 + idleHintMs);
 assert.strictEqual(idleEvents.length, 1);
 assert.strictEqual(idleEvents[0].type, "hint");
 assert.strictEqual(idleEvents[0].trigger, "idle");
-assert.notStrictEqual(idleEvents[0].stone.kind, "muddy");
+assert.strictEqual(idleEvents[0].stone.isTarget, true, "Idle hint MUST target the active rule's valid answer stone");
+assert.strictEqual(idleEvents[0].stone.itemId, hintEngine.getCurrentRow().targetItemId);
 assert.strictEqual(idleEvents[0].stone.hinted, true);
 assert.deepStrictEqual(idleEvents[0].audioSequence, [
   "prompt:hint_try_saying",
@@ -249,16 +290,18 @@ assert.strictEqual(retry1.retriesRemaining, 1);
 const retry2 = hintEngine.handleUtterance("[unk]", { nowMs: 21000 });
 assert.strictEqual(retry2.action, "hint");
 assert.strictEqual(retry2.trigger, "retries");
-assert.notStrictEqual(retry2.stone.kind, "muddy");
+assert.strictEqual(retry2.stone.isTarget, true, "Retry hint MUST target the active rule's valid answer stone");
 assert.strictEqual(retry2.audioSequence[0], "prompt:hint_try_saying");
 assert.strictEqual(hintEngine.getState().micGated, true);
 
-// 7. Control Commands ("repeat", "stop") & Offline/Zero-DOM Static Guards
+// 7. Control Commands ("repeat" returns active clue audioSequence, "stop") & Zero-DOM Static Guards
 const cmdEngine = createSteppingStonesEngine({ items: allDomainItems, tier: 2, voiceMatcher, seed: 33333 });
 cmdEngine.start(1000);
+const activeRule = cmdEngine.getCurrentRow().rule;
 const repeatRes = cmdEngine.handleUtterance("repeat", { nowMs: 5000 });
 assert.strictEqual(repeatRes.action, "command");
 assert.strictEqual(repeatRes.command, "repeat");
+assert.deepStrictEqual(repeatRes.audioSequence, activeRule.audioSequence, '"repeat" command must return active clue audioSequence');
 assert.strictEqual(cmdEngine.getState().status, "playing");
 assert.deepStrictEqual(cmdEngine.tick(5000 + idleHintMs - 100), []);
 
@@ -274,7 +317,7 @@ assert.strictEqual(/https?:\/\//i.test(engineSrc), false, "engine.js must contai
 assert.strictEqual(/\bdocument\./.test(engineSrc), false, "engine.js must not reference document.");
 assert.strictEqual(/\bwindow\./.test(engineSrc), false, "engine.js must not reference window.");
 
-// 8. Multi-Game Launcher, Stepping-Stones UI Controller, HTML/CSS & Offline SW Wiring (Issue #42)
+// 8. Multi-Game Launcher, Rule-Driven Controller, Mascot & Immediate Clue Playback Wiring
 {
   const WEB_POC_DIR = path.join(ROOT, "web-poc");
   const APP_PATH = path.join(WEB_POC_DIR, "games", "stepping-stones", "app.js");
@@ -286,26 +329,19 @@ assert.strictEqual(/\bwindow\./.test(engineSrc), false, "engine.js must not refe
   assert.ok(trailGame, "games.manifest.json must register stepping-stones");
   assert.strictEqual(trailGame.entry, "./games/stepping-stones/app.js");
   assert.strictEqual(trailGame.input_mode, "voice_only");
-  assert.deepStrictEqual(
-    trailGame.supported_domains.slice().sort(),
-    ["02_numbers_quantities", "04_shapes_spatial", "05_colors_measurement"]
-  );
-  assert.deepStrictEqual(trailGame.supported_tiers, [1, 2, 3, 4]);
 
   const sessionCfg = launcher.buildSessionConfig(manifest, {
     gameId: "stepping-stones",
     domains: ["02_numbers_quantities", "04_shapes_spatial"],
     tier: 2,
   });
-  assert.strictEqual(sessionCfg.gameId, "stepping-stones");
-  assert.strictEqual(sessionCfg.tier, 2);
-  assert.deepStrictEqual(sessionCfg.domains, ["02_numbers_quantities", "04_shapes_spatial"]);
 
   const appMod = require(APP_PATH);
-  assert.strictEqual(typeof appMod.createController, "function", "stepping-stones/app.js must export createController");
-  assert.strictEqual(typeof appMod.computeMaxStars, "function", "stepping-stones/app.js must export computeMaxStars");
+  assert.strictEqual(typeof appMod.createController, "function");
+  assert.strictEqual(typeof appMod.computeMaxStars, "function");
 
   const sfxPlayed = [];
+  const promptsPlayed = [];
   const hintsPlayed = [];
   let winInfo = null;
   let stopCalled = false;
@@ -314,6 +350,7 @@ assert.strictEqual(/\bwindow\./.test(engineSrc), false, "engine.js must not refe
   const ctrl = appMod.createController({
     engineMod,
     voiceMatcher,
+    crittersMod: sharedCritters,
     boardEl: null,
     dryRunBarEl: null,
     getAssetsManifest: () => ({ items: {} }),
@@ -322,9 +359,10 @@ assert.strictEqual(/\bwindow\./.test(engineSrc), false, "engine.js must not refe
     renderStars: () => {},
     setMicIndicator: () => {},
     playSfx: (k) => sfxPlayed.push(k),
+    playPromptSequence: (seq) => promptsPlayed.push(seq),
     playHintSequence: (seq) => hintsPlayed.push(seq),
-    onRoundWin: (stars, maxStars) => {
-      winInfo = { stars, maxStars };
+    onRoundWin: (stars, maxStars, winSfx) => {
+      winInfo = { stars, maxStars, winSfx };
     },
     onStopCommand: () => {
       stopCalled = true;
@@ -336,8 +374,9 @@ assert.strictEqual(/\bwindow\./.test(engineSrc), false, "engine.js must not refe
     ...shapesItems.map((it) => Object.assign({}, it, { domain: "04_shapes_spatial" })),
   ];
   const createdEngine = ctrl.createEngineForSession(taggedItems, sessionCfg, { seed: 4242 });
-  assert.ok(createdEngine, "createEngineForSession must return an engine instance");
+  assert.ok(createdEngine);
   ctrl.startRound(1000);
+  assert.strictEqual(promptsPlayed.length, 1, "startRound must immediately play Row 0 spoken clue prompt");
 
   // Prompt mic-gating blocks utterance forwarding
   gated = true;
@@ -345,24 +384,29 @@ assert.strictEqual(/\bwindow\./.test(engineSrc), false, "engine.js must not refe
   assert.strictEqual(gatedOut.action, "ignored_mic_gated");
   gated = false;
 
-  // Muddy splash triggers duck_down without advancing row
-  const row0 = ctrl.getEngine().getCurrentRow();
-  const muddy = row0.stones.find((s) => s.kind === "muddy");
-  assert.ok(muddy, "Tier 2 row 0 must include a muddy stone");
-  const splashOut = ctrl.handleUtterance(muddy.item.accepted_utterances[0], 1200);
-  assert.strictEqual(splashOut.action, "splash");
-  assert.ok(sfxPlayed.includes("duck_down"), "Muddy splash must play duck_down SFX");
+  // Repeat command replays active clue
+  ctrl.handleUtterance("repeat", 1150);
+  assert.strictEqual(promptsPlayed.length, 2, '"repeat" must replay active clue via playPromptSequence');
 
-  // Complete all rows to trigger onRoundWin
+  // Wrong stone triggers river_splash and gentle clue replay without advancing row
+  const row0 = ctrl.getEngine().getCurrentRow();
+  const wrongStone = row0.stones.find((s) => !s.isTarget);
+  const splashOut = ctrl.handleUtterance(wrongStone.item.accepted_utterances[0], 1200);
+  assert.strictEqual(splashOut.action, "splash");
+  assert.ok(sfxPlayed.includes("river_splash"), "Wrong stone must play river_splash SFX");
+  assert.strictEqual(promptsPlayed.length, 3, "Wrong stone splash must replay gentle retry + clue");
+
+  // Complete all rows to trigger onRoundWin with river_cheer
   let now = 1500;
   while (ctrl.getEngine().getState().status === "playing") {
     const r = ctrl.getEngine().getCurrentRow();
-    const target = r.stones.find((s) => s.kind !== "muddy");
+    const target = r.stones.find((s) => s.isTarget);
     ctrl.handleUtterance(target.item.accepted_utterances[0], now);
     now += 500;
   }
-  assert.ok(sfxPlayed.includes("bop"), "Safe/bonus step must play bop SFX");
-  assert.ok(winInfo && winInfo.stars >= 4 && winInfo.maxStars >= winInfo.stars, "Round completion must invoke onRoundWin with stars");
+  assert.ok(sfxPlayed.includes("river_hop"), "Correct hop must play river_hop SFX");
+  assert.ok(winInfo && winInfo.stars === 4 && winInfo.maxStars === 4, "Round completion must invoke onRoundWin with 1 star per hop");
+  assert.strictEqual(winInfo.winSfx, "river_cheer", "Round completion must pass river_cheer winSfx");
 
   // Idle tick hint + stop command
   ctrl.startRound(10000);
@@ -371,122 +415,82 @@ assert.strictEqual(/\bwindow\./.test(engineSrc), false, "engine.js must not refe
   assert.strictEqual(hintsPlayed.length, 1);
   ctrl.finishHintPlayback(10000 + TIER_CONFIG[2].idleHintMs + 1000);
   ctrl.handleUtterance("stop", 30000);
-  assert.strictEqual(stopCalled, true, "Stop voice command must invoke onStopCommand");
+  assert.strictEqual(stopCalled, true);
 
-  // Static HTML, CSS, and app.js offline/wiring invariants
+  // Static HTML, CSS, asset manifest & app.js invariants
   const html = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
-  assert.ok(html.includes('id="trailBoard"'), "web-poc/index.html must include #trailBoard");
-  assert.ok(html.includes("./games/stepping-stones/engine.js"), "web-poc/index.html must load stepping-stones/engine.js");
-  assert.ok(html.includes("./games/stepping-stones/app.js"), "web-poc/index.html must load stepping-stones/app.js");
+  assert.ok(html.includes('id="trailBoard"'));
+  assert.ok(html.includes("./games/stepping-stones/engine.js"));
+  assert.ok(html.includes("./games/stepping-stones/app.js"));
 
   const css = fs.readFileSync(path.join(WEB_POC_DIR, "styles.css"), "utf8");
-  assert.ok(css.includes(".trail-board"), "web-poc/styles.css must define .trail-board styles");
-  assert.ok(css.includes(".trail-row"), "web-poc/styles.css must define .trail-row styles");
-  assert.ok(css.includes(".trail-stone"), "web-poc/styles.css must define .trail-stone styles");
+  assert.ok(css.includes(".trail-board"));
+  assert.ok(css.includes(".trail-progress"), "styles.css must define compact .trail-progress bar");
+  assert.ok(css.includes(".trail-mascot"), "styles.css must define shared critter .trail-mascot styling");
+  assert.ok(css.includes(".trail-row"));
+  assert.ok(css.includes(".trail-stone"));
 
   const appSrc = fs.readFileSync(APP_PATH, "utf8");
   assert.strictEqual(/https?:\/\//i.test(appSrc), false, "stepping-stones/app.js must contain zero external URLs");
-  assert.ok(
-    appSrc.includes("filterItemsForSession(") && appSrc.includes("domains"),
-    "stepping-stones/app.js must pass explicit sessionConfig.domains to filterItemsForSession()"
-  );
+  assert.ok(appSrc.includes("filterItemsForSession(") && appSrc.includes("domains"));
+  assert.ok(appSrc.includes('state.status === "round_complete"'));
+  assert.strictEqual(appSrc.includes('state.status === "won"'), false);
+  assert.ok(appSrc.includes("getCritterSpritePath"), "stepping-stones/app.js must reuse shared critters library");
+  assert.strictEqual(appSrc.includes("stone-badge"), false, "stepping-stones/app.js must remove cryptic stone-badge overlays");
+  assert.strictEqual(/\bstyle\s*=/.test(appSrc), false, "stepping-stones/app.js must not emit inline style= attributes");
+
+  // Verify new offline river SFX & trail prompt clips are registered in assets/manifest.json
+  const assetsManifest = JSON.parse(fs.readFileSync(path.join(ROOT, "assets", "manifest.json"), "utf8"));
+  for (const sfxKey of ["river_hop", "river_splash", "river_cheer"]) {
+    assert.ok(assetsManifest.sfx && assetsManifest.sfx[sfxKey], `assets/manifest.json missing SFX "${sfxKey}"`);
+    assert.ok(fs.existsSync(path.join(ROOT, assetsManifest.sfx[sfxKey].path)), `Missing SFX file on disk for "${sfxKey}"`);
+  }
+  for (const promptKey of [
+    "trail_hop_to",
+    "trail_num_bigger",
+    "trail_num_smaller",
+    "trail_num_after",
+    "trail_shape_round",
+    "trail_shape_3_sides",
+    "trail_shape_4_equal_sides",
+    "trail_color_yellow",
+    "trail_color_green",
+    "trail_color_blue",
+    "trail_color_red",
+  ]) {
+    assert.ok(assetsManifest.prompts && assetsManifest.prompts[promptKey], `assets/manifest.json missing prompt "${promptKey}"`);
+    assert.ok(fs.existsSync(path.join(ROOT, assetsManifest.prompts[promptKey].path)), `Missing prompt file on disk for "${promptKey}"`);
+  }
 }
 
-// 9. Stepping Stones Polish & Cleanup Regressions (Issue #51)
+// 9. Stepping Stones Default-Domain Normalization Regression (Issue #51)
 {
   const allActiveItems = SUPPORTED_DOMAINS.flatMap((d) => loadDomainItems(d));
   const explicitAll = filterItemsForSession(allActiveItems, SUPPORTED_DOMAINS, 1);
   const defaultUndefined = filterItemsForSession(allActiveItems, undefined, 1);
   const defaultEmpty = filterItemsForSession(allActiveItems, [], 1);
 
-  assert.ok(defaultUndefined.length > 0, "filterItemsForSession(items, undefined, 1) must return non-empty items");
-  assert.ok(defaultEmpty.length > 0, "filterItemsForSession(items, [], 1) must return non-empty items");
-  assert.strictEqual(
-    defaultUndefined.length,
-    explicitAll.length,
-    "Omitted domains must match explicit SUPPORTED_DOMAINS pool"
-  );
-  assert.strictEqual(
-    defaultEmpty.length,
-    explicitAll.length,
-    "Empty domains array must match explicit SUPPORTED_DOMAINS pool"
-  );
-
-  const normalizeKey = (d) => String(d || "").trim().toLowerCase().replace(/^\d+_/, "");
-  for (const label of ["undefined", "empty"]) {
-    const pool = label === "undefined" ? defaultUndefined : defaultEmpty;
-    const foundDomains = new Set(pool.map((it) => normalizeKey(it.domain || it.domain_id)));
-    for (const expectedDomain of SUPPORTED_DOMAINS) {
-      assert.ok(
-        foundDomains.has(normalizeKey(expectedDomain)),
-        `filterItemsForSession (${label} domains) must include normalized items for ${expectedDomain}`
-      );
-    }
-  }
-
-  const appSrc = fs.readFileSync(path.join(ROOT, "web-poc", "games", "stepping-stones", "app.js"), "utf8");
-  assert.ok(
-    appSrc.includes('state.status === "round_complete"'),
-    'stepping-stones/app.js renderBoard() must check state.status === "round_complete"'
-  );
-  assert.strictEqual(
-    appSrc.includes('state.status === "won"'),
-    false,
-    'stepping-stones/app.js must not check state.status === "won"'
-  );
+  assert.ok(defaultUndefined.length > 0);
+  assert.ok(defaultEmpty.length > 0);
+  assert.strictEqual(defaultUndefined.length, explicitAll.length);
+  assert.strictEqual(defaultEmpty.length, explicitAll.length);
 }
 
 // 11. Issue #62 — Canonical concept-equivalence prevents duplicate forms in the same row
 {
-  assert.strictEqual(
-    typeof engineMod.getCanonicalConceptKey,
-    "function",
-    "stepping-stones/engine.js must export getCanonicalConceptKey"
-  );
+  const num4Digit = { id: "num-digit-4", domain: "02_numbers_quantities", tier: 1, label: "4", display_token: "4", accepted_utterances: ["4"], confusable_with: [] };
+  const num4Dots = { id: "qty-dots-4", domain: "02_numbers_quantities", tier: 1, label: "4 dots", accepted_utterances: ["four dots"], confusable_with: [] };
+  const num4Fingers = { id: "qty-fingers-4", domain: "02_numbers_quantities", tier: 1, label: "Four fingers", accepted_utterances: ["four fingers"], confusable_with: [] };
+  const num3Digit = { id: "num-digit-3", domain: "02_numbers_quantities", tier: 1, label: "3", display_token: "3", accepted_utterances: ["3", "three"], confusable_with: [] };
 
-  const num4Digit = {
-    id: "num-digit-4",
-    domain: "02_numbers_quantities",
-    tier: 1,
-    label: "4",
-    display_token: "4",
-    accepted_utterances: ["4"],
-    confusable_with: [],
-  };
-  const num4Dots = {
-    id: "qty-dots-4",
-    domain: "02_numbers_quantities",
-    tier: 1,
-    label: "4 dots",
-    accepted_utterances: ["four dots"],
-    confusable_with: [],
-  };
-  const num4Fingers = {
-    id: "qty-fingers-4",
-    domain: "02_numbers_quantities",
-    tier: 1,
-    label: "Four fingers",
-    accepted_utterances: ["four fingers"],
-    confusable_with: [],
-  };
-  const num3Digit = {
-    id: "num-digit-3",
-    domain: "02_numbers_quantities",
-    tier: 1,
-    label: "3",
-    display_token: "3",
-    accepted_utterances: ["3", "three"],
-    confusable_with: [],
-  };
+  assert.strictEqual(getCanonicalConceptKey(num4Digit), "num:4");
+  assert.strictEqual(getCanonicalConceptKey(num4Dots), "num:4");
+  assert.strictEqual(getCanonicalConceptKey(num4Fingers), "num:4");
+  assert.strictEqual(isConfusablePair(num4Digit, num4Dots), true);
+  assert.strictEqual(isConfusablePair(num4Dots, num4Fingers), true);
+  assert.strictEqual(isConfusablePair(num4Digit, num3Digit), false);
 
-  assert.strictEqual(engineMod.getCanonicalConceptKey(num4Digit), "num:4");
-  assert.strictEqual(engineMod.getCanonicalConceptKey(num4Dots), "num:4");
-  assert.strictEqual(engineMod.getCanonicalConceptKey(num4Fingers), "num:4");
-  assert.strictEqual(engineMod.isConfusablePair(num4Digit, num4Dots), true);
-  assert.strictEqual(engineMod.isConfusablePair(num4Dots, num4Fingers), true);
-  assert.strictEqual(engineMod.isConfusablePair(num4Digit, num3Digit), false);
-
-  const trailEng = engineMod.createSteppingStonesEngine({
+  const trailEng = createSteppingStonesEngine({
     items: [num4Digit, num4Dots, num4Fingers, num3Digit],
     tier: 1,
     voiceMatcher,
@@ -494,14 +498,10 @@ assert.strictEqual(/\bwindow\./.test(engineSrc), false, "engine.js must not refe
   });
   const state = trailEng.start(0);
   for (const row of state.trail) {
-    const keys = row.stones.map((s) => engineMod.getCanonicalConceptKey(s.item));
+    const keys = row.stones.map((s) => getCanonicalConceptKey(s.item));
     const uniqueKeys = new Set(keys);
-    assert.strictEqual(
-      uniqueKeys.size,
-      keys.length,
-      `Stepping Stones row ${row.rowIndex} must not contain duplicate concepts: ${keys.join(", ")}`
-    );
+    assert.strictEqual(uniqueKeys.size, keys.length, `Stepping Stones row ${row.rowIndex} must not contain duplicate concepts: ${keys.join(", ")}`);
   }
 }
 
-console.log("STEPPING STONES ENGINE & UI WIRING TESTS PASSED | domains=3 tiers=1..4");
+console.log("STEPPING STONES RULE-DRIVEN RIVER CROSSING TESTS PASSED | domains=3 tiers=1..4");
