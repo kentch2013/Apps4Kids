@@ -375,3 +375,133 @@ test("10. E-set tie detection returns ambiguous", () => {
   assert.ok(lowConfNoAlts.candidates.includes("D2"));
   assert.ok(lowConfNoAlts.candidates.includes("E2"));
 });
+
+// 11. Launcher Registration, HTML Shell & Script Load Order
+test("11. Launcher registration, HTML shell, setup controls, and script load order", () => {
+  const gamesManifest = loadJson("web-poc/games.manifest.json");
+  const memGame = gamesManifest.games.find((g) => g.id === "memory-match");
+  assert.ok(memGame, "games.manifest.json must register memory-match");
+  assert.strictEqual(memGame.name, "Memory Match");
+  assert.strictEqual(memGame.entry, "./games/memory-match/app.js");
+  assert.deepStrictEqual(memGame.supported_tiers, [1, 2, 3, 4]);
+
+  const html = fs.readFileSync(path.join(ROOT, "web-poc/index.html"), "utf8");
+  assert.ok(html.includes('id="memorySetupCard"'), "index.html must include #memorySetupCard");
+  assert.ok(html.includes('id="memoryPresetList"'), "index.html must include #memoryPresetList");
+  assert.ok(html.includes('id="memoryDeckList"'), "index.html must include #memoryDeckList");
+  assert.ok(html.includes('id="memoryChunkList"'), "index.html must include #memoryChunkList");
+  assert.ok(html.includes('id="memoryBoard"'), "index.html must include #memoryBoard");
+  assert.strictEqual(/\bstyle\s*=/i.test(html), false, "index.html must contain zero inline style= attributes");
+
+  const idxConcept = html.indexOf('./shared/concept-key.js');
+  const idxGrid = html.indexOf('./shared/coordinate-grid.js');
+  const idxEngine = html.indexOf('./games/memory-match/engine.js');
+  const idxMemApp = html.indexOf('./games/memory-match/app.js');
+  const idxHostApp = html.indexOf('./games/whack-a-mole/app.js');
+  assert.ok(idxConcept > 0 && idxGrid > idxConcept && idxEngine > idxGrid && idxMemApp > idxEngine && idxHostApp > idxMemApp,
+    "index.html must load concept-key.js -> coordinate-grid.js -> memory-match/engine.js -> memory-match/app.js before whack-a-mole/app.js");
+});
+
+// 12. Pure CSS 3D Card-Flip, 5-Column Grid & Highlight Classes
+test("12. Pure CSS 3D card-flip, 5-column responsive grid, and highlight classes", () => {
+  const css = fs.readFileSync(path.join(ROOT, "web-poc/styles.css"), "utf8");
+  assert.ok(/\.memory-grid\s*\{[^}]*grid-template-columns\s*:\s*repeat\(\s*5\s*,/s.test(css),
+    "styles.css .memory-grid must define a 5-column responsive CSS grid");
+  assert.ok(/\.memory-card\s*\{[^}]*perspective\s*:/s.test(css),
+    "styles.css .memory-card must define CSS perspective");
+  assert.ok(/\.memory-card-inner\s*\{[^}]*transform-style\s*:\s*preserve-3d/s.test(css),
+    "styles.css .memory-card-inner must define transform-style: preserve-3d");
+  assert.ok(/\.memory-card-face\s*\{[^}]*backface-visibility\s*:\s*hidden/s.test(css),
+    "styles.css .memory-card-face must define backface-visibility: hidden");
+  assert.ok(/rotateY\(\s*180deg\s*\)/.test(css),
+    "styles.css must define rotateY(180deg) 3D flip transform");
+  assert.ok(css.includes(".is-col-highlighted"), "styles.css must style .is-col-highlighted");
+  assert.ok(css.includes(".is-row-highlighted"), "styles.css must style .is-row-highlighted");
+  assert.ok(css.includes(".is-intersection"), "styles.css must style .is-intersection");
+  assert.ok(css.includes(".is-matched"), "styles.css must style .is-matched");
+});
+
+// 13. Memory Match Controller Plugin Contract, Highlight-Then-Flip & Tap Fallback
+test("13. Memory Match controller plugin contract, highlight-then-flip, and tap fallback", () => {
+  const appPath = path.join(ROOT, "web-poc/games/memory-match/app.js");
+  assert.ok(fs.existsSync(appPath), "Missing web-poc/games/memory-match/app.js");
+  const appSrc = fs.readFileSync(appPath, "utf8");
+  assert.ok(!/https?:\/\//i.test(appSrc), "memory-match/app.js must contain zero external URLs");
+  assert.ok(!/style\s*=\s*["'`]/i.test(appSrc), "memory-match/app.js must contain zero inline style= attributes");
+
+  const MemApp = require(appPath);
+  assert.strictEqual(MemApp.id, "memory-match");
+  assert.strictEqual(typeof MemApp.createController, "function");
+  assert.ok(MemApp.HIGHLIGHT_FLIP_DELAY_MS >= 250 && MemApp.HIGHLIGHT_FLIP_DELAY_MS <= 350,
+    "HIGHLIGHT_FLIP_DELAY_MS must be in 250-350ms range");
+
+  const scheduled = [];
+  const cleared = [];
+  let starEvents = [];
+  let winEvents = [];
+
+  const ctrl = MemApp.createController({
+    engineMod: Engine,
+    crittersMod: require(path.join(ROOT, "web-poc/shared/critters.js")),
+    boardEl: null,
+    dryRunBarEl: null,
+    renderStars: (filled, total) => starEvents.push({ filled, total }),
+    setMicIndicator: () => {},
+    playSfx: () => {},
+    onRoundWin: (filled, total, sfx) => winEvents.push({ filled, total, sfx }),
+    onStopCommand: () => {},
+    setTimeoutFn: (fn, ms) => {
+      const id = scheduled.length + 1;
+      scheduled.push({ id, fn, ms, ran: false });
+      return id;
+    },
+    clearTimeoutFn: (id) => cleared.push(id),
+  });
+
+  // Swappable plugin contract methods
+  assert.strictEqual(typeof ctrl.mount, "function");
+  assert.strictEqual(typeof ctrl.onVoiceResult, "function");
+  assert.strictEqual(typeof ctrl.getActiveGrammar, "function");
+  assert.strictEqual(typeof ctrl.unmount, "function");
+  assert.strictEqual(typeof ctrl.handleCardTap, "function");
+
+  ctrl.mount(null, {
+    gameId: "memory-match",
+    memoryOptions: { preset: "5x2", deckType: "critters", chunkId: "A-E", autoAdvanceChunk: true },
+  });
+  ctrl.startRound();
+
+  const grammar = ctrl.getActiveGrammar();
+  assert.ok(Array.isArray(grammar) && grammar.includes("a1") && grammar.includes("e2"),
+    "getActiveGrammar() must expose active coordinate tokens");
+
+  // 2-step voice highlight-then-flip ("A" -> "2" -> 300ms delay -> flip A2)
+  const step1 = ctrl.onVoiceResult({ text: "A", confidence: 0.95 });
+  assert.strictEqual(step1.action, "highlight_column");
+  assert.strictEqual(ctrl.getEngine().getState().highlightedColumn, "A");
+
+  const step2 = ctrl.onVoiceResult({ text: "2", confidence: 0.95 });
+  assert.strictEqual(step2.action, "highlight_and_pending_flip");
+  assert.strictEqual(step2.cardId, "A2");
+  assert.strictEqual(scheduled.length, 1);
+  assert.strictEqual(scheduled[0].ms, MemApp.HIGHLIGHT_FLIP_DELAY_MS);
+  assert.strictEqual(ctrl.getEngine().getState().cards.find((c) => c.id === "A2").status, "face_down");
+
+  // Execute scheduled flip timer
+  scheduled[0].fn();
+  assert.strictEqual(ctrl.getEngine().getState().cards.find((c) => c.id === "A2").status, "face_up");
+
+  // Tap-to-flip fallback on a matching partner card
+  const st = ctrl.getEngine().getState();
+  const a2 = st.cards.find((c) => c.id === "A2");
+  const partner = st.cards.find((c) => c.id !== "A2" && c.conceptKey === a2.conceptKey);
+  assert.ok(partner, "Every card must have a matching partner");
+  const tapRes = ctrl.handleCardTap(partner.id);
+  assert.strictEqual(tapRes.action, "pair_matched");
+  assert.strictEqual(st.matchesFound, 1);
+  assert.ok(starEvents.some((e) => e.filled === 1 && e.total === 5));
+
+  // Unmount cleanly clears timers and state
+  ctrl.unmount();
+  assert.strictEqual(ctrl.getEngine(), null);
+});
