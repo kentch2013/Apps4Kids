@@ -10,6 +10,10 @@ const resampler = require(path.join(ROOT, "web-poc", "spike-voice", "resampler.j
 const voiceMatcher = require(path.join(ROOT, "web-poc", "shared", "voice-matcher.js"));
 const coordinateGrid = require(path.join(ROOT, "web-poc", "shared", "coordinate-grid.js"));
 const memoryMatchEngine = require(path.join(ROOT, "web-poc", "games", "memory-match", "engine.js"));
+const hexBubbleEngine = require(path.join(ROOT, "web-poc", "shared", "hex-bubble-engine.js"));
+const factFamilyRules = require(path.join(ROOT, "web-poc", "shared", "fact-family-rules.js"));
+const factBubbleApp = require(path.join(ROOT, "web-poc", "games", "fact-bubble-shooter", "app.js"));
+const crittersMod = require(path.join(ROOT, "web-poc", "shared", "critters.js"));
 
 const VALID_CATEGORIES = new Set([
   "clean_hit",
@@ -486,14 +490,191 @@ function evaluateCoordinateFixtures() {
   };
 }
 
+const FACT_BUBBLE_EVAL_CASES = [
+  {
+    id: "fb-left-step",
+    category: "left",
+    startAimIndex: 3,
+    steps: [{ text: "left", expectAction: "aim", expectAimIndex: 2, expectHitEdge: false }],
+  },
+  {
+    id: "fb-left-clamp-edge",
+    category: "left",
+    startAimIndex: 0,
+    steps: [{ text: "left", expectAction: "aim", expectAimIndex: 0, expectHitEdge: true }],
+  },
+  {
+    id: "fb-right-step",
+    category: "right",
+    startAimIndex: 3,
+    steps: [{ text: "right", expectAction: "aim", expectAimIndex: 4, expectHitEdge: false }],
+  },
+  {
+    id: "fb-right-clamp-edge",
+    category: "right",
+    startAimIndex: 6,
+    steps: [{ text: "right", expectAction: "aim", expectAimIndex: 6, expectHitEdge: true }],
+  },
+  {
+    id: "fb-shoot-launch",
+    category: "shoot",
+    startAimIndex: 3,
+    steps: [{ text: "shoot", expectAction: "shoot", expectLocked: true }],
+  },
+  {
+    id: "fb-fire-launch",
+    category: "fire",
+    startAimIndex: 3,
+    steps: [{ text: "fire", expectAction: "shoot", expectLocked: true }],
+  },
+  {
+    id: "fb-trailing-phrase-left-shoot",
+    category: "shoot",
+    startAimIndex: 3,
+    steps: [
+      { text: "go left", expectAction: "aim", expectAimIndex: 2 },
+      { text: "now shoot", expectAction: "shoot", expectLocked: true },
+    ],
+  },
+  {
+    id: "fb-rapid-burst-cooldown",
+    category: "cooldown",
+    startAimIndex: 3,
+    steps: [
+      { text: "shoot", expectAction: "shoot", expectLocked: true },
+      { text: "fire", expectAction: "ignore", expectReason: "flight_locked" },
+      { text: "left", expectAction: "ignore", expectReason: "flight_locked" },
+      { text: "right", expectAction: "ignore", expectReason: "flight_locked" },
+      { flushCooldown: true, text: "fire", expectAction: "shoot", expectLocked: true },
+    ],
+  },
+  {
+    id: "fb-noise-unk-rejected",
+    category: "noise",
+    startAimIndex: 3,
+    steps: [
+      { text: "[unk]", expectAction: "ignore" },
+      { text: "banana", expectAction: "ignore" },
+      { text: "", expectAction: "ignore" },
+      { text: "blue four", expectAction: "ignore" },
+    ],
+  },
+  {
+    id: "fb-stop-command",
+    category: "noise",
+    startAimIndex: 3,
+    steps: [{ text: "stop", expectAction: "stop" }],
+  },
+];
+
+function evaluateFactBubbleFixtures() {
+  const failures = [];
+  const coveredCategories = new Set();
+  let passedCases = 0;
+
+  for (const tc of FACT_BUBBLE_EVAL_CASES) {
+    coveredCategories.add(tc.category);
+    const scheduled = [];
+    const ctrl = factBubbleApp.createController({
+      hexEngine: hexBubbleEngine,
+      rulesMod: factFamilyRules,
+      crittersMod: crittersMod,
+      playSfx: () => {},
+      onRoundWin: () => {},
+      onStopCommand: () => {},
+      setTimeoutFn: (fn, ms) => {
+        const id = scheduled.length + 1;
+        scheduled.push({ id, fn, ms, cleared: false });
+        return id;
+      },
+      clearTimeoutFn: (id) => {
+        const entry = scheduled.find((s) => s.id === id);
+        if (entry) entry.cleared = true;
+      },
+    });
+
+    ctrl.mount(null, {
+      gameId: "fact-bubble-shooter",
+      bubbleOptions: { mode: "clear", rangePreset: "1-8" },
+    });
+    const st = ctrl.getState();
+    if (typeof tc.startAimIndex === "number") {
+      st.aimIndex = tc.startAimIndex;
+    }
+
+    let caseOk = true;
+    let failReason = null;
+
+    for (const step of tc.steps) {
+      if (!caseOk) break;
+      if (step.flushCooldown) {
+        const lockTimer = scheduled.find((s) => !s.cleared && s.ms === factBubbleApp.FLIGHT_LOCK_MS);
+        if (lockTimer) {
+          lockTimer.cleared = true;
+          lockTimer.fn();
+        }
+      }
+      const res = ctrl.onVoiceResult({ text: step.text, isFinal: true });
+      if (step.expectAction && res.action !== step.expectAction) {
+        caseOk = false;
+        failReason = `Input "${step.text}": expected action=${step.expectAction}, got ${res.action}`;
+        break;
+      }
+      if (step.expectReason && res.reason !== step.expectReason) {
+        caseOk = false;
+        failReason = `Input "${step.text}": expected reason=${step.expectReason}, got ${res.reason}`;
+        break;
+      }
+      if (typeof step.expectAimIndex === "number" && res.aimIndex !== step.expectAimIndex) {
+        caseOk = false;
+        failReason = `Input "${step.text}": expected aimIndex=${step.expectAimIndex}, got ${res.aimIndex}`;
+        break;
+      }
+      if (typeof step.expectHitEdge === "boolean" && Boolean(res.hitEdge) !== step.expectHitEdge) {
+        caseOk = false;
+        failReason = `Input "${step.text}": expected hitEdge=${step.expectHitEdge}, got ${res.hitEdge}`;
+        break;
+      }
+      if (typeof step.expectLocked === "boolean" && ctrl.isFlightLocked() !== step.expectLocked) {
+        caseOk = false;
+        failReason = `Input "${step.text}": expected flightLocked=${step.expectLocked}, got ${ctrl.isFlightLocked()}`;
+        break;
+      }
+    }
+
+    ctrl.unmount();
+
+    if (caseOk) {
+      passedCases++;
+    } else {
+      failures.push({ id: tc.id, category: tc.category, error: failReason });
+    }
+  }
+
+  return {
+    passed: failures.length === 0,
+    totalCases: FACT_BUBBLE_EVAL_CASES.length,
+    passedCases,
+    coveredCategories: Array.from(coveredCategories),
+    failures,
+  };
+}
+
 function main() {
   const jsonMode = process.argv.includes("--json");
   const summary = evaluateFixtures();
   const coordSummary = evaluateCoordinateFixtures();
-  const allPassed = summary.passed && coordSummary.passed;
+  const bubbleSummary = evaluateFactBubbleFixtures();
+  const allPassed = summary.passed && coordSummary.passed && bubbleSummary.passed;
 
   if (jsonMode) {
-    console.log(JSON.stringify({ ...summary, coordinateEval: coordSummary, passed: allPassed }, null, 2));
+    console.log(
+      JSON.stringify(
+        { ...summary, coordinateEval: coordSummary, factBubbleEval: bubbleSummary, passed: allPassed },
+        null,
+        2
+      )
+    );
   } else {
     const status = allPassed ? "VOICE EVAL PASSED" : "VOICE EVAL FAILED";
     console.log(
@@ -504,6 +685,9 @@ function main() {
     }
     console.log(
       `  - coordinate-grid: ${coordSummary.passedCases}/${coordSummary.totalCases} passed (chunks=${coordSummary.coveredChunks.join(",")})`
+    );
+    console.log(
+      `  - fact-bubble-commands: ${bubbleSummary.passedCases}/${bubbleSummary.totalCases} passed (categories=${bubbleSummary.coveredCategories.join(",")})`
     );
     if (summary.failures.length > 0) {
       console.error("Per-fixture failures:");
@@ -519,6 +703,12 @@ function main() {
         console.error(`  * ${fail.id} [${fail.chunkId}]: ${fail.error}`);
       }
     }
+    if (bubbleSummary.failures.length > 0) {
+      console.error("Fact Bubbles voice-eval failures:");
+      for (const fail of bubbleSummary.failures) {
+        console.error(`  * ${fail.id} [${fail.category}]: ${fail.error}`);
+      }
+    }
   }
 
   process.exit(allPassed ? 0 : 1);
@@ -532,8 +722,10 @@ module.exports = {
   VALID_CATEGORIES,
   DEFAULT_THRESHOLDS,
   COORDINATE_EVAL_CASES,
+  FACT_BUBBLE_EVAL_CASES,
   parseWavPcm16,
   loadVerticalSliceItems,
   evaluateFixtures,
   evaluateCoordinateFixtures,
+  evaluateFactBubbleFixtures,
 };

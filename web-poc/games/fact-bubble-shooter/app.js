@@ -20,12 +20,100 @@
   const id = "fact-bubble-shooter";
   const VOICE_GRAMMAR = Object.freeze(["left", "right", "shoot", "fire", "[unk]"]);
   const FLIGHT_LOCK_MS = 450;
+  const EQUATION_BANNER_MS = 1600;
   const CELL_PX = 44;
   const BOARD_PAD_X = 16;
   const BOARD_PAD_Y = 12;
   const LAUNCHER_EXTRA_Y = 58;
   const DEFAULT_MASCOT_SPECIES = "frog";
   const DEFAULT_CRITTER_PREFIX = "../assets/visuals/critters/";
+  const CHEERING_CRITTERS = Object.freeze(["frog", "bunny", "panda"]);
+  const BEST_SCORE_STORAGE_KEY = "apps4kids_fact_bubble_best_v1";
+
+  function formatEquationBanner(matchGroups) {
+    if (!Array.isArray(matchGroups) || matchGroups.length === 0) return "";
+    const seen = new Set();
+    const out = [];
+    for (let i = 0; i < matchGroups.length; i += 1) {
+      const g = matchGroups[i];
+      const eq = g && typeof g.equation === "string" ? g.equation.trim() : "";
+      if (eq && !seen.has(eq)) {
+        seen.add(eq);
+        out.push(eq);
+      }
+    }
+    return out.join(" \u00b7 ");
+  }
+
+  function readStoredBestScore(mode) {
+    try {
+      if (typeof localStorage === "undefined") return 0;
+      const raw = localStorage.getItem(BEST_SCORE_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      const val = Number(parsed && parsed[mode]);
+      return Number.isFinite(val) && val > 0 ? val : 0;
+    } catch (_err) {
+      return 0;
+    }
+  }
+
+  function writeStoredBestScore(mode, score) {
+    try {
+      if (typeof localStorage === "undefined") return;
+      const raw = localStorage.getItem(BEST_SCORE_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      const prev = Number(parsed && parsed[mode]) || 0;
+      if (score > prev) {
+        parsed[mode] = score;
+        localStorage.setItem(BEST_SCORE_STORAGE_KEY, JSON.stringify(parsed));
+      }
+    } catch (_err) {
+      // Ignore storage failures in private/offline contexts
+    }
+  }
+
+  function buildRoundSummary(st, previousBestScore) {
+    const mode = st && st.mode === "endless" ? "endless" : "clear";
+    const status = st && st.status === "won" ? "won" : "lost";
+    const families = Number(st && st.familiesPopped) || 0;
+    const score = Number(st && st.score) || 0;
+    const prevBest = Number(previousBestScore) || 0;
+    const bestScore = Math.max(prevBest, score);
+    if (mode === "clear" && status === "won") {
+      return {
+        mode: mode,
+        status: status,
+        headline: "Board Cleared!",
+        detail:
+          families +
+          (families === 1 ? " fact family popped" : " fact families popped") +
+          " \u00b7 Score " +
+          score +
+          " \u00b7 Best " +
+          bestScore,
+        familiesPopped: families,
+        score: score,
+        bestScore: bestScore,
+        cheeringCritters: CHEERING_CRITTERS.slice(),
+      };
+    }
+    return {
+      mode: mode,
+      status: status,
+      headline: mode === "endless" ? "Great Math Run!" : "Nice Try!",
+      detail:
+        "Families Popped: " +
+        families +
+        " \u00b7 Score: " +
+        score +
+        " \u00b7 Best: " +
+        bestScore,
+      familiesPopped: families,
+      score: score,
+      bestScore: bestScore,
+      cheeringCritters: CHEERING_CRITTERS.slice(),
+    };
+  }
 
   function normalizeText(raw) {
     return String(raw || "")
@@ -85,6 +173,10 @@
     let flightLocked = false;
     let flightLockTimer = null;
     let roundEndTimer = null;
+    let equationBannerTimer = null;
+    let activeEquationBanner = "";
+    let animatingPopCells = [];
+    let animatingDropCells = [];
     let lastShotSummary = null;
 
     function clearTimers() {
@@ -96,7 +188,14 @@
         clearTimeoutFn(roundEndTimer);
         roundEndTimer = null;
       }
+      if (equationBannerTimer !== null) {
+        clearTimeoutFn(equationBannerTimer);
+        equationBannerTimer = null;
+      }
       flightLocked = false;
+      activeEquationBanner = "";
+      animatingPopCells = [];
+      animatingDropCells = [];
     }
 
     function getRangeConfig() {
@@ -193,12 +292,7 @@
       const svgHeight = Math.round(
         BOARD_PAD_Y + launcherOrigin.y * CELL_PX + LAUNCHER_EXTRA_Y
       );
-      const trajectory = hexEngine.computeTrajectory(
-        state.grid,
-        state.aimIndex,
-        state.rowParityOffset,
-        { maxRows: state.maxRows }
-      );
+      const trajectory = hexEngine.computeTrajectory(state);
 
       boardEl.innerHTML = "";
 
@@ -217,6 +311,14 @@
       hud.appendChild(rangePill);
       hud.appendChild(famPill);
       boardEl.appendChild(hud);
+
+      const eqBanner = doc.createElement("div");
+      eqBanner.className = "bubble-equation-banner";
+      eqBanner.setAttribute("role", "status");
+      eqBanner.setAttribute("aria-live", "polite");
+      eqBanner.hidden = !activeEquationBanner;
+      eqBanner.textContent = activeEquationBanner;
+      boardEl.appendChild(eqBanner);
 
       const stageWrap = doc.createElement("div");
       stageWrap.className = "bubble-stage-wrap";
@@ -299,6 +401,58 @@
               "</text></g>"
           );
         }
+      }
+
+      for (let i = 0; i < animatingPopCells.length; i += 1) {
+        const pc = animatingPopCells[i];
+        const center = hexEngine.cellCenter(pc.row, pc.col, state.rowParityOffset);
+        const cx = toSvgX(center.x);
+        const cy = toSvgY(center.y);
+        svgParts.push(
+          '<g class="bubble-cell bubble-cell-popping" data-row="' +
+            pc.row +
+            '" data-col="' +
+            pc.col +
+            '"><circle class="bubble-circle bubble-circle-popping" cx="' +
+            cx +
+            '" cy="' +
+            cy +
+            '" r="' +
+            bubbleRadiusPx +
+            '" /><text class="bubble-label" x="' +
+            cx +
+            '" y="' +
+            cy +
+            '">' +
+            escapeXml(pc.value != null ? pc.value : "") +
+            "</text></g>"
+        );
+      }
+
+      for (let i = 0; i < animatingDropCells.length; i += 1) {
+        const dc = animatingDropCells[i];
+        const center = hexEngine.cellCenter(dc.row, dc.col, state.rowParityOffset);
+        const cx = toSvgX(center.x);
+        const cy = toSvgY(center.y);
+        svgParts.push(
+          '<g class="bubble-cell bubble-cell-dropping" data-row="' +
+            dc.row +
+            '" data-col="' +
+            dc.col +
+            '"><circle class="bubble-circle bubble-circle-dropping" cx="' +
+            cx +
+            '" cy="' +
+            cy +
+            '" r="' +
+            bubbleRadiusPx +
+            '" /><text class="bubble-label" x="' +
+            cx +
+            '" y="' +
+            cy +
+            '">' +
+            escapeXml(dc.value != null ? dc.value : "") +
+            "</text></g>"
+        );
       }
 
       const lx = toSvgX(launcherOrigin.x);
@@ -384,13 +538,15 @@
       }
       if (cmd === "left" || cmd === "right") {
         const res = hexEngine.stepAim(state, cmd);
-        playSfx(res.clamped ? "duck_down" : "pop_up");
+        const hitEdge = Boolean(res.hitEdge || res.clamped);
+        playSfx(hitEdge ? "bubble_edge_bump" : "bubble_aim_tick");
         renderBoard();
-        return { action: "aim", direction: cmd, aimIndex: res.aimIndex, clamped: res.clamped };
+        return { action: "aim", direction: cmd, aimIndex: res.aimIndex, clamped: hitEdge, hitEdge: hitEdge };
       }
       if (cmd === "shoot") {
         const range = getRangeConfig();
         flightLocked = true;
+        playSfx("bubble_launch");
         const shotRes = hexEngine.fireBubble(state, {
           matchRule: function (grid, placedCell, ctx) {
             return rulesMod.findFactSentenceMatches(grid, placedCell, {
@@ -409,10 +565,26 @@
           },
         });
         lastShotSummary = shotRes;
+        animatingPopCells = Array.isArray(shotRes.matchedCells) ? shotRes.matchedCells.slice() : [];
+        animatingDropCells = Array.isArray(shotRes.droppedCells) ? shotRes.droppedCells.slice() : [];
+
         if (shotRes.matchedCells && shotRes.matchedCells.length > 0) {
-          playSfx("bop");
-        } else {
-          playSfx("pop_up");
+          playSfx("bubble_pop_cheer");
+          const bannerText = formatEquationBanner(shotRes.matchGroups);
+          if (bannerText) {
+            activeEquationBanner = bannerText;
+            if (equationBannerTimer !== null) {
+              clearTimeoutFn(equationBannerTimer);
+            }
+            equationBannerTimer = setTimeoutFn(function () {
+              equationBannerTimer = null;
+              activeEquationBanner = "";
+              renderBoard();
+            }, EQUATION_BANNER_MS);
+          }
+        }
+        if (shotRes.droppedCells && shotRes.droppedCells.length > 0) {
+          playSfx("bubble_cascade_drop");
         }
         renderBoard();
 
@@ -422,15 +594,21 @@
         flightLockTimer = setTimeoutFn(function () {
           flightLockTimer = null;
           flightLocked = false;
+          animatingPopCells = [];
+          animatingDropCells = [];
           renderBoard();
         }, FLIGHT_LOCK_MS);
 
         if (state.status === "won" || state.status === "lost") {
           const finalStatus = state.status;
           const starsEarned = finalStatus === "won" ? 5 : Math.min(5, Math.max(1, state.familiesPopped));
+          const prevBest = readStoredBestScore(state.mode);
+          const roundSummary = buildRoundSummary(state, prevBest);
+          writeStoredBestScore(state.mode, roundSummary.bestScore);
+          const winSfx = finalStatus === "won" ? "bubble_board_clear" : "bubble_pop_cheer";
           roundEndTimer = setTimeoutFn(function () {
             roundEndTimer = null;
-            onRoundWin(starsEarned, 5, finalStatus === "won" ? "round_win" : "bop");
+            onRoundWin(starsEarned, 5, winSfx, roundSummary);
           }, FLIGHT_LOCK_MS);
         }
 
@@ -463,6 +641,9 @@
           getActiveGrammar: getActiveGrammar,
           isFlightLocked: function () {
             return flightLocked;
+          },
+          getEquationBanner: function () {
+            return activeEquationBanner;
           },
         };
       }
@@ -549,6 +730,9 @@
       isFlightLocked: function () {
         return flightLocked;
       },
+      getEquationBanner: function () {
+        return activeEquationBanner;
+      },
       unmount: unmount,
       reset: unmount,
     };
@@ -558,7 +742,11 @@
     id: id,
     VOICE_GRAMMAR: VOICE_GRAMMAR,
     FLIGHT_LOCK_MS: FLIGHT_LOCK_MS,
+    EQUATION_BANNER_MS: EQUATION_BANNER_MS,
+    CHEERING_CRITTERS: CHEERING_CRITTERS,
     parseVoiceCommand: parseVoiceCommand,
+    formatEquationBanner: formatEquationBanner,
+    buildRoundSummary: buildRoundSummary,
     createController: createController,
   };
 });
