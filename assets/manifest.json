@@ -110,6 +110,48 @@
       "duration_ms": 750,
       "non_verbal": true,
       "description": "Upbeat celebratory river-crossing fanfare on reaching the far bank"
+    },
+    "mem_col_lock": {
+      "path": "assets/audio/sfx/mem_col_lock.wav",
+      "format": "wav",
+      "duration_ms": 120,
+      "non_verbal": true,
+      "description": "Crisp wooden marimba tap confirming column letter highlight"
+    },
+    "mem_row_lock": {
+      "path": "assets/audio/sfx/mem_row_lock.wav",
+      "format": "wav",
+      "duration_ms": 140,
+      "non_verbal": true,
+      "description": "Warm ascending marimba tap confirming row number highlight"
+    },
+    "mem_card_flip": {
+      "path": "assets/audio/sfx/mem_card_flip.wav",
+      "format": "wav",
+      "duration_ms": 180,
+      "non_verbal": true,
+      "description": "Playful rising whoosh-pop cue when a card flips face-up"
+    },
+    "mem_pair_match": {
+      "path": "assets/audio/sfx/mem_pair_match.wav",
+      "format": "wav",
+      "duration_ms": 420,
+      "non_verbal": true,
+      "description": "Bright major-fifth two-note cheer when two cards match"
+    },
+    "mem_mismatch": {
+      "path": "assets/audio/sfx/mem_mismatch.wav",
+      "format": "wav",
+      "duration_ms": 220,
+      "non_verbal": true,
+      "description": "Soft gentle descending boop when two flipped cards do not match"
+    },
+    "mem_round_win": {
+      "path": "assets/audio/sfx/mem_round_win.wav",
+      "format": "wav",
+      "duration_ms": 820,
+      "non_verbal": true,
+      "description": "Upbeat celebratory five-note fanfare when all pairs are matched"
     }
   },
   "prompts": {

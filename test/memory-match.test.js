@@ -505,3 +505,192 @@ test("13. Memory Match controller plugin contract, highlight-then-flip, and tap 
   ctrl.unmount();
   assert.strictEqual(ctrl.getEngine(), null);
 });
+
+// 14. E-Set Disambiguation Prompt UX, Row-First Tie Detection & CSS Pulse
+test("14. E-set disambiguation prompt UX, row-first tie detection, and CSS pulse", () => {
+  const css = fs.readFileSync(path.join(ROOT, "web-poc/styles.css"), "utf8");
+  assert.ok(css.includes(".is-disambiguate"), "styles.css must style .is-disambiguate");
+  assert.ok(css.includes("@keyframes memoryDisambiguatePulse"), "styles.css must define memoryDisambiguatePulse keyframes");
+  assert.ok(css.includes(".memory-disambiguate-banner"), "styles.css must style .memory-disambiguate-banner");
+  assert.ok(/\.memory-disambiguate-banner\[hidden\]\s*\{[^}]*display\s*:\s*none/s.test(css),
+    "styles.css must hide .memory-disambiguate-banner[hidden] to prevent [hidden] leaks");
+
+  const MemApp = require(path.join(ROOT, "web-poc/games/memory-match/app.js"));
+  assert.strictEqual(typeof MemApp.formatDisambiguatePrompt, "function");
+  assert.strictEqual(MemApp.formatDisambiguatePrompt(["B2", "D2"]), "B2 or D2?");
+  assert.strictEqual(MemApp.formatDisambiguatePrompt(["B2", "C2", "D2"]), "B2, C2, or D2?");
+
+  const scheduled = [];
+  const sfxLog = [];
+  const ctrl = MemApp.createController({
+    engineMod: Engine,
+    crittersMod: require(path.join(ROOT, "web-poc/shared/critters.js")),
+    boardEl: null,
+    dryRunBarEl: null,
+    renderStars: () => {},
+    playSfx: (k) => sfxLog.push(k),
+    onRoundWin: () => {},
+    onStopCommand: () => {},
+    setTimeoutFn: (fn, ms) => {
+      scheduled.push({ fn, ms });
+      return scheduled.length;
+    },
+    clearTimeoutFn: () => {},
+  });
+
+  ctrl.mount(null, {
+    gameId: "memory-match",
+    memoryOptions: { preset: "5x2", deckType: "critters", chunkId: "A-E", autoAdvanceChunk: true },
+  });
+  ctrl.startRound();
+
+  // Combined low-confidence E-set tie triggers disambiguation candidates + prompt text
+  const ambRes = ctrl.onVoiceResult({
+    transcript: "B2",
+    confidence: 0.72,
+    alternatives: [
+      { text: "B2", confidence: 0.72 },
+      { text: "D2", confidence: 0.68 },
+    ],
+  });
+  assert.strictEqual(ambRes.action, "ambiguous");
+  assert.ok(Array.isArray(ambRes.candidates) && ambRes.candidates.includes("B2") && ambRes.candidates.includes("D2"));
+  assert.ok(typeof ambRes.promptText === "string" && ambRes.promptText.includes("B2") && ambRes.promptText.includes("?"));
+  assert.deepStrictEqual(ctrl.getDisambiguateCandidates(), ambRes.candidates);
+
+  // Tap resolves disambiguation cleanly and clears candidates
+  const tapRes = ctrl.handleCardTap("B2");
+  assert.strictEqual(tapRes.action, "flipped_first");
+  assert.deepStrictEqual(ctrl.getDisambiguateCandidates(), []);
+
+  // Row-first 2-step E-set tie ("2" -> low-confidence "C") also returns ambiguous
+  const rowStep = ctrl.onVoiceResult({ text: "2", confidence: 0.95 });
+  assert.strictEqual(rowStep.action, "highlight_row");
+  const rowFirstTie = ctrl.onVoiceResult({ text: "C", confidence: 0.45 });
+  assert.strictEqual(rowFirstTie.action, "ambiguous");
+  assert.strictEqual(rowFirstTie.reason, "e_set_tie");
+  assert.strictEqual(rowFirstTie.row, 2);
+  assert.ok(rowFirstTie.candidates.includes("C2") && rowFirstTie.candidates.includes("D2"));
+
+  ctrl.unmount();
+});
+
+// 15. Offline Memory Match SFX Assets, Attribution & Curriculum Audio Announcement
+test("15. Offline Memory Match SFX assets, attribution, and curriculum item audio announcement", () => {
+  const REQUIRED_MEM_SFX = [
+    "mem_col_lock",
+    "mem_row_lock",
+    "mem_card_flip",
+    "mem_pair_match",
+    "mem_mismatch",
+    "mem_round_win",
+  ];
+
+  const manifest = loadJson("assets/manifest.json");
+  const attribution = loadJson("assets/ATTRIBUTION.json");
+  const attrByPath = new Map((attribution.assets || []).map((a) => [a.path, a]));
+
+  for (const key of REQUIRED_MEM_SFX) {
+    const entry = manifest.sfx && manifest.sfx[key];
+    assert.ok(entry && entry.path, `assets/manifest.json missing sfx.${key}`);
+    const abs = path.join(ROOT, entry.path);
+    assert.ok(fs.existsSync(abs), `Missing SFX WAV file: ${entry.path}`);
+    assert.ok(fs.statSync(abs).size > 44, `SFX WAV file too small: ${entry.path}`);
+    const attr = attrByPath.get(entry.path);
+    assert.ok(attr, `assets/ATTRIBUTION.json missing entry for ${entry.path}`);
+    assert.strictEqual(attr.creation_method, "procedural_pcm_synthesis");
+    assert.strictEqual(attr.commercial_terms_verified, true);
+  }
+
+  // Host app.js passes playPromptSequence to MemoryMatchApp.createController
+  const hostAppSrc = fs.readFileSync(path.join(ROOT, "web-poc/games/whack-a-mole/app.js"), "utf8");
+  const memCtrlBlock = hostAppSrc.slice(
+    hostAppSrc.indexOf("function ensureMemoryMatchController"),
+    hostAppSrc.indexOf("function ensureSteppingStonesController")
+  );
+  assert.ok(
+    memCtrlBlock.includes("playPromptSequence: playPromptSequence"),
+    "ensureMemoryMatchController must pass playPromptSequence to MemoryMatchApp.createController"
+  );
+
+  // Verify dedicated SFX & revealed item curriculum audio announcement
+  const MemApp = require(path.join(ROOT, "web-poc/games/memory-match/app.js"));
+  const colorDomain = loadJson("preschool-curriculum/core/05_colors_measurement.json");
+  const sfxPlayed = [];
+  const promptsPlayed = [];
+  const winEvents = [];
+  const scheduled = [];
+
+  const ctrl = MemApp.createController({
+    engineMod: Engine,
+    crittersMod: require(path.join(ROOT, "web-poc/shared/critters.js")),
+    boardEl: null,
+    dryRunBarEl: null,
+    getAssetsManifest: () => manifest,
+    renderStars: () => {},
+    playSfx: (k) => sfxPlayed.push(k),
+    playPromptSequence: (seq) => promptsPlayed.push(seq),
+    onRoundWin: (filled, total, sfx) => winEvents.push({ filled, total, sfx }),
+    onStopCommand: () => {},
+    setTimeoutFn: (fn, ms) => {
+      scheduled.push({ fn, ms });
+      return scheduled.length;
+    },
+    clearTimeoutFn: () => {},
+  });
+
+  ctrl.mount(null, {
+    gameId: "memory-match",
+    curriculumItems: colorDomain.items,
+    memoryOptions: { preset: "5x2", deckType: "colors", chunkId: "A-E", autoAdvanceChunk: true },
+  });
+  ctrl.startRound();
+
+  ctrl.onVoiceResult({ text: "A", confidence: 0.95 });
+  assert.ok(sfxPlayed.includes("mem_col_lock"), "Column highlight must play mem_col_lock");
+
+  ctrl.onVoiceResult({ text: "1", confidence: 0.95 });
+  assert.ok(sfxPlayed.includes("mem_row_lock"), "Row lock-in must play mem_row_lock");
+  scheduled.shift().fn();
+  assert.ok(sfxPlayed.includes("mem_card_flip"), "First card flip must play mem_card_flip");
+
+  const st = ctrl.getEngine().getState();
+  const a1 = st.cards.find((c) => c.id === "A1");
+  assert.ok(
+    promptsPlayed.some((seq) => Array.isArray(seq) && seq.includes("item:" + a1.itemId)),
+    "Flipping a curriculum card must announce its offline item audio via playPromptSequence"
+  );
+
+  // Flip a non-matching card -> mem_mismatch
+  const nonPartner = st.cards.find((c) => c.id !== "A1" && c.conceptKey !== a1.conceptKey);
+  ctrl.handleCardTap(nonPartner.id);
+  assert.ok(sfxPlayed.includes("mem_mismatch"), "Mismatch must play mem_mismatch");
+  scheduled.shift().fn();
+
+  // Match all pairs -> mem_pair_match + mem_round_win
+  const remainingByConcept = new Map();
+  for (const c of st.cards) {
+    if (!remainingByConcept.has(c.conceptKey)) remainingByConcept.set(c.conceptKey, []);
+    remainingByConcept.get(c.conceptKey).push(c.id);
+  }
+  for (const pairIds of remainingByConcept.values()) {
+    ctrl.handleCardTap(pairIds[0]);
+    ctrl.handleCardTap(pairIds[1]);
+  }
+  assert.ok(sfxPlayed.includes("mem_pair_match"), "Pair match must play mem_pair_match");
+  assert.ok(winEvents.some((e) => e.sfx === "mem_round_win"), "Round win must pass mem_round_win SFX");
+  ctrl.unmount();
+});
+
+// 16. Deterministic Offline Coordinate Voice Eval Fixtures (scripts/eval-voice.js)
+test("16. Offline coordinate voice-eval fixtures cover E-set, all 5 chunks, 2-step, homophones, and pruning", () => {
+  const evalVoice = require(path.join(ROOT, "scripts/eval-voice.js"));
+  assert.strictEqual(typeof evalVoice.evaluateCoordinateFixtures, "function");
+  const summary = evalVoice.evaluateCoordinateFixtures();
+  assert.strictEqual(summary.passed, true, "evaluateCoordinateFixtures() must pass all cases: " + JSON.stringify(summary.failures));
+  assert.ok(summary.totalCases >= 16, "Expected at least 16 coordinate voice-eval cases");
+  assert.strictEqual(summary.failures.length, 0);
+  for (const chunkId of ["A-E", "F-J", "K-O", "P-T", "V-Z"]) {
+    assert.ok(summary.coveredChunks.includes(chunkId), `Coordinate eval must cover chunk ${chunkId}`);
+  }
+});

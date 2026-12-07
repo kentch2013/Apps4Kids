@@ -8,6 +8,8 @@ const ROOT = path.resolve(__dirname, "..");
 const calibration = require(path.join(ROOT, "web-poc", "spike-voice", "calibration.js"));
 const resampler = require(path.join(ROOT, "web-poc", "spike-voice", "resampler.js"));
 const voiceMatcher = require(path.join(ROOT, "web-poc", "shared", "voice-matcher.js"));
+const coordinateGrid = require(path.join(ROOT, "web-poc", "shared", "coordinate-grid.js"));
+const memoryMatchEngine = require(path.join(ROOT, "web-poc", "games", "memory-match", "engine.js"));
 
 const VALID_CATEGORIES = new Set([
   "clean_hit",
@@ -246,20 +248,263 @@ function evaluateFixtures(options) {
   };
 }
 
+const COORDINATE_EVAL_CASES = [
+  // A-E: E-set tie detection (combined + alternatives + low confidence)
+  {
+    id: "coord-ae-eset-tie-alt",
+    chunkId: "A-E",
+    preset: "5x2",
+    steps: [
+      {
+        input: {
+          transcript: "B2",
+          confidence: 0.72,
+          alternatives: [
+            { text: "B2", confidence: 0.72 },
+            { text: "D2", confidence: 0.67 },
+          ],
+        },
+        expectAction: "ambiguous",
+        expectReason: "e_set_tie",
+        expectCandidatesInclude: ["B2", "D2"],
+      },
+    ],
+  },
+  {
+    id: "coord-ae-eset-tie-lowconf",
+    chunkId: "A-E",
+    preset: "5x2",
+    steps: [
+      {
+        input: { transcript: "C2", confidence: 0.45 },
+        expectAction: "ambiguous",
+        expectReason: "e_set_tie",
+        expectCandidatesInclude: ["B2", "C2", "D2", "E2"],
+      },
+    ],
+  },
+  {
+    id: "coord-ae-eset-rowfirst-tie",
+    chunkId: "A-E",
+    preset: "5x2",
+    steps: [
+      { input: { transcript: "2", confidence: 0.95 }, expectAction: "highlight_row" },
+      {
+        input: { transcript: "E", confidence: 0.5 },
+        expectAction: "ambiguous",
+        expectReason: "e_set_tie",
+        expectCandidatesInclude: ["E2", "B2"],
+      },
+    ],
+  },
+  {
+    id: "coord-ae-eset-row-parity",
+    chunkId: "A-E",
+    preset: "5x2",
+    matchedBefore: ["C2", "D2", "E2"],
+    steps: [
+      {
+        input: { transcript: "B2", confidence: 0.45 },
+        expectAction: "highlight_and_pending_flip",
+        expectCardId: "B2",
+      },
+    ],
+  },
+  // A-E: 2-step "A" -> "2" & homophone aliases (bee/see/dee/ee)
+  {
+    id: "coord-ae-2step-a2",
+    chunkId: "A-E",
+    preset: "5x2",
+    steps: [
+      { input: { transcript: "A", confidence: 0.95 }, expectAction: "highlight_column" },
+      { input: { transcript: "2", confidence: 0.95 }, expectAction: "highlight_and_pending_flip", expectCardId: "A2" },
+    ],
+  },
+  {
+    id: "coord-ae-homophone-bee",
+    chunkId: "A-E",
+    preset: "5x2",
+    steps: [{ input: { transcript: "bee two", confidence: 0.92 }, expectAction: "highlight_and_pending_flip", expectCardId: "B2" }],
+  },
+  {
+    id: "coord-ae-homophone-see",
+    chunkId: "A-E",
+    preset: "5x2",
+    steps: [{ input: { transcript: "see one", confidence: 0.92 }, expectAction: "highlight_and_pending_flip", expectCardId: "C1" }],
+  },
+  {
+    id: "coord-ae-homophone-dee",
+    chunkId: "A-E",
+    preset: "5x2",
+    steps: [{ input: { transcript: "dee two", confidence: 0.92 }, expectAction: "highlight_and_pending_flip", expectCardId: "D2" }],
+  },
+  {
+    id: "coord-ae-homophone-ee",
+    chunkId: "A-E",
+    preset: "5x2",
+    steps: [{ input: { transcript: "ee one", confidence: 0.92 }, expectAction: "highlight_and_pending_flip", expectCardId: "E1" }],
+  },
+  // Active-cell pruning after matches
+  {
+    id: "coord-ae-active-pruning",
+    chunkId: "A-E",
+    preset: "5x2",
+    matchedBefore: ["A1"],
+    expectPrunedFromGrammar: ["a1"],
+    steps: [{ input: { transcript: "A1", confidence: 0.98 }, expectAction: "ignored", expectReason: "cell_unavailable" }],
+  },
+  // F-J chunk
+  {
+    id: "coord-fj-2step",
+    chunkId: "F-J",
+    preset: "5x2",
+    steps: [
+      { input: { transcript: "F", confidence: 0.95 }, expectAction: "highlight_column" },
+      { input: { transcript: "1", confidence: 0.95 }, expectAction: "highlight_and_pending_flip", expectCardId: "F1" },
+    ],
+  },
+  {
+    id: "coord-fj-homophone-jay",
+    chunkId: "F-J",
+    preset: "5x2",
+    steps: [{ input: { transcript: "jay two", confidence: 0.93 }, expectAction: "highlight_and_pending_flip", expectCardId: "J2" }],
+  },
+  // K-O chunk
+  {
+    id: "coord-ko-homophone-kay",
+    chunkId: "K-O",
+    preset: "5x2",
+    steps: [{ input: { transcript: "kay two", confidence: 0.94 }, expectAction: "highlight_and_pending_flip", expectCardId: "K2" }],
+  },
+  // P-T chunk
+  {
+    id: "coord-pt-homophone-pea",
+    chunkId: "P-T",
+    preset: "5x2",
+    steps: [{ input: { transcript: "pea one", confidence: 0.94 }, expectAction: "highlight_and_pending_flip", expectCardId: "P1" }],
+  },
+  {
+    id: "coord-pt-homophone-tea",
+    chunkId: "P-T",
+    preset: "5x2",
+    steps: [{ input: { transcript: "tea two", confidence: 0.94 }, expectAction: "highlight_and_pending_flip", expectCardId: "T2" }],
+  },
+  // V-Z chunk
+  {
+    id: "coord-vz-homophone-vee",
+    chunkId: "V-Z",
+    preset: "5x2",
+    steps: [{ input: { transcript: "vee one", confidence: 0.94 }, expectAction: "highlight_and_pending_flip", expectCardId: "V1" }],
+  },
+  {
+    id: "coord-vz-homophone-zee",
+    chunkId: "V-Z",
+    preset: "5x2",
+    steps: [{ input: { transcript: "zee two", confidence: 0.94 }, expectAction: "highlight_and_pending_flip", expectCardId: "Z2" }],
+  },
+];
+
+function evaluateCoordinateFixtures() {
+  const failures = [];
+  const coveredChunks = new Set();
+  let passedCases = 0;
+
+  for (const tc of COORDINATE_EVAL_CASES) {
+    coveredChunks.add(tc.chunkId);
+    const state = memoryMatchEngine.createGameState({
+      preset: tc.preset || "5x2",
+      deckType: "critters",
+      chunkId: tc.chunkId,
+      autoAdvanceChunk: false,
+      rng: () => 0.42,
+    });
+
+    if (Array.isArray(tc.matchedBefore)) {
+      for (const cid of tc.matchedBefore) {
+        const card = state.cards.find((c) => c.id === cid);
+        if (card) card.status = "matched";
+      }
+    }
+
+    let caseOk = true;
+    let failReason = null;
+
+    if (Array.isArray(tc.expectPrunedFromGrammar)) {
+      const grammar = memoryMatchEngine.buildActiveGrammar(state);
+      const coordTokens = (grammar.coordinates || []).map((t) => String(t).toLowerCase());
+      for (const tok of tc.expectPrunedFromGrammar) {
+        if (coordTokens.includes(tok.toLowerCase())) {
+          caseOk = false;
+          failReason = `Expected "${tok}" to be pruned from active grammar`;
+        }
+      }
+    }
+
+    for (const step of tc.steps) {
+      if (!caseOk) break;
+      const res = memoryMatchEngine.handleVoiceUtterance(state, step.input);
+      if (step.expectAction && res.action !== step.expectAction) {
+        caseOk = false;
+        failReason = `Expected action=${step.expectAction}, got ${res.action}`;
+        break;
+      }
+      if (step.expectReason && res.reason !== step.expectReason) {
+        caseOk = false;
+        failReason = `Expected reason=${step.expectReason}, got ${res.reason}`;
+        break;
+      }
+      if (step.expectCardId && res.cardId !== step.expectCardId) {
+        caseOk = false;
+        failReason = `Expected cardId=${step.expectCardId}, got ${res.cardId}`;
+        break;
+      }
+      if (Array.isArray(step.expectCandidatesInclude)) {
+        const cands = Array.isArray(res.candidates) ? res.candidates : [];
+        for (const expectedCand of step.expectCandidatesInclude) {
+          if (!cands.includes(expectedCand)) {
+            caseOk = false;
+            failReason = `Expected candidates to include ${expectedCand}, got [${cands.join(",")}]`;
+            break;
+          }
+        }
+      }
+    }
+
+    if (caseOk) {
+      passedCases++;
+    } else {
+      failures.push({ id: tc.id, chunkId: tc.chunkId, error: failReason });
+    }
+  }
+
+  return {
+    passed: failures.length === 0,
+    totalCases: COORDINATE_EVAL_CASES.length,
+    passedCases,
+    coveredChunks: Array.from(coveredChunks),
+    failures,
+  };
+}
+
 function main() {
   const jsonMode = process.argv.includes("--json");
   const summary = evaluateFixtures();
+  const coordSummary = evaluateCoordinateFixtures();
+  const allPassed = summary.passed && coordSummary.passed;
 
   if (jsonMode) {
-    console.log(JSON.stringify(summary, null, 2));
+    console.log(JSON.stringify({ ...summary, coordinateEval: coordSummary, passed: allPassed }, null, 2));
   } else {
-    const status = summary.passed ? "VOICE EVAL PASSED" : "VOICE EVAL FAILED";
+    const status = allPassed ? "VOICE EVAL PASSED" : "VOICE EVAL FAILED";
     console.log(
       `${status} | fixtures=${summary.totalFixtures} | TP=${summary.truePositives}/${summary.positiveTotal} (${summary.truePositiveRatePct}%) | FP=${summary.falsePositives}/${summary.negativeTotal} (${summary.falsePositiveRatePct}%) | latency avg=${summary.avgLatencyMs}ms p95=${summary.p95LatencyMs}ms`
     );
     for (const [cat, stats] of Object.entries(summary.byCategory)) {
       console.log(`  - ${cat}: ${stats.passed}/${stats.total} passed`);
     }
+    console.log(
+      `  - coordinate-grid: ${coordSummary.passedCases}/${coordSummary.totalCases} passed (chunks=${coordSummary.coveredChunks.join(",")})`
+    );
     if (summary.failures.length > 0) {
       console.error("Per-fixture failures:");
       for (const fail of summary.failures) {
@@ -268,9 +513,15 @@ function main() {
         );
       }
     }
+    if (coordSummary.failures.length > 0) {
+      console.error("Coordinate voice-eval failures:");
+      for (const fail of coordSummary.failures) {
+        console.error(`  * ${fail.id} [${fail.chunkId}]: ${fail.error}`);
+      }
+    }
   }
 
-  process.exit(summary.passed ? 0 : 1);
+  process.exit(allPassed ? 0 : 1);
 }
 
 if (require.main === module) {
@@ -280,7 +531,9 @@ if (require.main === module) {
 module.exports = {
   VALID_CATEGORIES,
   DEFAULT_THRESHOLDS,
+  COORDINATE_EVAL_CASES,
   parseWavPcm16,
   loadVerticalSliceItems,
   evaluateFixtures,
+  evaluateCoordinateFixtures,
 };

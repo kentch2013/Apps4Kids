@@ -404,7 +404,65 @@
 
     if (col !== null) {
       if (context.highlightedRow !== null && context.highlightedRow !== undefined) {
-        const cardId = `${col}${context.highlightedRow}`;
+        const targetRow = Number(context.highlightedRow);
+        if (E_SET_LETTERS.includes(col)) {
+          const activeESetOnRow = activeCells
+            .filter((c) => Number(c.row) === targetRow && E_SET_LETTERS.includes(c.col))
+            .map((c) => c.id);
+
+          if (activeESetOnRow.length === 1) {
+            const soleId = activeESetOnRow[0];
+            return {
+              type: "coordinate",
+              cardId: soleId,
+              col: soleId[0],
+              row: targetRow,
+              combined: false,
+              confidence,
+            };
+          }
+
+          if (activeESetOnRow.length >= 2) {
+            const altMatches = [];
+            for (const alt of alternatives) {
+              const altTokens = normalizeTranscriptTokens(alt && alt.text ? alt.text : "");
+              const altParsed = parseTokens(altTokens, activeColumns, activeRows);
+              if (altParsed.col && E_SET_LETTERS.includes(altParsed.col)) {
+                const altId = `${altParsed.col}${targetRow}`;
+                if (activeCellIds.has(altId)) {
+                  const altConf = typeof alt.confidence === "number" ? alt.confidence : confidence;
+                  if (Math.abs(confidence - altConf) <= tieMargin) {
+                    altMatches.push(altId);
+                  }
+                }
+              }
+            }
+
+            const primaryId = `${col}${targetRow}`;
+            const hasTieAlt = altMatches.some((id) => id !== primaryId);
+
+            if (hasTieAlt || confidence < lowConfidenceThreshold) {
+              const candidates = [];
+              if (activeCellIds.has(primaryId)) {
+                candidates.push(primaryId);
+              }
+              for (const id of activeESetOnRow) {
+                if (!candidates.includes(id)) {
+                  candidates.push(id);
+                }
+              }
+              return {
+                type: "ambiguous",
+                reason: "e_set_tie",
+                row: targetRow,
+                candidates,
+                confidence,
+              };
+            }
+          }
+        }
+
+        const cardId = `${col}${targetRow}`;
         if (!activeCellIds.has(cardId)) {
           return { type: "ignored", reason: "cell_unavailable", cardId, confidence };
         }
@@ -412,7 +470,7 @@
           type: "coordinate",
           cardId,
           col,
-          row: context.highlightedRow,
+          row: targetRow,
           combined: false,
           confidence,
         };
