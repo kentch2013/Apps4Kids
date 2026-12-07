@@ -17,7 +17,7 @@
       <header class="setup-header">
         <div class="setup-brand">
           <h1>Apps4Kids</h1>
-          <span id="appVersionBadge" class="version-badge">v0.1.0 &middot; SW v14</span>
+          <span id="appVersionBadge" class="version-badge">v0.1.0 &middot; SW v15</span>
         </div>
         <span id="swStatus" class="status-pill">Loading...</span>
       </header>
@@ -44,6 +44,22 @@
       <div class="card">
         <h2>3. Pick Game</h2>
         <div id="gameList" class="game-list"></div>
+      </div>
+
+      <div id="memorySetupCard" class="card memory-setup-card" hidden>
+        <h2>Memory Match Options</h2>
+        <div class="memory-option-group">
+          <span class="memory-option-label">Grid Size</span>
+          <div id="memoryPresetList" class="chip-grid"></div>
+        </div>
+        <div class="memory-option-group">
+          <span class="memory-option-label">Match Deck</span>
+          <div id="memoryDeckList" class="chip-grid"></div>
+        </div>
+        <div class="memory-option-group">
+          <span class="memory-option-label">Alphabet Group</span>
+          <div id="memoryChunkList" class="chip-grid"></div>
+        </div>
       </div>
 
       <p id="setupError" class="error-text" role="alert"></p>
@@ -90,6 +106,7 @@
 
       <div id="moleGrid" class="mole-grid" aria-label="Whack-a-Mole play board"></div>
       <div id="trailBoard" class="trail-board" aria-label="Stepping-Stone Trail play board" hidden></div>
+      <div id="memoryBoard" class="memory-board" aria-label="Memory Match play board" hidden></div>
       <div id="gameDryRunBar" class="sim-bar" hidden></div>
     </section>
 
@@ -115,6 +132,10 @@
   <script src="./games/whack-a-mole/critters.js"></script>
   <script src="./games/stepping-stones/engine.js"></script>
   <script src="./games/stepping-stones/app.js"></script>
+  <script src="./shared/concept-key.js"></script>
+  <script src="./shared/coordinate-grid.js"></script>
+  <script src="./games/memory-match/engine.js"></script>
+  <script src="./games/memory-match/app.js"></script>
   <script src="./games/whack-a-mole/app.js"></script>
 </body>
 </html>

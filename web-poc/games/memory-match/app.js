@@ -1,0 +1,355 @@
+(function (root, factory) {
+  const api = factory(
+    root && root.Apps4KidsMemoryMatchEngine,
+    root && root.Apps4KidsCritters
+  );
+  if (typeof module === "object" && module.exports) {
+    module.exports = api;
+  } else if (root) {
+    root.Apps4KidsMemoryMatchApp = api;
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function (globalEngineMod, globalCrittersMod) {
+  "use strict";
+
+  const id = "memory-match";
+  const HIGHLIGHT_FLIP_DELAY_MS = 300;
+
+  function createController(deps) {
+    const engineMod = (deps && deps.engineMod) || globalEngineMod;
+    const crittersMod = (deps && deps.crittersMod) || globalCrittersMod;
+    let boardEl = (deps && deps.boardEl) || null;
+    const dryRunBarEl = (deps && deps.dryRunBarEl) || null;
+    const getAssetsManifest = (deps && deps.getAssetsManifest) || function () { return null; };
+    const getRecognizer = (deps && deps.getRecognizer) || function () { return null; };
+    const renderStars = (deps && deps.renderStars) || function () {};
+    const playSfx = (deps && deps.playSfx) || function () {};
+    const onRoundWin = (deps && deps.onRoundWin) || function () {};
+    const onStopCommand = (deps && deps.onStopCommand) || function () {};
+    const setTimeoutFn = (deps && deps.setTimeoutFn) || setTimeout;
+    const clearTimeoutFn = (deps && deps.clearTimeoutFn) || clearTimeout;
+
+    let state = null;
+    let adapter = null;
+    let pendingFlipTimer = null;
+    let mismatchTimer = null;
+
+    function clearTimers() {
+      if (pendingFlipTimer !== null) {
+        clearTimeoutFn(pendingFlipTimer);
+        pendingFlipTimer = null;
+      }
+      if (mismatchTimer !== null) {
+        clearTimeoutFn(mismatchTimer);
+        mismatchTimer = null;
+      }
+    }
+
+    function resolveImagePath(card) {
+      if (!card) return "";
+      if (card.imagePath) {
+        return "../" + String(card.imagePath).replace(/^\.?\//, "");
+      }
+      const manifest = getAssetsManifest();
+      if (manifest && manifest.items && card.itemId && manifest.items[card.itemId]) {
+        const visual = manifest.items[card.itemId].visual;
+        if (visual && visual.svg) {
+          return "../" + String(visual.svg).replace(/^\.?\//, "");
+        }
+      }
+      if (card.deckType === "critters" && crittersMod && typeof crittersMod.getCritterSpritePath === "function") {
+        const sp = crittersMod.getCritterSpritePath(card.species || card.label, "normal");
+        if (sp) return "../" + String(sp).replace(/^\.?\//, "");
+      }
+      return "";
+    }
+
+    function processFlipOutcome(outcome) {
+      if (!outcome || !state) return outcome;
+      if (outcome.action === "flipped_first") {
+        playSfx("pop_up");
+        renderBoard();
+      } else if (outcome.action === "pair_matched") {
+        playSfx("bop");
+        renderBoard();
+        renderStars(state.matchesFound, state.totalPairs);
+      } else if (outcome.action === "pair_mismatch") {
+        playSfx("duck_down");
+        renderBoard();
+        mismatchTimer = setTimeoutFn(function () {
+          mismatchTimer = null;
+          if (!state) return;
+          engineMod.resolveMismatchHold(state);
+          renderBoard();
+        }, state.mismatchHoldMs || 1800);
+      } else if (outcome.action === "round_complete") {
+        playSfx("bop");
+        renderBoard();
+        renderStars(state.matchesFound, state.totalPairs);
+        onRoundWin(state.matchesFound, state.totalPairs, "round_win");
+      }
+      return outcome;
+    }
+
+    function handleCardTap(cardId) {
+      if (!state || state.mismatchHoldActive || pendingFlipTimer !== null) {
+        return { action: "ignored" };
+      }
+      const outcome = engineMod.flipCardById(state, cardId);
+      return processFlipOutcome(outcome);
+    }
+
+    function onVoiceResult(result) {
+      if (!state) return { action: "ignored" };
+      const normalized = typeof result === "string"
+        ? { transcript: result, text: result, confidence: 1 }
+        : Object.assign({}, result || {}, {
+            transcript: (result && (result.transcript || result.text)) || "",
+          });
+      const res = engineMod.handleVoiceUtterance(state, normalized);
+      if (!res) return { action: "ignored" };
+
+      if (res.action === "control" && res.command === "stop") {
+        onStopCommand();
+        return res;
+      }
+      if (res.action === "highlight_column" || res.action === "highlight_row" || res.action === "ambiguous") {
+        renderBoard();
+        return res;
+      }
+      if (res.action === "highlight_and_pending_flip") {
+        renderBoard();
+        if (pendingFlipTimer !== null) {
+          clearTimeoutFn(pendingFlipTimer);
+        }
+        pendingFlipTimer = setTimeoutFn(function () {
+          pendingFlipTimer = null;
+          if (!state) return;
+          const outcome = engineMod.resolvePendingFlip(state);
+          processFlipOutcome(outcome);
+        }, HIGHLIGHT_FLIP_DELAY_MS);
+        return res;
+      }
+      if (res.action === "flipped_first" || res.action === "pair_matched" || res.action === "pair_mismatch" || res.action === "round_complete") {
+        return processFlipOutcome(res);
+      }
+      return res;
+    }
+
+    function renderDryRunBar() {
+      if (!dryRunBarEl) return;
+      const rec = getRecognizer();
+      if (!rec || rec.mode !== "dry-run" || !state) {
+        dryRunBarEl.hidden = true;
+        dryRunBarEl.innerHTML = "";
+        return;
+      }
+      dryRunBarEl.hidden = false;
+      dryRunBarEl.innerHTML = "";
+
+      const cols = state.columns || [];
+      const rows = state.rows || [];
+      const tokens = [];
+      for (const c of cols) tokens.push(c);
+      for (const r of rows) tokens.push(String(r));
+      if (cols.length > 0 && rows.length > 0) {
+        tokens.push(cols[0] + String(rows[0]));
+      }
+      for (const tok of tokens) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "sim-chip";
+        btn.textContent = tok;
+        btn.addEventListener("click", function () {
+          onVoiceResult({ text: tok, confidence: 0.99 });
+        });
+        dryRunBarEl.appendChild(btn);
+      }
+    }
+
+    function renderBoard() {
+      if (!boardEl || !state) return;
+      boardEl.innerHTML = "";
+
+      const headerBar = document.createElement("div");
+      headerBar.className = "memory-header-bar";
+      const chunkPill = document.createElement("span");
+      chunkPill.className = "memory-chunk-pill";
+      chunkPill.textContent = state.chunkId || "A-E";
+      const matchCounter = document.createElement("span");
+      matchCounter.textContent = String(state.matchesFound) + " / " + String(state.totalPairs) + " Pairs";
+      headerBar.appendChild(chunkPill);
+      headerBar.appendChild(matchCounter);
+      boardEl.appendChild(headerBar);
+
+      const colHeaders = document.createElement("div");
+      colHeaders.className = "memory-col-headers";
+      for (const col of (state.columns || [])) {
+        const span = document.createElement("span");
+        span.className = "memory-col-header" + (state.highlightedColumn === col ? " is-col-highlighted" : "");
+        span.textContent = col;
+        colHeaders.appendChild(span);
+      }
+      boardEl.appendChild(colHeaders);
+
+      const grid = document.createElement("div");
+      grid.className = "memory-grid preset-" + (state.preset || "5x2");
+
+      for (const card of (state.cards || [])) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "memory-card";
+        btn.setAttribute("data-card-id", card.id);
+        btn.setAttribute("data-col", card.col);
+        btn.setAttribute("data-row", String(card.row));
+        btn.setAttribute("aria-label", "Card " + card.id);
+
+        if (card.status === "face_up" || card.status === "matched") {
+          btn.classList.add("is-flipped");
+        }
+        if (card.status === "matched") {
+          btn.classList.add("is-matched");
+        }
+        if (card.status === "face_down") {
+          if (state.highlightedColumn === card.col) {
+            btn.classList.add("is-col-highlighted");
+          }
+          if (state.highlightedRow === card.row) {
+            btn.classList.add("is-row-highlighted");
+          }
+          if (state.pendingFlipId === card.id) {
+            btn.classList.add("is-intersection");
+          }
+          btn.addEventListener("click", function () {
+            handleCardTap(card.id);
+          });
+        }
+
+        const inner = document.createElement("div");
+        inner.className = "memory-card-inner";
+
+        const front = document.createElement("div");
+        front.className = "memory-card-face memory-card-front";
+        const coordLabel = document.createElement("span");
+        coordLabel.className = "memory-coord-label";
+        coordLabel.textContent = card.id;
+        front.appendChild(coordLabel);
+
+        const back = document.createElement("div");
+        back.className = "memory-card-face memory-card-back";
+        const imgSrc = resolveImagePath(card);
+        if (imgSrc) {
+          const img = document.createElement("img");
+          img.className = "memory-card-img";
+          img.src = imgSrc;
+          img.alt = card.label || card.conceptKey || card.id;
+          back.appendChild(img);
+        } else {
+          const fallback = document.createElement("span");
+          fallback.className = "memory-card-fallback-label";
+          fallback.textContent = card.label || card.conceptKey || card.id;
+          back.appendChild(fallback);
+        }
+
+        if (card.status === "matched") {
+          const badge = document.createElement("span");
+          badge.className = "memory-match-badge";
+          badge.setAttribute("aria-hidden", "true");
+          badge.innerHTML = "&#9733;";
+          back.appendChild(badge);
+        }
+
+        inner.appendChild(front);
+        inner.appendChild(back);
+        btn.appendChild(inner);
+        grid.appendChild(btn);
+      }
+
+      boardEl.appendChild(grid);
+      renderDryRunBar();
+    }
+
+    function mount(container, sessionConfig) {
+      if (container) {
+        boardEl = container;
+      }
+      clearTimers();
+      const cfg = sessionConfig || {};
+      const memOpts = cfg.memoryOptions || {};
+      state = engineMod.createGameState({
+        preset: memOpts.preset || "5x2",
+        deckType: memOpts.deckType || "colors",
+        chunkId: memOpts.chunkId || "A-E",
+        autoAdvanceChunk: Boolean(memOpts.autoAdvanceChunk),
+        curriculumItems: cfg.curriculumItems || [],
+      });
+      adapter = {
+        getState: function () { return state; },
+        getGrammar: function () { return getActiveGrammar(); },
+      };
+      return adapter;
+    }
+
+    function createEngineForSession(sessionItems, sessionConfig) {
+      return mount(boardEl, Object.assign({}, sessionConfig, { curriculumItems: sessionItems }));
+    }
+
+    function getEngine() {
+      return adapter;
+    }
+
+    function getActiveGrammar() {
+      if (!state) return [];
+      const g = engineMod.buildActiveGrammar(state);
+      if (Array.isArray(g)) return g.map(function (t) { return String(t).toLowerCase(); });
+      const tokens = [].concat(
+        (g && g.coordinates) || [],
+        (g && g.columns) || [],
+        (g && g.rows) || [],
+        (g && g.phrases) || []
+      );
+      return Array.from(new Set(tokens.map(function (t) { return String(t).toLowerCase(); })));
+    }
+
+    function startRound() {
+      clearTimers();
+      if (!state) return;
+      renderBoard();
+      renderStars(0, state.totalPairs);
+    }
+
+    function advanceRound() {
+      clearTimers();
+      if (!state) return;
+      state = engineMod.advanceToNextRound(state);
+    }
+
+    function unmount() {
+      clearTimers();
+      state = null;
+      adapter = null;
+      if (boardEl) {
+        boardEl.innerHTML = "";
+      }
+    }
+
+    return {
+      mount: mount,
+      createEngineForSession: createEngineForSession,
+      getEngine: getEngine,
+      getActiveGrammar: getActiveGrammar,
+      startRound: startRound,
+      advanceRound: advanceRound,
+      onVoiceResult: onVoiceResult,
+      handleCardTap: handleCardTap,
+      renderBoard: renderBoard,
+      unmount: unmount,
+      reset: unmount,
+    };
+  }
+
+  return {
+    id: id,
+    HIGHLIGHT_FLIP_DELAY_MS: HIGHLIGHT_FLIP_DELAY_MS,
+    createController: createController,
+  };
+});

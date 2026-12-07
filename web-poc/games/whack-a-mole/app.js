@@ -6,6 +6,8 @@
   const Critters = window.Apps4KidsCritters;
   const SteppingStonesEngineMod = window.Apps4KidsSteppingStonesEngine;
   const SteppingStonesApp = window.Apps4KidsSteppingStonesApp;
+  const MemoryMatchEngineMod = window.Apps4KidsMemoryMatchEngine;
+  const MemoryMatchApp = window.Apps4KidsMemoryMatchApp;
   const VoiceMatcher = window.Apps4KidsVoiceMatcher;
   const Cal = window.Apps4KidsCalibration;
   const Resampler = window.Apps4KidsResampler;
@@ -28,6 +30,10 @@
     soonDomainList: document.getElementById("soonDomainList"),
     tierList: document.getElementById("tierList"),
     gameList: document.getElementById("gameList"),
+    memorySetupCard: document.getElementById("memorySetupCard"),
+    memoryPresetList: document.getElementById("memoryPresetList"),
+    memoryDeckList: document.getElementById("memoryDeckList"),
+    memoryChunkList: document.getElementById("memoryChunkList"),
     startSetupBtn: document.getElementById("startSetupBtn"),
     micCheckBtn: document.getElementById("micCheckBtn"),
     setupError: document.getElementById("setupError"),
@@ -44,6 +50,7 @@
     micIndicator: document.getElementById("micIndicator"),
     moleGrid: document.getElementById("moleGrid"),
     trailBoard: document.getElementById("trailBoard"),
+    memoryBoard: document.getElementById("memoryBoard"),
     parentExitBtn: document.getElementById("parentExitBtn"),
     gameDryRunBar: document.getElementById("gameDryRunBar"),
 
@@ -60,9 +67,13 @@
   let selectedDomains = ["02_numbers_quantities", "05_colors_measurement"];
   let selectedTier = 1;
   let selectedGameId = "whack-a-mole";
+  let selectedMemoryPreset = "5x2";
+  let selectedMemoryDeck = "colors";
+  let selectedMemoryChunk = "auto";
 
   let activeSessionConfig = null;
   let steppingStonesCtrl = null;
+  let memoryMatchCtrl = null;
   let engine = null;
   let tickTimer = null;
   let bopTimers = new Map();
@@ -94,7 +105,7 @@
   }
 
   const APP_VERSION = "0.1.0";
-  const SW_CACHE_NAME = "apps4kids-webpoc-v14";
+  const SW_CACHE_NAME = "apps4kids-webpoc-v15";
 
   function formatVersionBadge(appVersion, cacheName) {
     const match = String(cacheName || "").match(/-(v\d+)$/);
@@ -106,11 +117,15 @@
     "./styles.css",
     "./launcher.js",
     "./shared/critters.js",
+    "./shared/concept-key.js",
+    "./shared/coordinate-grid.js",
     "./games/whack-a-mole/engine.js",
     "./games/whack-a-mole/critters.js",
     "./games/whack-a-mole/app.js",
     "./games/stepping-stones/engine.js",
     "./games/stepping-stones/app.js",
+    "./games/memory-match/engine.js",
+    "./games/memory-match/app.js",
     "./spike-voice/index.html",
   ];
   const OPTIONAL_VOSK_URLS = [
@@ -457,8 +472,78 @@
       });
       els.gameList.appendChild(card);
     }
+    renderMemorySetupOptions();
     els.startSetupBtn.disabled = false;
     if (els.micCheckBtn) els.micCheckBtn.disabled = false;
+  }
+
+  function renderMemorySetupOptions() {
+    if (!els.memorySetupCard) return;
+    const showMemory = selectedGameId === "memory-match";
+    els.memorySetupCard.hidden = !showMemory;
+    if (!showMemory) return;
+
+    if (els.memoryPresetList) {
+      els.memoryPresetList.innerHTML = "";
+      const presets = [
+        { id: "5x2", label: "5x2 Easy (5 pairs)" },
+        { id: "5x4", label: "5x4 Challenge (10 pairs)" },
+      ];
+      for (const p of presets) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip" + (selectedMemoryPreset === p.id ? " selected" : "");
+        btn.textContent = p.label;
+        btn.addEventListener("click", function () {
+          selectedMemoryPreset = p.id;
+          renderMemorySetupOptions();
+        });
+        els.memoryPresetList.appendChild(btn);
+      }
+    }
+
+    if (els.memoryDeckList) {
+      els.memoryDeckList.innerHTML = "";
+      const decks = [
+        { id: "colors", label: "Colors" },
+        { id: "shapes", label: "Shapes" },
+        { id: "critters", label: "Storybook Critters" },
+      ];
+      for (const d of decks) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip" + (selectedMemoryDeck === d.id ? " selected" : "");
+        btn.textContent = d.label;
+        btn.addEventListener("click", function () {
+          selectedMemoryDeck = d.id;
+          renderMemorySetupOptions();
+        });
+        els.memoryDeckList.appendChild(btn);
+      }
+    }
+
+    if (els.memoryChunkList) {
+      els.memoryChunkList.innerHTML = "";
+      const chunks = [
+        { id: "auto", label: "Auto-cycle A-Z" },
+        { id: "A-E", label: "A-E" },
+        { id: "F-J", label: "F-J" },
+        { id: "K-O", label: "K-O" },
+        { id: "P-T", label: "P-T" },
+        { id: "V-Z", label: "V-Z" },
+      ];
+      for (const c of chunks) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip" + (selectedMemoryChunk === c.id ? " selected" : "");
+        btn.textContent = c.label;
+        btn.addEventListener("click", function () {
+          selectedMemoryChunk = c.id;
+          renderMemorySetupOptions();
+        });
+        els.memoryChunkList.appendChild(btn);
+      }
+    }
   }
 
   function renderStars(container, filled, total) {
@@ -473,6 +558,50 @@
 
   function isSteppingStonesActive() {
     return selectedGameId === "stepping-stones" && Boolean(steppingStonesCtrl);
+  }
+
+  function isMemoryMatchActive() {
+    return selectedGameId === "memory-match" && Boolean(memoryMatchCtrl);
+  }
+
+  function ensureMemoryMatchController() {
+    if (memoryMatchCtrl || !MemoryMatchApp || !MemoryMatchEngineMod) {
+      return memoryMatchCtrl;
+    }
+    memoryMatchCtrl = MemoryMatchApp.createController({
+      engineMod: MemoryMatchEngineMod,
+      crittersMod: Critters,
+      boardEl: els.memoryBoard,
+      dryRunBarEl: els.gameDryRunBar,
+      getAssetsManifest: function () {
+        return assetsManifest;
+      },
+      getRecognizer: function () {
+        return recognizer;
+      },
+      isPromptMicGated: function () {
+        return promptMicGated;
+      },
+      renderStars: function (filled, total) {
+        renderStars(els.starBar, filled, total);
+      },
+      setMicIndicator: function (isGated) {
+        els.micIndicator.className = "mic-pill " + (isGated ? "gated" : "listening");
+        els.micIndicator.setAttribute(
+          "aria-label",
+          isGated ? "Playing hint" : "Listening for child voice"
+        );
+      },
+      playSfx: playSfx,
+      onRoundWin: function (starsEarned, maxStars, winSfx) {
+        finishRoundWin(starsEarned, maxStars, winSfx);
+      },
+      onStopCommand: function () {
+        teardownSession();
+        showScreen("setup");
+      },
+    });
+    return memoryMatchCtrl;
   }
 
   function ensureSteppingStonesController() {
@@ -521,6 +650,10 @@
   function renderBoard() {
     if (isSteppingStonesActive()) {
       steppingStonesCtrl.renderBoard();
+      return;
+    }
+    if (isMemoryMatchActive()) {
+      memoryMatchCtrl.renderBoard();
       return;
     }
     if (!engine) return;
@@ -646,6 +779,10 @@
         steppingStonesCtrl.handleUtterance(text, Date.now());
         return;
       }
+      if (isMemoryMatchActive()) {
+        memoryMatchCtrl.onVoiceResult(payload);
+        return;
+      }
       const res = engine.handleUtterance(text, { nowMs: Date.now() });
       if (res.action === "bop") {
         playSfx("bop");
@@ -736,7 +873,8 @@
     promptMicGated = false;
     clearBopReactions();
     const trailActive = isSteppingStonesActive();
-    els.moleGrid.hidden = trailActive;
+    const memoryActive = isMemoryMatchActive();
+    els.moleGrid.hidden = trailActive || memoryActive;
     const variant = getActiveWhackVariant();
     els.moleGrid.classList.remove("variant-a", "variant-b");
     els.moleGrid.classList.add("variant-" + variant);
@@ -744,9 +882,14 @@
     if (els.trailBoard) {
       els.trailBoard.hidden = !trailActive;
     }
+    if (els.memoryBoard) {
+      els.memoryBoard.hidden = !memoryActive;
+    }
     showScreen("game");
     if (trailActive) {
       steppingStonesCtrl.startRound(Date.now());
+    } else if (memoryActive) {
+      memoryMatchCtrl.startRound();
     } else {
       engine.start(Date.now());
       const initEvents = engine.tick(Date.now());
@@ -771,6 +914,9 @@
       if (!engine || voicePhase !== "playing") return;
       if (isSteppingStonesActive()) {
         steppingStonesCtrl.handleTick(Date.now());
+        return;
+      }
+      if (isMemoryMatchActive()) {
         return;
       }
       const events = engine.tick(Date.now());
@@ -859,6 +1005,9 @@
     }
     if (steppingStonesCtrl) {
       steppingStonesCtrl.reset();
+    }
+    if (memoryMatchCtrl) {
+      memoryMatchCtrl.unmount();
     }
     engine = null;
     els.calibDryRunBar.hidden = true;
@@ -965,6 +1114,19 @@
     }
     if (sessionCfg.gameId === "stepping-stones" && ensureSteppingStonesController()) {
       engine = steppingStonesCtrl.createEngineForSession(sessionItems, sessionCfg);
+    } else if (sessionCfg.gameId === "memory-match" && ensureMemoryMatchController()) {
+      const allDeckItems = []
+        .concat(curriculumByDomain["05_colors_measurement"] || [])
+        .concat(curriculumByDomain["04_shapes_spatial"] || []);
+      const memSessionCfg = Object.assign({}, sessionCfg, {
+        memoryOptions: {
+          preset: selectedMemoryPreset,
+          deckType: selectedMemoryDeck,
+          chunkId: selectedMemoryChunk === "auto" ? "A-E" : selectedMemoryChunk,
+          autoAdvanceChunk: selectedMemoryChunk === "auto",
+        },
+      });
+      engine = memoryMatchCtrl.createEngineForSession(allDeckItems, memSessionCfg);
     } else {
       const filtered = EngineMod.filterItemsForSession(
         sessionItems,
@@ -1230,6 +1392,9 @@
     showScreen("setup");
   });
   els.playAgainBtn.addEventListener("click", function () {
+    if (isMemoryMatchActive()) {
+      memoryMatchCtrl.advanceRound();
+    }
     beginGameplay();
   });
   els.changeSkillBtn.addEventListener("click", function () {
