@@ -862,6 +862,201 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   }
 }
 
+// 16. Issue #62 — Canonical concept-equivalence exclusion & bop-animation cooldown guard
+{
+  assert.strictEqual(
+    typeof engineMod.getCanonicalConceptKey,
+    "function",
+    "whack-a-mole/engine.js must export getCanonicalConceptKey"
+  );
+
+  const num4Digit = {
+    id: "num-digit-4",
+    tier: 1,
+    label: "4",
+    display_token: "4",
+    accepted_utterances: ["4"],
+    confusable_with: [],
+  };
+  const num4Dots = {
+    id: "qty-dots-4",
+    tier: 1,
+    label: "4 dots",
+    accepted_utterances: ["four dots"],
+    confusable_with: [],
+  };
+  const num4Fingers = {
+    id: "qty-fingers-4",
+    tier: 1,
+    label: "Four fingers",
+    accepted_utterances: ["four fingers"],
+    confusable_with: [],
+  };
+  const num4Word = {
+    id: "num-word-four",
+    tier: 1,
+    spoken_text: "four",
+    accepted_utterances: ["four"],
+    confusable_with: [],
+  };
+  const num4FiveFrame = {
+    id: "num-five-frame-4",
+    tier: 1,
+    label: "4 in a five-frame",
+    accepted_utterances: ["four in a five frame"],
+    confusable_with: [],
+  };
+  const num3Digit = {
+    id: "num-digit-3",
+    tier: 1,
+    label: "3",
+    display_token: "3",
+    accepted_utterances: ["3", "three"],
+    confusable_with: [],
+  };
+  const colorRedA = {
+    id: "color-red",
+    tier: 1,
+    label: "Red",
+    spoken_text: "red",
+    accepted_utterances: ["red"],
+    confusable_with: [],
+  };
+  const colorRedB = {
+    id: "color-swatch-red",
+    tier: 1,
+    label: "Red swatch",
+    spoken_text: "red",
+    accepted_utterances: ["crimson"],
+    confusable_with: [],
+  };
+  const colorBlue = {
+    id: "color-blue",
+    tier: 1,
+    label: "Blue",
+    spoken_text: "blue",
+    accepted_utterances: ["blue"],
+    confusable_with: [],
+  };
+
+  assert.strictEqual(engineMod.getCanonicalConceptKey(num4Digit), "num:4");
+  assert.strictEqual(engineMod.getCanonicalConceptKey(num4Dots), "num:4");
+  assert.strictEqual(engineMod.getCanonicalConceptKey(num4Fingers), "num:4");
+  assert.strictEqual(engineMod.getCanonicalConceptKey(num4Word), "num:4");
+  assert.strictEqual(
+    engineMod.getCanonicalConceptKey(num4FiveFrame),
+    "num:4",
+    "five-frame phrasing must resolve to quantity 4, not 5"
+  );
+  assert.strictEqual(engineMod.getCanonicalConceptKey(num3Digit), "num:3");
+
+  // Same concept in different visual forms must be mutually exclusive even with disjoint utterances
+  assert.strictEqual(engineMod.isConfusablePair(num4Digit, num4Dots), true);
+  assert.strictEqual(engineMod.isConfusablePair(num4Digit, num4Fingers), true);
+  assert.strictEqual(engineMod.isConfusablePair(num4Dots, num4Word), true);
+  assert.strictEqual(engineMod.isConfusablePair(num4Digit, num4FiveFrame), true);
+  assert.strictEqual(engineMod.isConfusablePair(colorRedA, colorRedB), true);
+
+  // Distinct concepts in the same distractor group must still be allowed together
+  assert.strictEqual(engineMod.isConfusablePair(num4Digit, num3Digit), false);
+  assert.strictEqual(engineMod.isConfusablePair(num4Dots, num3Digit), false);
+  assert.strictEqual(engineMod.isConfusablePair(colorRedA, colorBlue), false);
+
+  // Spawner with ONLY different visual forms of 4 must never co-spawn two 4s simultaneously
+  const onlyFours = engineMod.createWhackAMoleEngine({
+    items: [num4Digit, num4Dots, num4Fingers, num4Word],
+    tier: 2,
+    voiceMatcher,
+    rng: () => 0,
+  });
+  onlyFours.start(0);
+  onlyFours.tick(0);
+  onlyFours.tick(2000);
+  onlyFours.tick(4000);
+  assert.strictEqual(
+    onlyFours.getState().activeMoles.length,
+    1,
+    "Whack-a-Mole spawner must never show two forms of 4 simultaneously"
+  );
+
+  // Bop-animation cooldown guard: bopping a 4 blocks another 4 during the 820ms dizzy reaction
+  const cooldownEng = engineMod.createWhackAMoleEngine({
+    items: [num4Digit, num4Dots],
+    tier: 1,
+    voiceMatcher,
+    bopCooldownMs: 820,
+    rng: () => 0,
+  });
+  cooldownEng.start(1000);
+  cooldownEng.tick(1000);
+  const firstActive = cooldownEng.getState().activeMoles[0];
+  assert.ok(firstActive, "Initial mole should spawn at t=1000");
+  const bopRes = cooldownEng.handleUtterance(firstActive.item.accepted_utterances[0], {
+    nowMs: 1200,
+  });
+  assert.strictEqual(bopRes.action, "bop");
+
+  // During the 820ms cooldown (t=1450, t=2000 < 2020), another form of 4 must NOT spawn
+  const duringEv1 = cooldownEng.tick(1450);
+  assert.strictEqual(
+    duringEv1.filter((e) => e.type === "pop_up").length,
+    0,
+    "Must not spawn another 4 while bopped 4 is still animating (t=1450)"
+  );
+  const duringEv2 = cooldownEng.tick(2000);
+  assert.strictEqual(
+    duringEv2.filter((e) => e.type === "pop_up").length,
+    0,
+    "Must not spawn another 4 before bopCooldownMs elapses (t=2000 < 2020)"
+  );
+
+  // Once cooldown expires (t=2020), a 4 may spawn again
+  const afterEv = cooldownEng.tick(2020);
+  assert.strictEqual(
+    afterEv.filter((e) => e.type === "pop_up").length,
+    1,
+    "Should allow spawning 4 again once bopCooldownMs has elapsed"
+  );
+
+  // Distinct concept (3) IS allowed to spawn during the 4's bop cooldown
+  const mixedCooldownEng = engineMod.createWhackAMoleEngine({
+    items: [num4Digit, num3Digit],
+    tier: 1,
+    voiceMatcher,
+    bopCooldownMs: 820,
+    rng: () => 0,
+  });
+  mixedCooldownEng.start(1000);
+  mixedCooldownEng.tick(1000);
+  const spawnedFirst = mixedCooldownEng.getState().activeMoles[0];
+  const bopMixed = mixedCooldownEng.handleUtterance(spawnedFirst.item.accepted_utterances[0], {
+    nowMs: 1200,
+  });
+  assert.strictEqual(bopMixed.action, "bop");
+  const mixedEv = mixedCooldownEng.tick(1450);
+  const popUps = mixedEv.filter((e) => e.type === "pop_up");
+  assert.strictEqual(
+    popUps.length,
+    1,
+    "Distinct concept (3) must still be allowed to spawn during 4's bop cooldown"
+  );
+  assert.notStrictEqual(
+    engineMod.getCanonicalConceptKey(popUps[0].mole.item),
+    engineMod.getCanonicalConceptKey(spawnedFirst.item),
+    "Spawned replacement during cooldown must be a different concept"
+  );
+
+  // Verify app.js passes BOP_REACTION_MS as bopCooldownMs to createWhackAMoleEngine
+  const whackAppSrc = fs.readFileSync(
+    path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"),
+    "utf8"
+  );
+  assert.ok(
+    /bopCooldownMs\s*:\s*BOP_REACTION_MS/.test(whackAppSrc),
+    "whack-a-mole/app.js must pass bopCooldownMs: BOP_REACTION_MS to createWhackAMoleEngine"
+  );
+}
+
 console.log(
-  "WHACK-A-MOLE POC TESTS PASSED | Launcher, anti-confusion spawner, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW, >=44px mobile touch targets / compact fold, VAD/session lifecycle guards, ARIA tab / disclosure indicator, consolidated Version B Peek-then-Pop, A1 top-held belly panels, and 3-layer pop-out dirt hole verified."
+  "WHACK-A-MOLE POC TESTS PASSED | Launcher, anti-confusion spawner, canonical concept dedupe & bop cooldown, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW, >=44px mobile touch targets / compact fold, VAD/session lifecycle guards, ARIA tab / disclosure indicator, consolidated Version B Peek-then-Pop, A1 top-held belly panels, and 3-layer pop-out dirt hole verified."
 );
