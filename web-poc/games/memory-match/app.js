@@ -30,6 +30,7 @@
 
     let state = null;
     let adapter = null;
+    let renderedStateRef = null;
     let pendingFlipTimer = null;
     let mismatchTimer = null;
 
@@ -44,21 +45,28 @@
       }
     }
 
+    function normalizeAssetRelPath(raw) {
+      const str = String(raw || "");
+      if (!str) return "";
+      if (str.startsWith("../")) return str;
+      return "../" + str.replace(/^\.?\//, "");
+    }
+
     function resolveImagePath(card) {
       if (!card) return "";
       if (card.imagePath) {
-        return "../" + String(card.imagePath).replace(/^\.?\//, "");
+        return normalizeAssetRelPath(card.imagePath);
       }
       const manifest = getAssetsManifest();
       if (manifest && manifest.items && card.itemId && manifest.items[card.itemId]) {
         const visual = manifest.items[card.itemId].visual;
         if (visual && visual.svg) {
-          return "../" + String(visual.svg).replace(/^\.?\//, "");
+          return normalizeAssetRelPath(visual.svg);
         }
       }
       if (card.deckType === "critters" && crittersMod && typeof crittersMod.getCritterSpritePath === "function") {
         const sp = crittersMod.getCritterSpritePath(card.species || card.label, "normal");
-        if (sp) return "../" + String(sp).replace(/^\.?\//, "");
+        if (sp) return normalizeAssetRelPath(sp);
       }
       return "";
     }
@@ -157,7 +165,7 @@
       for (const tok of tokens) {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "sim-chip";
+        btn.className = "sim-btn";
         btn.textContent = tok;
         btn.addEventListener("click", function () {
           onVoiceResult({ text: tok, confidence: 0.99 });
@@ -166,8 +174,7 @@
       }
     }
 
-    function renderBoard() {
-      if (!boardEl || !state) return;
+    function buildBoardDom() {
       boardEl.innerHTML = "";
 
       const headerBar = document.createElement("div");
@@ -176,7 +183,7 @@
       chunkPill.className = "memory-chunk-pill";
       chunkPill.textContent = state.chunkId || "A-E";
       const matchCounter = document.createElement("span");
-      matchCounter.textContent = String(state.matchesFound) + " / " + String(state.totalPairs) + " Pairs";
+      matchCounter.className = "memory-match-counter";
       headerBar.appendChild(chunkPill);
       headerBar.appendChild(matchCounter);
       boardEl.appendChild(headerBar);
@@ -185,7 +192,8 @@
       colHeaders.className = "memory-col-headers";
       for (const col of (state.columns || [])) {
         const span = document.createElement("span");
-        span.className = "memory-col-header" + (state.highlightedColumn === col ? " is-col-highlighted" : "");
+        span.className = "memory-col-header";
+        span.setAttribute("data-col", col);
         span.textContent = col;
         colHeaders.appendChild(span);
       }
@@ -202,27 +210,9 @@
         btn.setAttribute("data-col", card.col);
         btn.setAttribute("data-row", String(card.row));
         btn.setAttribute("aria-label", "Card " + card.id);
-
-        if (card.status === "face_up" || card.status === "matched") {
-          btn.classList.add("is-flipped");
-        }
-        if (card.status === "matched") {
-          btn.classList.add("is-matched");
-        }
-        if (card.status === "face_down") {
-          if (state.highlightedColumn === card.col) {
-            btn.classList.add("is-col-highlighted");
-          }
-          if (state.highlightedRow === card.row) {
-            btn.classList.add("is-row-highlighted");
-          }
-          if (state.pendingFlipId === card.id) {
-            btn.classList.add("is-intersection");
-          }
-          btn.addEventListener("click", function () {
-            handleCardTap(card.id);
-          });
-        }
+        btn.addEventListener("click", function () {
+          handleCardTap(card.id);
+        });
 
         const inner = document.createElement("div");
         inner.className = "memory-card-inner";
@@ -250,14 +240,6 @@
           back.appendChild(fallback);
         }
 
-        if (card.status === "matched") {
-          const badge = document.createElement("span");
-          badge.className = "memory-match-badge";
-          badge.setAttribute("aria-hidden", "true");
-          badge.innerHTML = "&#9733;";
-          back.appendChild(badge);
-        }
-
         inner.appendChild(front);
         inner.appendChild(back);
         btn.appendChild(inner);
@@ -265,6 +247,56 @@
       }
 
       boardEl.appendChild(grid);
+      renderedStateRef = state;
+    }
+
+    function renderBoard() {
+      if (!boardEl || !state) return;
+      if (renderedStateRef !== state || !boardEl.querySelector(".memory-grid")) {
+        buildBoardDom();
+      }
+
+      const matchCounter = boardEl.querySelector(".memory-match-counter");
+      if (matchCounter) {
+        matchCounter.textContent = String(state.matchesFound) + " / " + String(state.totalPairs) + " Pairs";
+      }
+
+      const headerEls = boardEl.querySelectorAll(".memory-col-header");
+      for (const hEl of headerEls) {
+        const col = hEl.getAttribute("data-col");
+        hEl.classList.toggle("is-col-highlighted", state.highlightedColumn === col);
+      }
+
+      const cardById = new Map();
+      for (const c of (state.cards || [])) {
+        cardById.set(c.id, c);
+      }
+      const cardEls = boardEl.querySelectorAll(".memory-card");
+      for (const btn of cardEls) {
+        const cardId = btn.getAttribute("data-card-id");
+        const card = cardById.get(cardId);
+        if (!card) continue;
+
+        const isFlipped = card.status === "face_up" || card.status === "matched";
+        const isMatched = card.status === "matched";
+        const isFaceDown = card.status === "face_down";
+
+        btn.classList.toggle("is-flipped", isFlipped);
+        btn.classList.toggle("is-matched", isMatched);
+        btn.classList.toggle("is-col-highlighted", isFaceDown && state.highlightedColumn === card.col);
+        btn.classList.toggle("is-row-highlighted", isFaceDown && state.highlightedRow === card.row);
+        btn.classList.toggle("is-intersection", isFaceDown && state.pendingFlipId === card.id);
+
+        const back = btn.querySelector(".memory-card-back");
+        if (back && isMatched && !back.querySelector(".memory-match-badge")) {
+          const badge = document.createElement("span");
+          badge.className = "memory-match-badge";
+          badge.setAttribute("aria-hidden", "true");
+          badge.innerHTML = "&#9733;";
+          back.appendChild(badge);
+        }
+      }
+
       renderDryRunBar();
     }
 
@@ -327,6 +359,7 @@
       clearTimers();
       state = null;
       adapter = null;
+      renderedStateRef = null;
       if (boardEl) {
         boardEl.innerHTML = "";
       }
