@@ -14,6 +14,14 @@
   const id = "memory-match";
   const HIGHLIGHT_FLIP_DELAY_MS = 300;
 
+  function formatDisambiguatePrompt(candidates) {
+    const list = Array.isArray(candidates) ? candidates.filter(Boolean) : [];
+    if (list.length === 0) return "";
+    if (list.length === 1) return list[0] + "?";
+    if (list.length === 2) return list[0] + " or " + list[1] + "?";
+    return list.slice(0, -1).join(", ") + ", or " + list[list.length - 1] + "?";
+  }
+
   function createController(deps) {
     const engineMod = (deps && deps.engineMod) || globalEngineMod;
     const crittersMod = (deps && deps.crittersMod) || globalCrittersMod;
@@ -23,6 +31,7 @@
     const getRecognizer = (deps && deps.getRecognizer) || function () { return null; };
     const renderStars = (deps && deps.renderStars) || function () {};
     const playSfx = (deps && deps.playSfx) || function () {};
+    const playPromptSequence = (deps && deps.playPromptSequence) || function () {};
     const onRoundWin = (deps && deps.onRoundWin) || function () {};
     const onStopCommand = (deps && deps.onStopCommand) || function () {};
     const setTimeoutFn = (deps && deps.setTimeoutFn) || setTimeout;
@@ -31,8 +40,28 @@
     let state = null;
     let adapter = null;
     let renderedStateRef = null;
+    let disambiguateCandidates = [];
+    let disambiguatePromptText = "";
     let pendingFlipTimer = null;
     let mismatchTimer = null;
+
+    function clearDisambiguation() {
+      disambiguateCandidates = [];
+      disambiguatePromptText = "";
+    }
+
+    function announceCardItem(card) {
+      if (!card || !card.itemId) return;
+      const manifest = getAssetsManifest();
+      if (manifest && manifest.items && manifest.items[card.itemId] && manifest.items[card.itemId].audio) {
+        playPromptSequence(["item:" + card.itemId]);
+      }
+    }
+
+    function findCardById(cardId) {
+      if (!state || !Array.isArray(state.cards) || !cardId) return null;
+      return state.cards.find(function (c) { return c.id === cardId; }) || null;
+    }
 
     function clearTimers() {
       if (pendingFlipTimer !== null) {
@@ -73,15 +102,21 @@
 
     function processFlipOutcome(outcome) {
       if (!outcome || !state) return outcome;
+      clearDisambiguation();
       if (outcome.action === "flipped_first") {
-        playSfx("pop_up");
+        playSfx("mem_card_flip");
+        announceCardItem(outcome.card || findCardById(outcome.cardId));
         renderBoard();
       } else if (outcome.action === "pair_matched") {
-        playSfx("bop");
+        playSfx("mem_pair_match");
+        const matchedCard = Array.isArray(outcome.matchedIds) ? findCardById(outcome.matchedIds[1] || outcome.matchedIds[0]) : null;
+        announceCardItem(matchedCard);
         renderBoard();
         renderStars(state.matchesFound, state.totalPairs);
       } else if (outcome.action === "pair_mismatch") {
-        playSfx("duck_down");
+        playSfx("mem_mismatch");
+        const secondCard = Array.isArray(outcome.flippedIds) ? findCardById(outcome.flippedIds[1]) : null;
+        announceCardItem(secondCard);
         renderBoard();
         mismatchTimer = setTimeoutFn(function () {
           mismatchTimer = null;
@@ -90,10 +125,10 @@
           renderBoard();
         }, state.mismatchHoldMs || 1800);
       } else if (outcome.action === "round_complete") {
-        playSfx("bop");
+        playSfx("mem_pair_match");
         renderBoard();
         renderStars(state.matchesFound, state.totalPairs);
-        onRoundWin(state.matchesFound, state.totalPairs, "round_win");
+        onRoundWin(state.matchesFound, state.totalPairs, "mem_round_win");
       }
       return outcome;
     }
@@ -102,6 +137,7 @@
       if (!state || state.mismatchHoldActive || pendingFlipTimer !== null) {
         return { action: "ignored" };
       }
+      clearDisambiguation();
       const outcome = engineMod.flipCardById(state, cardId);
       return processFlipOutcome(outcome);
     }
@@ -117,14 +153,32 @@
       if (!res) return { action: "ignored" };
 
       if (res.action === "control" && res.command === "stop") {
+        clearDisambiguation();
         onStopCommand();
         return res;
       }
-      if (res.action === "highlight_column" || res.action === "highlight_row" || res.action === "ambiguous") {
+      if (res.action === "ambiguous") {
+        disambiguateCandidates = Array.isArray(res.candidates) ? res.candidates.slice() : [];
+        disambiguatePromptText = formatDisambiguatePrompt(disambiguateCandidates);
+        renderBoard();
+        return Object.assign({}, res, { promptText: disambiguatePromptText });
+      }
+      if (res.action === "highlight_column") {
+        clearDisambiguation();
+        playSfx("mem_col_lock");
+        renderBoard();
+        return res;
+      }
+      if (res.action === "highlight_row") {
+        clearDisambiguation();
+        playSfx("mem_row_lock");
         renderBoard();
         return res;
       }
       if (res.action === "highlight_and_pending_flip") {
+        clearDisambiguation();
+        const isColStep = !res.combined && Array.isArray(res.transitionSteps) && res.transitionSteps[0] === "highlight_column";
+        playSfx(isColStep ? "mem_col_lock" : "mem_row_lock");
         renderBoard();
         if (pendingFlipTimer !== null) {
           clearTimeoutFn(pendingFlipTimer);
@@ -187,6 +241,13 @@
       headerBar.appendChild(chunkPill);
       headerBar.appendChild(matchCounter);
       boardEl.appendChild(headerBar);
+
+      const disambiguateBanner = document.createElement("div");
+      disambiguateBanner.className = "memory-disambiguate-banner";
+      disambiguateBanner.setAttribute("role", "status");
+      disambiguateBanner.setAttribute("aria-live", "polite");
+      disambiguateBanner.hidden = true;
+      boardEl.appendChild(disambiguateBanner);
 
       const colHeaders = document.createElement("div");
       colHeaders.className = "memory-col-headers";
@@ -261,6 +322,13 @@
         matchCounter.textContent = String(state.matchesFound) + " / " + String(state.totalPairs) + " Pairs";
       }
 
+      const disambiguateBanner = boardEl.querySelector(".memory-disambiguate-banner");
+      if (disambiguateBanner) {
+        const hasDisambiguate = disambiguateCandidates.length > 0 && Boolean(disambiguatePromptText);
+        disambiguateBanner.hidden = !hasDisambiguate;
+        disambiguateBanner.textContent = hasDisambiguate ? disambiguatePromptText : "";
+      }
+
       const headerEls = boardEl.querySelectorAll(".memory-col-header");
       for (const hEl of headerEls) {
         const col = hEl.getAttribute("data-col");
@@ -286,6 +354,7 @@
         btn.classList.toggle("is-col-highlighted", isFaceDown && state.highlightedColumn === card.col);
         btn.classList.toggle("is-row-highlighted", isFaceDown && state.highlightedRow === card.row);
         btn.classList.toggle("is-intersection", isFaceDown && state.pendingFlipId === card.id);
+        btn.classList.toggle("is-disambiguate", isFaceDown && disambiguateCandidates.includes(card.id));
 
         const back = btn.querySelector(".memory-card-back");
         if (back && isMatched && !back.querySelector(".memory-match-badge")) {
@@ -344,6 +413,7 @@
 
     function startRound() {
       clearTimers();
+      clearDisambiguation();
       if (!state) return;
       renderBoard();
       renderStars(0, state.totalPairs);
@@ -351,12 +421,18 @@
 
     function advanceRound() {
       clearTimers();
+      clearDisambiguation();
       if (!state) return;
       state = engineMod.advanceToNextRound(state);
     }
 
+    function getDisambiguateCandidates() {
+      return disambiguateCandidates.slice();
+    }
+
     function unmount() {
       clearTimers();
+      clearDisambiguation();
       state = null;
       adapter = null;
       renderedStateRef = null;
@@ -370,6 +446,7 @@
       createEngineForSession: createEngineForSession,
       getEngine: getEngine,
       getActiveGrammar: getActiveGrammar,
+      getDisambiguateCandidates: getDisambiguateCandidates,
       startRound: startRound,
       advanceRound: advanceRound,
       onVoiceResult: onVoiceResult,
@@ -383,6 +460,7 @@
   return {
     id: id,
     HIGHLIGHT_FLIP_DELAY_MS: HIGHLIGHT_FLIP_DELAY_MS,
+    formatDisambiguatePrompt: formatDisambiguatePrompt,
     createController: createController,
   };
 });
