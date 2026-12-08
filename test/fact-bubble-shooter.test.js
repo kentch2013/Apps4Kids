@@ -511,16 +511,16 @@ test("14. Fact Bubbles plugin contract, constrained voice grammar, 450ms flight 
   assert.strictEqual(ctrl.getState(), null);
 });
 
-// 15. Service Worker Precache & SW v24 Lockstep for Fact Bubbles
-test("15. Service Worker precaches Fact Bubbles modules and keeps SW cache in lockstep (apps4kids-webpoc-v24)", () => {
+// 15. Service Worker Precache & SW v25 Lockstep for Fact Bubbles
+test("15. Service Worker precaches Fact Bubbles modules and keeps SW cache in lockstep (apps4kids-webpoc-v25)", () => {
   const swMod = require(path.join(ROOT, "web-poc/sw.js"));
-  assert.strictEqual(swMod.CACHE_NAME, "apps4kids-webpoc-v24");
+  assert.strictEqual(swMod.CACHE_NAME, "apps4kids-webpoc-v25");
   assert.ok(swMod.PRECACHE_ASSETS.includes("./shared/hex-bubble-engine.js"));
   assert.ok(swMod.PRECACHE_ASSETS.includes("./shared/fact-family-rules.js"));
   assert.ok(swMod.PRECACHE_ASSETS.includes("./games/fact-bubble-shooter/app.js"));
 
   const hostApp = fs.readFileSync(path.join(ROOT, "web-poc/games/whack-a-mole/app.js"), "utf8");
-  assert.ok(hostApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v24"'));
+  assert.ok(hostApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v25"'));
   assert.ok(hostApp.includes("./shared/hex-bubble-engine.js"));
   assert.ok(hostApp.includes("./shared/fact-family-rules.js"));
   assert.ok(hostApp.includes("./games/fact-bubble-shooter/app.js"));
@@ -853,4 +853,222 @@ test("19. Fact Bubbles mounts with populated ceiling bubbles and bubble-hit traj
     20,
     "hexEngine.createGameState({ grid }) defensive alias must populate all 20 bubbles"
   );
+});
+
+// 20. Issue #95 — Partial Voice Debounce/Aliases, Dry-Run Mode Bar, Rotating Cannon & Bubble Flight Animation
+test("20. Fact Bubbles partial voice debouncing/aliases, dry-run bar mode check, rotating SVG cannon, and flight animation phase", () => {
+  const BubbleApp = require(path.join(ROOT, "web-poc/games/fact-bubble-shooter/app.js"));
+  const Critters = require(path.join(ROOT, "web-poc/shared/critters.js"));
+  const DirectionalVoice = require(path.join(ROOT, "web-poc/shared/directional-voice.js"));
+
+  // 20a. Phonetic alias support from directional-voice.js
+  for (const leftAlias of ["left", "lef", "leff", "laft"]) {
+    assert.strictEqual(
+      BubbleApp.parseVoiceCommand(leftAlias),
+      "left",
+      `parseVoiceCommand("${leftAlias}") must map to "left"`
+    );
+  }
+  for (const rightAlias of ["right", "rite", "write", "wright", "ryte", "ryt"]) {
+    assert.strictEqual(
+      BubbleApp.parseVoiceCommand(rightAlias),
+      "right",
+      `parseVoiceCommand("${rightAlias}") must map to "right"`
+    );
+  }
+
+  // 20b. Host app partial-transcript routing and focused grammar when calibration is skipped
+  const hostSrc = fs.readFileSync(path.join(ROOT, "web-poc/games/whack-a-mole/app.js"), "utf8");
+  const partialFnStart = hostSrc.indexOf("function handlePartialRecognizedPayload");
+  const partialFnSlice = hostSrc.slice(partialFnStart, partialFnStart + 360);
+  assert.ok(
+    partialFnSlice.includes("isFactBubbleActive()") && partialFnSlice.includes("factBubbleCtrl.onVoiceResult(payload)"),
+    "handlePartialRecognizedPayload must route partial transcripts to factBubbleCtrl.onVoiceResult(payload)"
+  );
+  assert.ok(
+    hostSrc.includes('sessionCfg.gameId === "fact-bubble-shooter"') && hostSrc.includes("skipCalibration"),
+    "whack-a-mole/app.js must keep Fact Bubbles grammar focused when skipCalibration is true"
+  );
+
+  // 20c. CSS classes for rotating cannon, recoil puff, and flying bubble (zero inline styles)
+  const css = fs.readFileSync(path.join(ROOT, "web-poc/styles.css"), "utf8");
+  for (const selector of [
+    ".bubble-cannon-barrel-group",
+    ".bubble-cannon-barrel",
+    ".bubble-cannon-muzzle",
+    ".bubble-cannon-base",
+    ".bubble-cannon-puff",
+    ".bubble-flying",
+  ]) {
+    assert.ok(css.includes(selector), `web-poc/styles.css must define ${selector}`);
+  }
+  const appSrc = fs.readFileSync(path.join(ROOT, "web-poc/games/fact-bubble-shooter/app.js"), "utf8");
+  assert.ok(!/\bstyle\s*=\s*["'`]/i.test(appSrc), "fact-bubble-shooter/app.js must contain zero inline style= attributes");
+
+  // Mock DOM helper
+  function createMockElement(tagName, ownerDoc) {
+    return {
+      tagName: String(tagName || "div").toUpperCase(),
+      className: "",
+      textContent: "",
+      _innerHTML: "",
+      get innerHTML() {
+        return this._innerHTML;
+      },
+      set innerHTML(val) {
+        this._innerHTML = String(val || "");
+        if (!this._innerHTML) this.children = [];
+      },
+      hidden: false,
+      attributes: {},
+      children: [],
+      ownerDocument: ownerDoc,
+      setAttribute(name, value) {
+        this.attributes[name] = String(value);
+      },
+      getAttribute(name) {
+        return Object.prototype.hasOwnProperty.call(this.attributes, name)
+          ? this.attributes[name]
+          : null;
+      },
+      appendChild(child) {
+        this.children.push(child);
+        return child;
+      },
+      addEventListener() {},
+      querySelector() {
+        return null;
+      },
+    };
+  }
+
+  function collectHtml(node) {
+    let out = node.innerHTML || "";
+    for (const ch of node.children || []) {
+      out += collectHtml(ch);
+    }
+    return out;
+  }
+
+  const mockDoc = {
+    createElement(tag) {
+      return createMockElement(tag, mockDoc);
+    },
+  };
+  const boardEl = createMockElement("div", mockDoc);
+  const dryRunBarEl = createMockElement("div", mockDoc);
+  const scheduled = [];
+
+  const ctrl = BubbleApp.createController({
+    hexEngine: Engine,
+    rulesMod: Rules,
+    crittersMod: Critters,
+    directionalVoiceMod: DirectionalVoice,
+    boardEl,
+    dryRunBarEl,
+    getRecognizer: () => ({ mode: "dry-run", simulateWord: () => {} }),
+    playSfx: () => {},
+    setTimeoutFn: (fn, ms) => {
+      const id = scheduled.length + 1;
+      scheduled.push({ id, fn, ms, cleared: false });
+      return id;
+    },
+    clearTimeoutFn: (id) => {
+      const entry = scheduled.find((s) => s.id === id);
+      if (entry) entry.cleared = true;
+    },
+  });
+
+  ctrl.mount(boardEl, { gameId: "fact-bubble-shooter", bubbleOptions: { mode: "clear", rangePreset: "1-10" } });
+
+  // 20d. syncDryRunBar() renders dry-run controls when recognizer.mode === "dry-run"
+  assert.strictEqual(dryRunBarEl.hidden, false, 'dryRunBarEl must be visible when recognizer.mode === "dry-run"');
+  assert.ok(
+    dryRunBarEl.children.some((ch) => ch.getAttribute("data-bubble-sim") === "left") &&
+      dryRunBarEl.children.some((ch) => ch.getAttribute("data-bubble-sim") === "right") &&
+      dryRunBarEl.children.some((ch) => ch.getAttribute("data-bubble-sim") === "shoot"),
+    "dryRunBarEl must render left, right, and shoot simulation buttons"
+  );
+
+  // 20e. Partial-transcript debouncing & final dedupe
+  const st = ctrl.getState();
+  st.aimIndex = 3;
+  const p1 = ctrl.onVoiceResult({ text: "lef", isPartial: true, timestampMs: 1000 });
+  assert.strictEqual(p1.action, "aim");
+  assert.strictEqual(st.aimIndex, 2);
+
+  // Repeated identical partial within debounce window -> ignored
+  const p2 = ctrl.onVoiceResult({ text: "lef", isPartial: true, timestampMs: 1120 });
+  assert.strictEqual(p2.action, "ignore");
+  assert.strictEqual(p2.reason, "debounced");
+  assert.strictEqual(st.aimIndex, 2);
+
+  // Matching final result right after partial -> deduped (no double step)
+  const f1 = ctrl.onVoiceResult({ text: "left", isFinal: true, timestampMs: 1220 });
+  assert.strictEqual(f1.action, "ignore");
+  assert.strictEqual(f1.reason, "deduped_final");
+  assert.strictEqual(st.aimIndex, 2);
+
+  // New utterance after debounce -> accepted immediately
+  const p3 = ctrl.onVoiceResult({ text: "rite", isPartial: true, timestampMs: 1600 });
+  assert.strictEqual(p3.action, "aim");
+  assert.strictEqual(st.aimIndex, 3);
+
+  // 20f. Rotating SVG cannon markup & monotonic angle progression across aimIndex 0..6
+  const angles = [];
+  for (let idx = 0; idx <= 6; idx += 1) {
+    st.aimIndex = idx;
+    ctrl.renderBoard();
+    const html = collectHtml(boardEl);
+    assert.ok(html.includes('class="bubble-cannon-base"'), "SVG must render .bubble-cannon-base");
+    assert.ok(html.includes('class="bubble-cannon-barrel"'), "SVG must render .bubble-cannon-barrel");
+    const m = html.match(/class="bubble-cannon-barrel-group"[^>]*data-cannon-angle="(-?\d+(?:\.\d+)?)"[^>]*transform="rotate\((-?\d+(?:\.\d+)?)\s+/);
+    assert.ok(m, `Rotating cannon barrel group must expose data-cannon-angle and SVG rotate() transform at aimIndex=${idx}`);
+    const deg = Number(m[1]);
+    assert.strictEqual(deg, Number(m[2]), "data-cannon-angle must match SVG rotate() angle");
+    angles.push(deg);
+  }
+  assert.ok(angles[0] < 0, `aimIndex=0 should tilt left (< 0 deg), got ${angles[0]}`);
+  assert.strictEqual(angles[3], 0, `aimIndex=3 should point straight up (0 deg), got ${angles[3]}`);
+  assert.ok(angles[6] > 0, `aimIndex=6 should tilt right (> 0 deg), got ${angles[6]}`);
+  for (let i = 1; i < angles.length; i += 1) {
+    assert.ok(angles[i] > angles[i - 1], `Cannon angle must increase monotonically across aimIndex 0..6 (${angles.join(", ")})`);
+  }
+
+  // 20g. Visible .bubble-flying flight phase before impact/pop/equation banner resolution
+  st.grid = Engine.createEmptyGrid(st.maxRows, 0);
+  st.grid[0][2] = { value: 4 };
+  st.grid[0][3] = { value: 6 };
+  st.grid[0][6] = { value: 5 };
+  st.aimIndex = 3;
+  st.currentBubble = 10;
+  st.nextBubble = 2;
+  ctrl.renderBoard();
+
+  const shootRes = ctrl.onVoiceResult({ text: "shoot", isFinal: true, timestampMs: 2500 });
+  assert.strictEqual(shootRes.action, "shoot");
+  assert.strictEqual(ctrl.isBubbleInFlight(), true, "Controller must enter flight phase on shoot");
+
+  const midFlightHtml = collectHtml(boardEl);
+  assert.ok(midFlightHtml.includes('class="bubble-flying"'), "Mid-flight SVG must render .bubble-flying element");
+  assert.ok(midFlightHtml.includes('bubble-cannon-puff'), "Mid-flight SVG must render cannon recoil muzzle puff");
+  assert.ok(!midFlightHtml.includes("bubble-cell-popping"), "Pop animation must be withheld until bubble impact");
+  const midFlightBanner = boardEl.children.find((ch) => ch.className === "bubble-equation-banner");
+  assert.ok(midFlightBanner && midFlightBanner.hidden === true, "Equation banner DOM element must stay hidden during flight phase");
+  const midFlightCells = midFlightHtml.match(/<g class="bubble-cell"/g) || [];
+  assert.strictEqual(midFlightCells.length, 3, "Pre-shot ceiling bubbles (3) must remain intact until impact");
+
+  // Flush impact timer -> flying bubble clears, pop animation & equation banner appear
+  const impactTask = scheduled.find((s) => !s.cleared && s.ms === BubbleApp.FLIGHT_ANIM_MS);
+  assert.ok(impactTask, "Shoot must schedule a flight impact timer at FLIGHT_ANIM_MS");
+  impactTask.fn();
+  assert.strictEqual(ctrl.isBubbleInFlight(), false, "Flight phase must end after impact timer");
+
+  const postImpactHtml = collectHtml(boardEl);
+  assert.ok(!postImpactHtml.includes('class="bubble-flying"'), ".bubble-flying must be removed on impact");
+  assert.ok(postImpactHtml.includes("bubble-cell-popping"), "Pop animation must appear on impact");
+  const postImpactBanner = boardEl.children.find((ch) => ch.className === "bubble-equation-banner");
+  assert.ok(postImpactBanner && postImpactBanner.hidden === false, "Equation banner DOM element must become visible on impact");
+
+  ctrl.unmount();
 });

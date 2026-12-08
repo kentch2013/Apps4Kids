@@ -19,8 +19,13 @@
 
   const id = "fact-bubble-shooter";
   const VOICE_GRAMMAR = Object.freeze(["left", "right", "shoot", "fire", "[unk]"]);
+  const AIM_PARTIAL_DEBOUNCE_MS = 320;
+  const FINAL_DEDUPE_MS = 650;
+  const FLIGHT_ANIM_MS = 360;
   const FLIGHT_LOCK_MS = 450;
+  const POP_ANIM_MS = 450;
   const EQUATION_BANNER_MS = 1600;
+  const CANNON_MUZZLE_OFFSET_PX = 22;
   const CELL_PX = 44;
   const BOARD_PAD_X = 16;
   const BOARD_PAD_Y = 12;
@@ -29,6 +34,18 @@
   const DEFAULT_CRITTER_PREFIX = "../assets/visuals/critters/";
   const CHEERING_CRITTERS = Object.freeze(["frog", "bunny", "panda"]);
   const BEST_SCORE_STORAGE_KEY = "apps4kids_fact_bubble_best_v1";
+  const FALLBACK_DIR_ALIASES = Object.freeze({
+    left: "left",
+    lef: "left",
+    leff: "left",
+    laft: "left",
+    right: "right",
+    rite: "right",
+    write: "right",
+    wright: "right",
+    ryte: "right",
+    ryt: "right",
+  });
 
   function formatEquationBanner(matchGroups) {
     if (!Array.isArray(matchGroups) || matchGroups.length === 0) return "";
@@ -123,16 +140,46 @@
       .trim();
   }
 
-  function parseVoiceCommand(rawText) {
+  function resolveDirectionalVoiceMod(overrideMod) {
+    if (overrideMod && typeof overrideMod.normalizeDirectionToken === "function") {
+      return overrideMod;
+    }
+    if (
+      typeof globalThis !== "undefined" &&
+      globalThis.Apps4KidsDirectionalVoice &&
+      typeof globalThis.Apps4KidsDirectionalVoice.normalizeDirectionToken === "function"
+    ) {
+      return globalThis.Apps4KidsDirectionalVoice;
+    }
+    if (typeof require === "function") {
+      try {
+        const loaded = require("../../shared/directional-voice.js");
+        if (loaded && typeof loaded.normalizeDirectionToken === "function") {
+          return loaded;
+        }
+      } catch (_err) {
+        // Ignore when bundled in browser without CommonJS require
+      }
+    }
+    return null;
+  }
+
+  function parseVoiceCommand(rawText, directionalVoiceMod) {
     const clean = normalizeText(rawText);
     if (!clean) return null;
+    const dirMod = resolveDirectionalVoiceMod(directionalVoiceMod);
     const tokens = clean.split(" ");
     for (let i = tokens.length - 1; i >= 0; i -= 1) {
       const tok = tokens[i];
       if (tok === "stop" || tok === "quit" || tok === "exit") return "stop";
       if (tok === "shoot" || tok === "fire") return "shoot";
-      if (tok === "left") return "left";
-      if (tok === "right") return "right";
+      if (dirMod) {
+        const dir = dirMod.normalizeDirectionToken(tok);
+        if (dir === "left" || dir === "right") return dir;
+      }
+      if (Object.prototype.hasOwnProperty.call(FALLBACK_DIR_ALIASES, tok)) {
+        return FALLBACK_DIR_ALIASES[tok];
+      }
     }
     return null;
   }
@@ -157,6 +204,7 @@
     const hexEngine = (deps && deps.hexEngine) || globalHexEngine;
     const rulesMod = (deps && deps.rulesMod) || globalRulesMod;
     const crittersMod = (deps && deps.crittersMod) || globalCrittersMod;
+    const directionalVoiceMod = (deps && deps.directionalVoiceMod) || null;
     let boardEl = (deps && deps.boardEl) || null;
     const dryRunBarEl = (deps && deps.dryRunBarEl) || null;
     const getRecognizer = (deps && deps.getRecognizer) || function () { return null; };
@@ -172,14 +220,38 @@
     let sessionOptions = { mode: "clear", rangePreset: "1-10" };
     let flightLocked = false;
     let flightLockTimer = null;
+    let flightImpactTimer = null;
+    let popAnimTimer = null;
+    let flightRafId = null;
+    let activeFlight = null;
     let roundEndTimer = null;
     let equationBannerTimer = null;
     let activeEquationBanner = "";
     let animatingPopCells = [];
     let animatingDropCells = [];
     let lastShotSummary = null;
+    let lastPartialCmd = null;
+    let lastPartialAtMs = -Infinity;
+    let lastPartialTokenCount = 0;
+    let keydownHandler = null;
+
+    function cancelFlightRaf() {
+      if (flightRafId !== null && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(flightRafId);
+      }
+      flightRafId = null;
+    }
 
     function clearTimers() {
+      cancelFlightRaf();
+      if (flightImpactTimer !== null) {
+        clearTimeoutFn(flightImpactTimer);
+        flightImpactTimer = null;
+      }
+      if (popAnimTimer !== null) {
+        clearTimeoutFn(popAnimTimer);
+        popAnimTimer = null;
+      }
       if (flightLockTimer !== null) {
         clearTimeoutFn(flightLockTimer);
         flightLockTimer = null;
@@ -193,9 +265,72 @@
         equationBannerTimer = null;
       }
       flightLocked = false;
+      activeFlight = null;
       activeEquationBanner = "";
       animatingPopCells = [];
       animatingDropCells = [];
+      lastPartialCmd = null;
+      lastPartialAtMs = -Infinity;
+      lastPartialTokenCount = 0;
+    }
+
+    function computeCannonAngleDeg(launcherOrigin, aimIndex) {
+      const aimTarget = hexEngine.getAimTarget(aimIndex);
+      const dx = aimTarget.x - launcherOrigin.x;
+      const dy = aimTarget.y - launcherOrigin.y;
+      const rad = Math.atan2(dx, -dy);
+      return Number(((rad * 180) / Math.PI).toFixed(1));
+    }
+
+    function getMuzzleSvgPoint(lx, ly, angleDeg) {
+      const rad = (angleDeg * Math.PI) / 180;
+      return {
+        x: Number((lx + Math.sin(rad) * CANNON_MUZZLE_OFFSET_PX).toFixed(2)),
+        y: Number((ly - Math.cos(rad) * CANNON_MUZZLE_OFFSET_PX).toFixed(2)),
+      };
+    }
+
+    function startFlightAnimationLoop(flight) {
+      cancelFlightRaf();
+      if (
+        !flight ||
+        !boardEl ||
+        typeof boardEl.querySelector !== "function" ||
+        typeof requestAnimationFrame !== "function"
+      ) {
+        return;
+      }
+      const waypoints = flight.waypoints;
+      if (!Array.isArray(waypoints) || waypoints.length < 2) return;
+      const startTime =
+        typeof performance !== "undefined" && typeof performance.now === "function"
+          ? performance.now()
+          : Date.now();
+      const totalDx = flight.endX - flight.startX;
+      const totalDy = flight.endY - flight.startY;
+
+      function step(nowTs) {
+        if (!activeFlight || activeFlight !== flight) {
+          flightRafId = null;
+          return;
+        }
+        const elapsed = Math.max(0, (Number.isFinite(nowTs) ? nowTs : Date.now()) - startTime);
+        const rawT = Math.min(1, elapsed / FLIGHT_ANIM_MS);
+        const easedT = 1 - Math.pow(1 - rawT, 2);
+        const flyingEl = boardEl.querySelector(".bubble-flying");
+        if (flyingEl && typeof flyingEl.setAttribute === "function") {
+          const dx = Number((totalDx * easedT).toFixed(2));
+          const dy = Number((totalDy * easedT).toFixed(2));
+          flyingEl.setAttribute("transform", "translate(" + dx + " " + dy + ")");
+        }
+        if (rawT < 1) {
+          flightRafId = requestAnimationFrame(step);
+        } else {
+          flightRafId = null;
+        }
+      }
+
+      flightRafId = requestAnimationFrame(step);
     }
 
     function getRangeConfig() {
@@ -251,7 +386,7 @@
     function syncDryRunBar() {
       if (!dryRunBarEl || !dryRunBarEl.ownerDocument) return;
       const rec = getRecognizer();
-      const isDry = Boolean(rec && rec.isDryRun);
+      const isDry = Boolean(rec && (rec.mode === "dry-run" || rec.isDryRun));
       dryRunBarEl.hidden = !isDry;
       if (!isDry) {
         dryRunBarEl.innerHTML = "";
@@ -316,7 +451,7 @@
       eqBanner.className = "bubble-equation-banner";
       eqBanner.setAttribute("role", "status");
       eqBanner.setAttribute("aria-live", "polite");
-      eqBanner.hidden = !activeEquationBanner;
+      eqBanner.hidden = !activeEquationBanner || Boolean(activeFlight);
       eqBanner.textContent = activeEquationBanner;
       boardEl.appendChild(eqBanner);
 
@@ -326,6 +461,14 @@
       const dangerLineY = toSvgY(dangerBoardY - hexEngine.BUBBLE_RADIUS * 0.4);
       const bubbleRadiusPx = Number((hexEngine.BUBBLE_RADIUS * CELL_PX - 2).toFixed(2));
       const ghostRadiusPx = Number((hexEngine.BUBBLE_RADIUS * CELL_PX - 3).toFixed(2));
+      const lx = toSvgX(launcherOrigin.x);
+      const ly = toSvgY(launcherOrigin.y);
+      const displayAimIndex = activeFlight ? activeFlight.aimIndex : state.aimIndex;
+      const cannonAngleDeg = activeFlight
+        ? activeFlight.angleDeg
+        : computeCannonAngleDeg(launcherOrigin, state.aimIndex, trajectory, state.rowParityOffset);
+      const muzzlePt = getMuzzleSvgPoint(lx, ly, cannonAngleDeg);
+
       const svgParts = [
         '<svg class="bubble-svg" viewBox="0 0 ' +
           svgWidth +
@@ -343,7 +486,7 @@
           '" />',
       ];
 
-      if (trajectory && trajectory.landingCell) {
+      if (!activeFlight && trajectory && trajectory.landingCell) {
         const landCenter = hexEngine.cellCenter(
           trajectory.landingCell.row,
           trajectory.landingCell.col,
@@ -351,9 +494,9 @@
         );
         svgParts.push(
           '<line class="bubble-trajectory-line" x1="' +
-            toSvgX(launcherOrigin.x) +
+            muzzlePt.x +
             '" y1="' +
-            toSvgY(launcherOrigin.y) +
+            muzzlePt.y +
             '" x2="' +
             toSvgX(landCenter.x) +
             '" y2="' +
@@ -371,12 +514,15 @@
         );
       }
 
-      for (let r = 0; r < state.grid.length; r += 1) {
-        for (let c = 0; c < state.grid[r].length; c += 1) {
-          const cell = state.grid[r][c];
+      const gridToRender = activeFlight ? activeFlight.preShotGrid : state.grid;
+      const parityToRender = activeFlight ? activeFlight.preShotParityOffset : state.rowParityOffset;
+
+      for (let r = 0; r < gridToRender.length; r += 1) {
+        for (let c = 0; c < gridToRender[r].length; c += 1) {
+          const cell = gridToRender[r][c];
           if (!cell) continue;
           const val = typeof cell === "object" ? cell.value : cell;
-          const center = hexEngine.cellCenter(r, c, state.rowParityOffset);
+          const center = hexEngine.cellCenter(r, c, parityToRender);
           const cx = toSvgX(center.x);
           const cy = toSvgY(center.y);
           svgParts.push(
@@ -403,80 +549,183 @@
         }
       }
 
-      for (let i = 0; i < animatingPopCells.length; i += 1) {
-        const pc = animatingPopCells[i];
-        const center = hexEngine.cellCenter(pc.row, pc.col, state.rowParityOffset);
-        const cx = toSvgX(center.x);
-        const cy = toSvgY(center.y);
-        svgParts.push(
-          '<g class="bubble-cell bubble-cell-popping" data-row="' +
-            pc.row +
-            '" data-col="' +
-            pc.col +
-            '"><circle class="bubble-circle bubble-circle-popping" cx="' +
-            cx +
-            '" cy="' +
-            cy +
-            '" r="' +
-            bubbleRadiusPx +
-            '" /><text class="bubble-label" x="' +
-            cx +
-            '" y="' +
-            cy +
-            '">' +
-            escapeXml(pc.value != null ? pc.value : "") +
-            "</text></g>"
-        );
+      if (!activeFlight) {
+        for (let i = 0; i < animatingPopCells.length; i += 1) {
+          const pc = animatingPopCells[i];
+          const center = hexEngine.cellCenter(pc.row, pc.col, state.rowParityOffset);
+          const cx = toSvgX(center.x);
+          const cy = toSvgY(center.y);
+          svgParts.push(
+            '<g class="bubble-cell bubble-cell-popping" data-row="' +
+              pc.row +
+              '" data-col="' +
+              pc.col +
+              '"><circle class="bubble-circle bubble-circle-popping" cx="' +
+              cx +
+              '" cy="' +
+              cy +
+              '" r="' +
+              bubbleRadiusPx +
+              '" /><text class="bubble-label" x="' +
+              cx +
+              '" y="' +
+              cy +
+              '">' +
+              escapeXml(pc.value != null ? pc.value : "") +
+              "</text></g>"
+          );
+        }
+
+        for (let i = 0; i < animatingDropCells.length; i += 1) {
+          const dc = animatingDropCells[i];
+          const center = hexEngine.cellCenter(dc.row, dc.col, state.rowParityOffset);
+          const cx = toSvgX(center.x);
+          const cy = toSvgY(center.y);
+          svgParts.push(
+            '<g class="bubble-cell bubble-cell-dropping" data-row="' +
+              dc.row +
+              '" data-col="' +
+              dc.col +
+              '"><circle class="bubble-circle bubble-circle-dropping" cx="' +
+              cx +
+              '" cy="' +
+              cy +
+              '" r="' +
+              bubbleRadiusPx +
+              '" /><text class="bubble-label" x="' +
+              cx +
+              '" y="' +
+              cy +
+              '">' +
+              escapeXml(dc.value != null ? dc.value : "") +
+              "</text></g>"
+          );
+        }
       }
 
-      for (let i = 0; i < animatingDropCells.length; i += 1) {
-        const dc = animatingDropCells[i];
-        const center = hexEngine.cellCenter(dc.row, dc.col, state.rowParityOffset);
-        const cx = toSvgX(center.x);
-        const cy = toSvgY(center.y);
-        svgParts.push(
-          '<g class="bubble-cell bubble-cell-dropping" data-row="' +
-            dc.row +
-            '" data-col="' +
-            dc.col +
-            '"><circle class="bubble-circle bubble-circle-dropping" cx="' +
-            cx +
-            '" cy="' +
-            cy +
-            '" r="' +
-            bubbleRadiusPx +
-            '" /><text class="bubble-label" x="' +
-            cx +
-            '" y="' +
-            cy +
-            '">' +
-            escapeXml(dc.value != null ? dc.value : "") +
-            "</text></g>"
-        );
-      }
-
-      const lx = toSvgX(launcherOrigin.x);
-      const ly = toSvgY(launcherOrigin.y);
       const curLabel = escapeXml(state.currentBubble != null ? state.currentBubble : "");
-      svgParts.push(
+      const cannonMarkup =
         '<g class="bubble-launcher-node' +
-          (flightLocked ? " is-locked" : "") +
-          '" data-aim-index="' +
-          state.aimIndex +
-          '"><circle class="bubble-circle bubble-launcher-bubble" cx="' +
-          lx +
-          '" cy="' +
-          ly +
-          '" r="' +
-          bubbleRadiusPx +
-          '" /><text class="bubble-launcher-label bubble-label" x="' +
-          lx +
-          '" y="' +
-          ly +
-          '">' +
-          curLabel +
-          "</text></g></svg>"
-      );
+        (flightLocked ? " is-locked" : "") +
+        (activeFlight && activeFlight.recoil ? " is-recoiling" : "") +
+        '" data-aim-index="' +
+        displayAimIndex +
+        '" data-cannon-angle="' +
+        cannonAngleDeg +
+        '">' +
+        '<g class="bubble-cannon-barrel-group" data-cannon-angle="' +
+        cannonAngleDeg +
+        '" transform="rotate(' +
+        cannonAngleDeg +
+        " " +
+        lx +
+        " " +
+        ly +
+        ')">' +
+        '<rect class="bubble-cannon-barrel" x="' +
+        Number((lx - 18).toFixed(2)) +
+        '" y="' +
+        Number((ly - 38).toFixed(2)) +
+        '" width="36" height="44" rx="12" />' +
+        '<rect class="bubble-cannon-stripe" x="' +
+        Number((lx - 16).toFixed(2)) +
+        '" y="' +
+        Number((ly - 24).toFixed(2)) +
+        '" width="32" height="7" rx="3" />' +
+        '<rect class="bubble-cannon-muzzle" x="' +
+        Number((lx - 22).toFixed(2)) +
+        '" y="' +
+        Number((ly - 44).toFixed(2)) +
+        '" width="44" height="10" rx="5" />' +
+        (activeFlight && activeFlight.recoil
+          ? '<circle class="bubble-cannon-puff" cx="' +
+            lx +
+            '" cy="' +
+            Number((ly - 50).toFixed(2)) +
+            '" r="14" />'
+          : "") +
+        "</g>" +
+        '<g class="bubble-cannon-base">' +
+        '<rect class="bubble-cannon-carriage" x="' +
+        Number((lx - 28).toFixed(2)) +
+        '" y="' +
+        Number((ly + 4).toFixed(2)) +
+        '" width="56" height="18" rx="9" />' +
+        '<circle class="bubble-cannon-wheel" cx="' +
+        Number((lx - 22).toFixed(2)) +
+        '" cy="' +
+        Number((ly + 18).toFixed(2)) +
+        '" r="10" />' +
+        '<circle class="bubble-cannon-wheel-hub" cx="' +
+        Number((lx - 22).toFixed(2)) +
+        '" cy="' +
+        Number((ly + 18).toFixed(2)) +
+        '" r="4" />' +
+        '<circle class="bubble-cannon-wheel" cx="' +
+        Number((lx + 22).toFixed(2)) +
+        '" cy="' +
+        Number((ly + 18).toFixed(2)) +
+        '" r="10" />' +
+        '<circle class="bubble-cannon-wheel-hub" cx="' +
+        Number((lx + 22).toFixed(2)) +
+        '" cy="' +
+        Number((ly + 18).toFixed(2)) +
+        '" r="4" />' +
+        '<circle class="bubble-cannon-pivot" cx="' +
+        lx +
+        '" cy="' +
+        ly +
+        '" r="20" />' +
+        "</g>" +
+        (!activeFlight
+          ? '<circle class="bubble-circle bubble-launcher-bubble" cx="' +
+            muzzlePt.x +
+            '" cy="' +
+            muzzlePt.y +
+            '" r="' +
+            bubbleRadiusPx +
+            '" /><text class="bubble-launcher-label bubble-label" x="' +
+            muzzlePt.x +
+            '" y="' +
+            muzzlePt.y +
+            '">' +
+            curLabel +
+            "</text>"
+          : "") +
+        "</g>";
+
+      svgParts.push(cannonMarkup);
+
+      if (activeFlight) {
+        svgParts.push(
+          '<g class="bubble-flying" data-value="' +
+            escapeXml(activeFlight.value != null ? activeFlight.value : "") +
+            '" data-flight-phase="flying" data-from-x="' +
+            activeFlight.startX +
+            '" data-from-y="' +
+            activeFlight.startY +
+            '" data-to-x="' +
+            activeFlight.endX +
+            '" data-to-y="' +
+            activeFlight.endY +
+            '" transform="translate(0 0)">' +
+            '<circle class="bubble-circle bubble-flying-circle" cx="' +
+            activeFlight.startX +
+            '" cy="' +
+            activeFlight.startY +
+            '" r="' +
+            bubbleRadiusPx +
+            '" /><text class="bubble-flying-label bubble-label" x="' +
+            activeFlight.startX +
+            '" y="' +
+            activeFlight.startY +
+            '">' +
+            escapeXml(activeFlight.value != null ? activeFlight.value : "") +
+            "</text></g>"
+        );
+      }
+
+      svgParts.push("</svg>");
 
       stageWrap.innerHTML = svgParts.join("");
       boardEl.appendChild(stageWrap);
@@ -545,7 +794,50 @@
       }
       if (cmd === "shoot") {
         const range = getRangeConfig();
+        const preShotGrid = hexEngine.cloneGrid(state.grid);
+        const preShotParityOffset = state.rowParityOffset;
+        const preShotTrajectory = hexEngine.computeTrajectory(state);
+        const launcherOrigin = hexEngine.getLauncherOrigin(state.maxRows);
+        const lx = toSvgX(launcherOrigin.x);
+        const ly = toSvgY(launcherOrigin.y);
+        const angleDeg = computeCannonAngleDeg(
+          launcherOrigin,
+          state.aimIndex,
+          preShotTrajectory,
+          preShotParityOffset
+        );
+        const muzzlePt = getMuzzleSvgPoint(lx, ly, angleDeg);
+        let endX = muzzlePt.x;
+        let endY = muzzlePt.y;
+        if (preShotTrajectory && preShotTrajectory.landingCell) {
+          const landCenter = hexEngine.cellCenter(
+            preShotTrajectory.landingCell.row,
+            preShotTrajectory.landingCell.col,
+            preShotParityOffset
+          );
+          endX = toSvgX(landCenter.x);
+          endY = toSvgY(landCenter.y);
+        }
+        const flightPayload = {
+          value: state.currentBubble,
+          aimIndex: state.aimIndex,
+          angleDeg: angleDeg,
+          startX: muzzlePt.x,
+          startY: muzzlePt.y,
+          endX: endX,
+          endY: endY,
+          waypoints: [
+            { x: muzzlePt.x, y: muzzlePt.y },
+            { x: endX, y: endY },
+          ],
+          landingCell: preShotTrajectory ? preShotTrajectory.landingCell : null,
+          preShotGrid: preShotGrid,
+          preShotParityOffset: preShotParityOffset,
+          recoil: true,
+        };
+
         flightLocked = true;
+        activeFlight = flightPayload;
         playSfx("bubble_launch");
         const shotRes = hexEngine.fireBubble(state, {
           matchRule: function (grid, placedCell, ctx) {
@@ -587,15 +879,41 @@
           playSfx("bubble_cascade_drop");
         }
         renderBoard();
+        startFlightAnimationLoop(flightPayload);
+
+        if (flightImpactTimer !== null) {
+          clearTimeoutFn(flightImpactTimer);
+        }
+        flightImpactTimer = setTimeoutFn(function () {
+          flightImpactTimer = null;
+          cancelFlightRaf();
+          activeFlight = null;
+          renderBoard();
+          if (animatingPopCells.length > 0 || animatingDropCells.length > 0) {
+            if (popAnimTimer !== null) {
+              clearTimeoutFn(popAnimTimer);
+            }
+            popAnimTimer = setTimeoutFn(function () {
+              popAnimTimer = null;
+              animatingPopCells = [];
+              animatingDropCells = [];
+              renderBoard();
+            }, POP_ANIM_MS);
+          }
+        }, FLIGHT_ANIM_MS);
 
         if (flightLockTimer !== null) {
           clearTimeoutFn(flightLockTimer);
         }
         flightLockTimer = setTimeoutFn(function () {
           flightLockTimer = null;
+          cancelFlightRaf();
+          activeFlight = null;
           flightLocked = false;
-          animatingPopCells = [];
-          animatingDropCells = [];
+          if (popAnimTimer === null) {
+            animatingPopCells = [];
+            animatingDropCells = [];
+          }
           renderBoard();
         }, FLIGHT_LOCK_MS);
 
@@ -624,9 +942,83 @@
     function onVoiceResult(payload) {
       if (!state || !payload) return { action: "ignore" };
       const text = typeof payload === "string" ? payload : payload.text || "";
-      const cmd = parseVoiceCommand(text);
+      const isPartial = Boolean(payload && typeof payload === "object" && payload.isPartial);
+      const nowMs =
+        payload && typeof payload === "object" && Number.isFinite(payload.timestampMs)
+          ? payload.timestampMs
+          : Date.now();
+      const cmd = parseVoiceCommand(text, directionalVoiceMod);
       if (!cmd) return { action: "ignore" };
+
+      const cleanTokens = normalizeText(text).split(" ").filter(Boolean);
+      const tokenCount = cleanTokens.length;
+
+      if (isPartial) {
+        if (cmd === lastPartialCmd) {
+          const elapsed = nowMs - lastPartialAtMs;
+          if (elapsed >= 0 && (elapsed < AIM_PARTIAL_DEBOUNCE_MS || tokenCount <= lastPartialTokenCount)) {
+            return { action: "ignore", reason: "debounced" };
+          }
+        }
+        const res = handleCommand(cmd);
+        if (res && res.action !== "ignore") {
+          lastPartialCmd = cmd;
+          lastPartialAtMs = nowMs;
+          lastPartialTokenCount = tokenCount;
+        }
+        return res;
+      }
+
+      if (lastPartialCmd && cmd === lastPartialCmd) {
+        const elapsed = nowMs - lastPartialAtMs;
+        const prevTokenCount = lastPartialTokenCount;
+        lastPartialCmd = null;
+        lastPartialAtMs = -Infinity;
+        lastPartialTokenCount = 0;
+        if (elapsed >= 0 && elapsed < FINAL_DEDUPE_MS && tokenCount <= prevTokenCount) {
+          return { action: "ignore", reason: "deduped_final" };
+        }
+      } else {
+        lastPartialCmd = null;
+        lastPartialAtMs = -Infinity;
+        lastPartialTokenCount = 0;
+      }
+
       return handleCommand(cmd);
+    }
+
+    function installKeyboardFallback() {
+      removeKeyboardFallback();
+      if (typeof document === "undefined" || typeof document.addEventListener !== "function") {
+        return;
+      }
+      keydownHandler = function (ev) {
+        if (!state || state.status !== "playing") return;
+        if (boardEl && boardEl.hidden) return;
+        const key = ev && ev.key ? ev.key : "";
+        if (key === "ArrowLeft") {
+          if (typeof ev.preventDefault === "function") ev.preventDefault();
+          handleCommand("left");
+        } else if (key === "ArrowRight") {
+          if (typeof ev.preventDefault === "function") ev.preventDefault();
+          handleCommand("right");
+        } else if (key === " " || key === "Spacebar" || key === "Enter") {
+          if (typeof ev.preventDefault === "function") ev.preventDefault();
+          handleCommand("shoot");
+        }
+      };
+      document.addEventListener("keydown", keydownHandler);
+    }
+
+    function removeKeyboardFallback() {
+      if (
+        keydownHandler &&
+        typeof document !== "undefined" &&
+        typeof document.removeEventListener === "function"
+      ) {
+        document.removeEventListener("keydown", keydownHandler);
+      }
+      keydownHandler = null;
     }
 
     function installTestHook() {
@@ -641,6 +1033,9 @@
           getActiveGrammar: getActiveGrammar,
           isFlightLocked: function () {
             return flightLocked;
+          },
+          isBubbleInFlight: function () {
+            return Boolean(activeFlight);
           },
           getEquationBanner: function () {
             return activeEquationBanner;
@@ -678,6 +1073,7 @@
         },
       };
       installTestHook();
+      installKeyboardFallback();
       renderBoard();
       return adapter;
     }
@@ -710,6 +1106,7 @@
     function unmount() {
       clearTimers();
       removeTestHook();
+      removeKeyboardFallback();
       state = null;
       adapter = null;
       lastShotSummary = null;
@@ -731,6 +1128,9 @@
       isFlightLocked: function () {
         return flightLocked;
       },
+      isBubbleInFlight: function () {
+        return Boolean(activeFlight);
+      },
       getEquationBanner: function () {
         return activeEquationBanner;
       },
@@ -742,6 +1142,9 @@
   return {
     id: id,
     VOICE_GRAMMAR: VOICE_GRAMMAR,
+    AIM_PARTIAL_DEBOUNCE_MS: AIM_PARTIAL_DEBOUNCE_MS,
+    FINAL_DEDUPE_MS: FINAL_DEDUPE_MS,
+    FLIGHT_ANIM_MS: FLIGHT_ANIM_MS,
     FLIGHT_LOCK_MS: FLIGHT_LOCK_MS,
     EQUATION_BANNER_MS: EQUATION_BANNER_MS,
     CHEERING_CRITTERS: CHEERING_CRITTERS,

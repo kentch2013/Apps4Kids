@@ -130,7 +130,7 @@
   }
 
   const APP_VERSION = "0.1.0";
-  const SW_CACHE_NAME = "apps4kids-webpoc-v24";
+  const SW_CACHE_NAME = "apps4kids-webpoc-v25";
 
   function formatVersionBadge(appVersion, cacheName) {
     const match = String(cacheName || "").match(/-(v\d+)$/);
@@ -1065,6 +1065,10 @@
 
   function handlePartialRecognizedPayload(payload) {
     if (voicePhase !== "playing" || promptMicGated || !engine) return;
+    if (isFactBubbleActive()) {
+      factBubbleCtrl.onVoiceResult(payload);
+      return;
+    }
     if (isSequenceSnakeActive()) {
       sequenceSnakeCtrl.onVoiceResult(payload);
     }
@@ -1485,7 +1489,7 @@
     }
 
     const grammar =
-      sessionCfg.gameId === "sequence-snake" && skipCalibration
+      (sessionCfg.gameId === "sequence-snake" || sessionCfg.gameId === "fact-bubble-shooter") && skipCalibration
         ? engine.getGrammar()
         : Array.from(new Set(engine.getGrammar().concat(Cal.STAGE_B_WORDS)));
 
