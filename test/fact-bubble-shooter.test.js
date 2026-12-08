@@ -511,16 +511,16 @@ test("14. Fact Bubbles plugin contract, constrained voice grammar, 450ms flight 
   assert.strictEqual(ctrl.getState(), null);
 });
 
-// 15. Service Worker Precache & SW v20 Lockstep for Fact Bubbles
-test("15. Service Worker precaches Fact Bubbles modules and keeps SW cache in lockstep (apps4kids-webpoc-v20)", () => {
+// 15. Service Worker Precache & SW v21 Lockstep for Fact Bubbles
+test("15. Service Worker precaches Fact Bubbles modules and keeps SW cache in lockstep (apps4kids-webpoc-v21)", () => {
   const swMod = require(path.join(ROOT, "web-poc/sw.js"));
-  assert.strictEqual(swMod.CACHE_NAME, "apps4kids-webpoc-v20");
+  assert.strictEqual(swMod.CACHE_NAME, "apps4kids-webpoc-v21");
   assert.ok(swMod.PRECACHE_ASSETS.includes("./shared/hex-bubble-engine.js"));
   assert.ok(swMod.PRECACHE_ASSETS.includes("./shared/fact-family-rules.js"));
   assert.ok(swMod.PRECACHE_ASSETS.includes("./games/fact-bubble-shooter/app.js"));
 
   const hostApp = fs.readFileSync(path.join(ROOT, "web-poc/games/whack-a-mole/app.js"), "utf8");
-  assert.ok(hostApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v20"'));
+  assert.ok(hostApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v21"'));
   assert.ok(hostApp.includes("./shared/hex-bubble-engine.js"));
   assert.ok(hostApp.includes("./shared/fact-family-rules.js"));
   assert.ok(hostApp.includes("./games/fact-bubble-shooter/app.js"));
@@ -727,4 +727,130 @@ test("18. Offline Fact Bubbles voice-eval fixtures cover left/right/shoot/fire, 
       `Fact Bubbles voice eval must cover category: ${tag}`
     );
   }
+});
+
+// 19. Issue #85 — Non-Empty Initial Hex Board on Mount & Defensive createGameState({ grid }) Alias
+test("19. Fact Bubbles mounts with populated ceiling bubbles and bubble-hit trajectory across all modes and presets", () => {
+  const BubbleApp = require(path.join(ROOT, "web-poc/games/fact-bubble-shooter/app.js"));
+  const Critters = require(path.join(ROOT, "web-poc/shared/critters.js"));
+
+  function createMockElement(tagName, ownerDoc) {
+    const el = {
+      tagName: String(tagName || "div").toUpperCase(),
+      className: "",
+      textContent: "",
+      innerHTML: "",
+      hidden: false,
+      attributes: {},
+      children: [],
+      ownerDocument: ownerDoc,
+      setAttribute(name, value) {
+        this.attributes[name] = String(value);
+      },
+      getAttribute(name) {
+        return Object.prototype.hasOwnProperty.call(this.attributes, name)
+          ? this.attributes[name]
+          : null;
+      },
+      appendChild(child) {
+        this.children.push(child);
+        return child;
+      },
+      addEventListener() {},
+      querySelector() {
+        return null;
+      },
+    };
+    return el;
+  }
+
+  function collectHtml(node) {
+    let out = node.innerHTML || "";
+    for (const ch of node.children || []) {
+      out += collectHtml(ch);
+    }
+    return out;
+  }
+
+  const modes = ["clear", "endless"];
+  const presets = ["1-5", "1-8", "1-10", "1-11"];
+
+  for (const mode of modes) {
+    for (const rangePreset of presets) {
+      const range = Rules.normalizeRange({ preset: rangePreset });
+      const mockDoc = {
+        createElement(tag) {
+          return createMockElement(tag, mockDoc);
+        },
+      };
+      const boardEl = createMockElement("div", mockDoc);
+      const ctrl = BubbleApp.createController({
+        hexEngine: Engine,
+        rulesMod: Rules,
+        crittersMod: Critters,
+        playSfx: () => {},
+      });
+
+      ctrl.mount(boardEl, { mode, rangePreset });
+      const st = ctrl.getState();
+      assert.ok(st && Array.isArray(st.grid), `State grid must exist for ${mode}/${rangePreset}`);
+
+      const count = Engine.countBubbles(st.grid);
+      assert.strictEqual(
+        count,
+        20,
+        `Expected 20 initial ceiling bubbles (7+6+7) for ${mode}/${rangePreset}, got ${count}`
+      );
+
+      for (let r = 0; r < 3; r += 1) {
+        for (let c = 0; c < st.grid[r].length; c += 1) {
+          const cell = st.grid[r][c];
+          assert.ok(
+            cell && Number.isInteger(cell.value),
+            `Row ${r} Col ${c} must be populated for ${mode}/${rangePreset}`
+          );
+          assert.ok(
+            cell.value >= range.minNumber && cell.value <= range.maxNumber,
+            `Bubble value ${cell.value} out of range ${rangePreset}`
+          );
+        }
+      }
+
+      const traj = Engine.computeTrajectory(st);
+      assert.strictEqual(
+        traj.hitType,
+        "bubble",
+        `Initial trajectory must hit an occupied bubble (not empty ceiling) for ${mode}/${rangePreset}`
+      );
+      assert.ok(
+        traj.landingCell && traj.landingCell.row >= 3,
+        `Initial trajectory landing row must be >= 3 (below populated ceiling rows) for ${mode}/${rangePreset}, got ${traj.landingCell && traj.landingCell.row}`
+      );
+
+      const renderedHtml = collectHtml(boardEl);
+      const renderedCells = renderedHtml.match(/<g class="bubble-cell"/g) || [];
+      assert.strictEqual(
+        renderedCells.length,
+        20,
+        `Rendered SVG must contain 20 .bubble-cell elements for ${mode}/${rangePreset}, got ${renderedCells.length}`
+      );
+      const renderedLabels = renderedHtml.match(/<text class="bubble-label"/g) || [];
+      assert.strictEqual(
+        renderedLabels.length,
+        20,
+        `Rendered SVG must contain 20 .bubble-label elements for ${mode}/${rangePreset}, got ${renderedLabels.length}`
+      );
+
+      ctrl.unmount();
+    }
+  }
+
+  // Defensive alias: createGameState({ grid }) must populate identically to createGameState({ initialGrid })
+  const sampleGrid = Rules.generateInitialBoard({ minNumber: 1, maxNumber: 10, rows: 3 });
+  const viaAlias = Engine.createGameState({ mode: "clear", grid: sampleGrid });
+  assert.strictEqual(
+    Engine.countBubbles(viaAlias.grid),
+    20,
+    "hexEngine.createGameState({ grid }) defensive alias must populate all 20 bubbles"
+  );
 });
