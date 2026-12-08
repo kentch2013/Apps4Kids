@@ -827,7 +827,7 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
   assert.ok(whackApp.includes("renderDirtHoleBackSvg") && whackApp.includes("renderDirtHoleFrontSvg"), "whack-a-mole/app.js must call renderDirtHoleBackSvg and renderDirtHoleFrontSvg");
   assert.ok(whackApp.includes("mole-hole-back") && whackApp.includes("mole-hole-front"), "whack-a-mole/app.js must render .mole-hole-back and .mole-hole-front layers");
-  assert.ok(whackApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v22"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v22");
+  assert.ok(whackApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v23"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v23");
 
   // 15e. v3 refreshed sprites (frog, hedgehog, chipmunk) + v2 retained sprites attribution & no stray README.txt
   assert.strictEqual(
@@ -1095,16 +1095,16 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     "web-poc/index.html must render #appVersionBadge in #screenSetup header"
   );
   assert.ok(
-    pocHtml.includes(`v${pkgJson.version}`) && pocHtml.includes("SW v22"),
-    "web-poc/index.html #appVersionBadge fallback must reflect package.json version and SW v22"
+    pocHtml.includes(`v${pkgJson.version}`) && pocHtml.includes("SW v23"),
+    "web-poc/index.html #appVersionBadge fallback must reflect package.json version and SW v23"
   );
   assert.ok(
     whackAppSrc.includes(`APP_VERSION = "${pkgJson.version}"`),
     `whack-a-mole/app.js must define APP_VERSION = "${pkgJson.version}"`
   );
   assert.ok(
-    whackAppSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v22"'),
-    'whack-a-mole/app.js must define SW_CACHE_NAME = "apps4kids-webpoc-v22"'
+    whackAppSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v23"'),
+    'whack-a-mole/app.js must define SW_CACHE_NAME = "apps4kids-webpoc-v23"'
   );
   assert.ok(
     whackAppSrc.includes("formatVersionBadge"),
@@ -1315,6 +1315,78 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
       `renderBoard() must safely handle state=${JSON.stringify(badState)}`
     );
   }
+}
+
+// 19. Issue #88 — Launcher UX polish: Stepping Stones copy, Game -> Skills step reordering, sticky Play CTA & SW v23
+{
+  const manifestJson = JSON.parse(
+    fs.readFileSync(path.join(WEB_POC_DIR, "games.manifest.json"), "utf8")
+  );
+  const steppingGame = manifestJson.games.find((g) => g.id === "stepping-stones");
+  assert.ok(steppingGame, "web-poc/games.manifest.json must include stepping-stones");
+  assert.strictEqual(
+    /safe or bonus|muddy splashes/i.test(steppingGame.tagline),
+    false,
+    "stepping-stones tagline must not reference legacy safe/bonus/muddy mechanics"
+  );
+  assert.ok(
+    /clue/i.test(steppingGame.tagline) && /river/i.test(steppingGame.tagline),
+    "stepping-stones tagline must describe the Rule-Driven River Crossing clue mechanic"
+  );
+
+  const pocHtml = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
+  assert.ok(
+    /id="setupStepsContainer"[^>]*class="setup-steps"/.test(pocHtml),
+    "web-poc/index.html must wrap setup step cards in #setupStepsContainer.setup-steps"
+  );
+  assert.ok(
+    pocHtml.includes('id="setupDomainsCard"') &&
+      pocHtml.includes('id="setupTierCard"') &&
+      pocHtml.includes('id="setupGamesCard"'),
+    "web-poc/index.html must declare #setupDomainsCard, #setupTierCard, and #setupGamesCard"
+  );
+  assert.ok(
+    pocHtml.includes('id="setupDomainsHeading"') &&
+      pocHtml.includes('id="setupTierHeading"') &&
+      pocHtml.includes('id="setupGamesHeading"'),
+    "web-poc/index.html must declare step heading IDs for dynamic Game -> Skills renumbering"
+  );
+  assert.strictEqual(
+    /\bstyle\s*=/i.test(pocHtml),
+    false,
+    "web-poc/index.html must contain zero inline style= attributes"
+  );
+
+  const pocCss = fs.readFileSync(path.join(WEB_POC_DIR, "styles.css"), "utf8");
+  assert.ok(
+    /\.setup-steps\s*\{[^}]*display\s*:\s*flex[^}]*flex-direction\s*:\s*column/s.test(pocCss),
+    "web-poc/styles.css must lay out .setup-steps as a flex column"
+  );
+  assert.ok(
+    /\.setup-steps\.flow-game-first\s+\.setup-step-games\s*\{[^}]*order\s*:\s*1/s.test(pocCss) &&
+      /\.setup-steps\.flow-game-first\s+\.setup-step-domains\s*\{[^}]*order\s*:\s*2/s.test(pocCss) &&
+      /\.setup-steps\.flow-game-first\s+\.setup-step-tier\s*\{[^}]*order\s*:\s*3/s.test(pocCss),
+    "web-poc/styles.css must reorder .setup-steps.flow-game-first as Games (1) -> Domains (2) -> Tier (3)"
+  );
+  assert.ok(
+    /\.setup-actions\s*\{[^}]*position\s*:\s*sticky[^}]*bottom\s*:\s*0/s.test(pocCss),
+    "web-poc/styles.css must pin .setup-actions as a sticky bottom CTA bar"
+  );
+
+  const whackAppSrc = fs.readFileSync(
+    path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"),
+    "utf8"
+  );
+  assert.ok(
+    whackAppSrc.includes('classList.toggle("flow-game-first", !isSkillFlow)'),
+    "renderSetup() must toggle .flow-game-first on #setupStepsContainer when Game -> Skills is active"
+  );
+  assert.ok(
+    whackAppSrc.includes('"1. Pick Game"') &&
+      whackAppSrc.includes('"2. Pick Skill Domains"') &&
+      whackAppSrc.includes('"3. Pick Difficulty Tier"'),
+    "renderSetup() must renumber step headings to 1. Pick Game -> 2. Pick Skill Domains -> 3. Pick Difficulty Tier in Game -> Skills mode"
+  );
 }
 
 console.log(
