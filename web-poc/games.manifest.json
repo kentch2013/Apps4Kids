@@ -70,7 +70,7 @@
     {
       "id": "stepping-stones",
       "name": "Voice Stepping-Stone Trail",
-      "tagline": "Speak a safe or bonus stone to hop across the river — watch out for muddy splashes!",
+      "tagline": "Listen to the clue and speak the right stone to hop your frog across the river!",
       "entry": "./games/stepping-stones/app.js",
       "input_mode": "voice_only",
       "supported_domains": ["02_numbers_quantities", "04_shapes_spatial", "05_colors_measurement"],
