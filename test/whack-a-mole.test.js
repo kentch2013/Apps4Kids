@@ -827,7 +827,7 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
   assert.ok(whackApp.includes("renderDirtHoleBackSvg") && whackApp.includes("renderDirtHoleFrontSvg"), "whack-a-mole/app.js must call renderDirtHoleBackSvg and renderDirtHoleFrontSvg");
   assert.ok(whackApp.includes("mole-hole-back") && whackApp.includes("mole-hole-front"), "whack-a-mole/app.js must render .mole-hole-back and .mole-hole-front layers");
-  assert.ok(whackApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v23"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v23");
+  assert.ok(whackApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v24"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v24");
 
   // 15e. v3 refreshed sprites (frog, hedgehog, chipmunk) + v2 retained sprites attribution & no stray README.txt
   assert.strictEqual(
@@ -1095,16 +1095,16 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     "web-poc/index.html must render #appVersionBadge in #screenSetup header"
   );
   assert.ok(
-    pocHtml.includes(`v${pkgJson.version}`) && pocHtml.includes("SW v23"),
-    "web-poc/index.html #appVersionBadge fallback must reflect package.json version and SW v23"
+    pocHtml.includes(`v${pkgJson.version}`) && pocHtml.includes("SW v24"),
+    "web-poc/index.html #appVersionBadge fallback must reflect package.json version and SW v24"
   );
   assert.ok(
     whackAppSrc.includes(`APP_VERSION = "${pkgJson.version}"`),
     `whack-a-mole/app.js must define APP_VERSION = "${pkgJson.version}"`
   );
   assert.ok(
-    whackAppSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v23"'),
-    'whack-a-mole/app.js must define SW_CACHE_NAME = "apps4kids-webpoc-v23"'
+    whackAppSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v24"'),
+    'whack-a-mole/app.js must define SW_CACHE_NAME = "apps4kids-webpoc-v24"'
   );
   assert.ok(
     whackAppSrc.includes("formatVersionBadge"),
@@ -1317,7 +1317,7 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   }
 }
 
-// 19. Issue #88 — Launcher UX polish: Stepping Stones copy, Game -> Skills step reordering, sticky Play CTA & SW v23
+// 19. Issue #88 — Launcher UX polish: Stepping Stones copy, Game -> Skills step reordering, sticky Play CTA & SW v24
 {
   const manifestJson = JSON.parse(
     fs.readFileSync(path.join(WEB_POC_DIR, "games.manifest.json"), "utf8")
@@ -1387,6 +1387,38 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
       whackAppSrc.includes('"3. Pick Difficulty Tier"'),
     "renderSetup() must renumber step headings to 1. Pick Game -> 2. Pick Skill Domains -> 3. Pick Difficulty Tier in Game -> Skills mode"
   );
+}
+
+// 20. Issue #93 — iOS Safari/WebKit CSP connect-src allows data: & blob: for local Vosk WASM (zero external origins)
+{
+  const htmlFiles = [
+    { rel: "web-poc/index.html", full: path.join(WEB_POC_DIR, "index.html") },
+    {
+      rel: "web-poc/spike-voice/index.html",
+      full: path.join(WEB_POC_DIR, "spike-voice", "index.html"),
+    },
+  ];
+  for (const { rel, full } of htmlFiles) {
+    const html = fs.readFileSync(full, "utf8");
+    const cspMatch = html.match(
+      /http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i
+    );
+    assert.ok(cspMatch, `${rel} must declare a Content-Security-Policy meta tag`);
+    const csp = cspMatch[1];
+    const connectMatch = csp.match(/connect-src\s+([^;]+)/i);
+    assert.ok(connectMatch, `${rel} CSP must include a connect-src directive`);
+    const tokens = connectMatch[1].trim().split(/\s+/);
+    assert.ok(
+      tokens.includes("'self'") &&
+        tokens.includes("data:") &&
+        tokens.includes("blob:"),
+      `${rel} connect-src must include 'self', data:, and blob: so WebKit/iOS Safari can load embedded Vosk WASM (got: ${connectMatch[1]})`
+    );
+    assert.ok(
+      !tokens.some((t) => /^https?:|^\*$|^wss?:/i.test(t)),
+      `${rel} connect-src must never allow external http/https/ws/wildcard origins (got: ${connectMatch[1]})`
+    );
+  }
 }
 
 console.log(
