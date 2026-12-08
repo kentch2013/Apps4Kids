@@ -181,6 +181,49 @@
     );
   }
 
+  function buildCapturedAudioSequence(label) {
+    const clean = typeof label === "string" ? label.trim() : String(label == null ? "" : label).trim();
+    if (/^(?:[1-9]|10)$/.test(clean)) {
+      return ["item:num-digit-" + clean];
+    }
+    return [];
+  }
+
+  function buildHintAudioSequence(expectedLabel) {
+    const clean =
+      typeof expectedLabel === "string"
+        ? expectedLabel.trim()
+        : String(expectedLabel == null ? "" : expectedLabel).trim();
+    if (!clean) return [];
+    if (/^(?:[1-9]|10)$/.test(clean)) {
+      return ["prompt:try_again_gentle", "item:num-digit-" + clean];
+    }
+    return ["prompt:try_again_gentle"];
+  }
+
+  function getWordCueSpec(wordMeta, crittersMod) {
+    if (!wordMeta || typeof wordMeta !== "object") return null;
+    if (wordMeta.cueType === "critter" && wordMeta.cueId) {
+      const src =
+        crittersMod && typeof crittersMod.getCritterSpritePath === "function"
+          ? crittersMod.getCritterSpritePath(wordMeta.cueId, "normal", DEFAULT_CRITTER_PREFIX)
+          : DEFAULT_CRITTER_PREFIX + wordMeta.cueId + "_normal.webp";
+      return {
+        kind: "critter",
+        id: wordMeta.cueId,
+        src: src,
+      };
+    }
+    if (wordMeta.cueType === "svg" && wordMeta.cueId === "sun") {
+      return {
+        kind: "svg",
+        id: "sun",
+        svgHtml: renderSunCueSvg(),
+      };
+    }
+    return null;
+  }
+
   function buildRoundSummary(st) {
     const mode = st && st.mode ? st.mode : "numbers_1_5";
     const word = st && st.word ? st.word : null;
@@ -656,6 +699,7 @@
     const dryRunBarEl = (deps && deps.dryRunBarEl) || null;
     const renderStars = (deps && deps.renderStars) || function () {};
     const playSfx = (deps && deps.playSfx) || function () {};
+    const playPromptSequence = (deps && deps.playPromptSequence) || function () {};
     const onRoundWin = (deps && deps.onRoundWin) || function () {};
     const onStopCommand = (deps && deps.onStopCommand) || function () {};
     const setIntervalFn = (deps && deps.setIntervalFn) || setInterval;
@@ -719,23 +763,28 @@
 
       let cueHtml = "";
       if (state.mode === "words" && state.wordMeta) {
-        if (state.wordMeta.cueType === "critter" && state.wordMeta.cueId) {
-          const src =
-            crittersMod && typeof crittersMod.getCritterSpritePath === "function"
-              ? crittersMod.getCritterSpritePath(
-                  state.wordMeta.cueId,
-                  "normal",
-                  DEFAULT_CRITTER_PREFIX
-                )
-              : DEFAULT_CRITTER_PREFIX + state.wordMeta.cueId + "_normal.webp";
+        const cueSpec = getWordCueSpec(state.wordMeta, crittersMod);
+        const wordLabel = state.word || state.wordMeta.cueId || "";
+        if (cueSpec && cueSpec.kind === "critter") {
           cueHtml =
-            '<img class="snake-cue-img" src="' +
-            escapeXml(src) +
+            '<span class="snake-cue-badge" data-word-cue="' +
+            escapeXml(wordLabel) +
+            '" aria-label="' +
+            escapeXml(wordLabel) +
+            ' picture cue"><img class="snake-cue-img" src="' +
+            escapeXml(cueSpec.src) +
             '" alt="' +
-            escapeXml(state.word || state.wordMeta.cueId) +
-            '" />';
-        } else if (state.wordMeta.cueType === "svg" && state.wordMeta.cueId === "sun") {
-          cueHtml = renderSunCueSvg();
+            escapeXml(wordLabel) +
+            '" /></span>';
+        } else if (cueSpec && cueSpec.kind === "svg") {
+          cueHtml =
+            '<span class="snake-cue-badge" data-word-cue="' +
+            escapeXml(wordLabel) +
+            '" aria-label="' +
+            escapeXml(wordLabel) +
+            ' picture cue">' +
+            cueSpec.svgHtml +
+            "</span>";
         }
       }
 
@@ -775,13 +824,26 @@
 
     function handleTickResult(res) {
       if (!res) return;
-      if (res.event === "munch_start" || res.event === "munch_bite") {
-        playSfx("pop_up");
+      if (res.wrapped) {
+        playSfx("snake_wrap_whoosh");
+      }
+      if (res.event === "munch_start") {
+        playSfx("snake_bite_1");
+        renderBoard();
+        return;
+      }
+      if (res.event === "munch_bite") {
+        const biteKey = res.biteIndex === 3 ? "snake_bite_3" : "snake_bite_2";
+        playSfx(biteKey);
         renderBoard();
         return;
       }
       if (res.event === "munch_complete") {
-        playSfx("bop");
+        playSfx("snake_munch_complete");
+        const capturedSeq = buildCapturedAudioSequence(res.ateLabel);
+        if (capturedSeq.length > 0) {
+          playPromptSequence(capturedSeq);
+        }
         sparkleActive = true;
         if (sparkleTimer !== null) clearTimeoutFn(sparkleTimer);
         sparkleTimer = setTimeoutFn(function () {
@@ -793,7 +855,11 @@
         return;
       }
       if (res.event === "wrong_boop") {
-        playSfx("duck_down");
+        playSfx("snake_wrong_boop");
+        const hintSeq = buildHintAudioSequence(res.expectedLabel);
+        if (hintSeq.length > 0) {
+          playPromptSequence(hintSeq);
+        }
         boopingFoodId = res.food ? res.food.id : null;
         hintText = res.expectedLabel ? "Find " + res.expectedLabel + " next!" : "";
         if (boopTimer !== null) clearTimeoutFn(boopTimer);
@@ -820,7 +886,7 @@
         onRoundWin(
           state.sequence.length,
           state.sequence.length,
-          "round_win",
+          "snake_round_win",
           buildRoundSummary(state)
         );
         return;
@@ -1018,6 +1084,9 @@
     getMunchVisualState: getMunchVisualState,
     renderSunCueSvg: renderSunCueSvg,
     renderBoardSvg: renderBoardSvg,
+    buildCapturedAudioSequence: buildCapturedAudioSequence,
+    buildHintAudioSequence: buildHintAudioSequence,
+    getWordCueSpec: getWordCueSpec,
     buildRoundSummary: buildRoundSummary,
     createController: createController,
   };

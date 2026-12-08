@@ -126,7 +126,7 @@
   }
 
   const APP_VERSION = "0.1.0";
-  const SW_CACHE_NAME = "apps4kids-webpoc-v19";
+  const SW_CACHE_NAME = "apps4kids-webpoc-v20";
 
   function formatVersionBadge(appVersion, cacheName) {
     const match = String(cacheName || "").match(/-(v\d+)$/);
@@ -735,6 +735,7 @@
         renderStars(els.starBar, filled, total);
       },
       playSfx: playSfx,
+      playPromptSequence: playPromptSequence,
       onRoundWin: function (starsEarned, maxStars, winSfx, roundSummary) {
         finishRoundWin(starsEarned, maxStars, winSfx, roundSummary);
       },

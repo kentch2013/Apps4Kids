@@ -1400,6 +1400,17 @@ html, body {
   background: #fffbeb;
   border: 2px solid #fde68a;
 }
+.snake-cue-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 2px solid #fcd34d;
+  flex-shrink: 0;
+}
 .snake-cue-img,
 .snake-cue-sun {
   width: 36px;

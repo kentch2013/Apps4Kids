@@ -13,6 +13,9 @@ const memoryMatchEngine = require(path.join(ROOT, "web-poc", "games", "memory-ma
 const hexBubbleEngine = require(path.join(ROOT, "web-poc", "shared", "hex-bubble-engine.js"));
 const factFamilyRules = require(path.join(ROOT, "web-poc", "shared", "fact-family-rules.js"));
 const factBubbleApp = require(path.join(ROOT, "web-poc", "games", "fact-bubble-shooter", "app.js"));
+const sequenceSnakeEngine = require(path.join(ROOT, "web-poc", "shared", "sequence-snake-engine.js"));
+const directionalVoice = require(path.join(ROOT, "web-poc", "shared", "directional-voice.js"));
+const sequenceSnakeApp = require(path.join(ROOT, "web-poc", "games", "sequence-snake", "app.js"));
 const crittersMod = require(path.join(ROOT, "web-poc", "shared", "critters.js"));
 
 const VALID_CATEGORIES = new Set([
@@ -660,17 +663,186 @@ function evaluateFactBubbleFixtures() {
   };
 }
 
+const SEQUENCE_SNAKE_EVAL_CASES = [
+  {
+    id: "ss-dir-up",
+    category: "directions",
+    startDirection: "right",
+    steps: [{ text: "up", isPartial: true, timestampMs: 1000, expectAction: "turn", expectDirection: "up" }],
+  },
+  {
+    id: "ss-dir-down",
+    category: "directions",
+    startDirection: "right",
+    steps: [{ text: "down", isPartial: true, timestampMs: 1000, expectAction: "turn", expectDirection: "down" }],
+  },
+  {
+    id: "ss-dir-left",
+    category: "directions",
+    startDirection: "up",
+    steps: [{ text: "left", isPartial: true, timestampMs: 1000, expectAction: "turn", expectDirection: "left" }],
+  },
+  {
+    id: "ss-dir-right",
+    category: "directions",
+    startDirection: "down",
+    steps: [{ text: "right", isPartial: true, timestampMs: 1000, expectAction: "turn", expectDirection: "right" }],
+  },
+  {
+    id: "ss-rapid-partial-sequence",
+    category: "rapid_sequence",
+    startDirection: "right",
+    steps: [
+      { text: "up", isPartial: true, timestampMs: 1000, expectAction: "turn", expectDirection: "up", stepAfter: true },
+      { text: "up left", isPartial: true, timestampMs: 1120, expectAction: "turn", expectDirection: "left", stepAfter: true },
+      { text: "up left down", isPartial: true, timestampMs: 1240, expectAction: "turn", expectDirection: "down", stepAfter: true },
+      { text: "right", isPartial: true, timestampMs: 1360, expectAction: "turn", expectDirection: "right" },
+    ],
+  },
+  {
+    id: "ss-homophone-normalization",
+    category: "homophones",
+    startDirection: "up",
+    steps: [
+      { text: "rite", isPartial: true, timestampMs: 1000, expectAction: "turn", expectDirection: "right", stepAfter: true },
+      { text: "doun", isPartial: true, timestampMs: 1120, expectAction: "turn", expectDirection: "down", stepAfter: true },
+      { text: "lef", isPartial: true, timestampMs: 1240, expectAction: "turn", expectDirection: "left", stepAfter: true },
+      { text: "upp", isPartial: true, timestampMs: 1360, expectAction: "turn", expectDirection: "up" },
+    ],
+  },
+  {
+    id: "ss-duplicate-partial-debounce",
+    category: "debounce",
+    startDirection: "up",
+    steps: [
+      { text: "right", isPartial: true, timestampMs: 1000, expectAction: "turn", expectDirection: "right" },
+      { text: "write", isPartial: true, timestampMs: 1180, expectAction: "ignore", expectReason: "debounced" },
+      { text: "right left", isPartial: true, timestampMs: 1210, expectAction: "turn", expectDirection: "left" },
+      { text: "left", isPartial: true, timestampMs: 1550, expectAction: "turn", expectDirection: "left" },
+    ],
+  },
+  {
+    id: "ss-reverse-180-blocked-horizontal",
+    category: "reverse_guard",
+    startDirection: "right",
+    steps: [{ text: "left", isPartial: true, timestampMs: 1000, expectAction: "ignore", expectReason: "reverse_blocked" }],
+  },
+  {
+    id: "ss-reverse-180-blocked-vertical",
+    category: "reverse_guard",
+    startDirection: "down",
+    steps: [{ text: "up", isPartial: true, timestampMs: 1000, expectAction: "ignore", expectReason: "reverse_blocked" }],
+  },
+  {
+    id: "ss-noise-and-stop",
+    category: "noise",
+    startDirection: "right",
+    steps: [
+      { text: "[unk]", isPartial: true, timestampMs: 1000, expectAction: "ignore", expectReason: "no_direction" },
+      { text: "[unk] [unk]", isPartial: true, timestampMs: 1050, expectAction: "ignore", expectReason: "no_direction" },
+      { text: "banana", isPartial: true, timestampMs: 1100, expectAction: "ignore", expectReason: "no_direction" },
+      { text: "", isPartial: true, timestampMs: 1150, expectAction: "ignore" },
+      { text: "stop", isPartial: false, timestampMs: 1200, expectAction: "command" },
+    ],
+  },
+];
+
+function evaluateSequenceSnakeFixtures() {
+  const failures = [];
+  const coveredCategories = new Set();
+  let passedCases = 0;
+
+  for (const tc of SEQUENCE_SNAKE_EVAL_CASES) {
+    coveredCategories.add(tc.category);
+    const ctrl = sequenceSnakeApp.createController({
+      engineMod: sequenceSnakeEngine,
+      voiceMod: directionalVoice,
+      crittersMod: crittersMod,
+      playSfx: () => {},
+      playPromptSequence: () => {},
+      onRoundWin: () => {},
+      onStopCommand: () => {},
+      setIntervalFn: () => 1,
+      clearIntervalFn: () => {},
+      setTimeoutFn: () => 1,
+      clearTimeoutFn: () => {},
+    });
+
+    ctrl.mount(null, {
+      gameId: "sequence-snake",
+      snakeOptions: { mode: "numbers_1_5", avatarId: "green" },
+    });
+    const st = ctrl.getState();
+    st.foods = [];
+    st.direction = tc.startDirection || "right";
+
+    let caseOk = true;
+    let failReason = null;
+
+    for (const step of tc.steps) {
+      if (!caseOk) break;
+      const res = ctrl.onVoiceResult({
+        text: step.text,
+        isPartial: Boolean(step.isPartial),
+        timestampMs: step.timestampMs,
+      });
+      if (step.expectAction && res.action !== step.expectAction) {
+        caseOk = false;
+        failReason = `Input "${step.text}": expected action=${step.expectAction}, got ${res.action}`;
+        break;
+      }
+      if (step.expectDirection && res.direction !== step.expectDirection) {
+        caseOk = false;
+        failReason = `Input "${step.text}": expected direction=${step.expectDirection}, got ${res.direction}`;
+        break;
+      }
+      if (step.expectReason && res.reason !== step.expectReason) {
+        caseOk = false;
+        failReason = `Input "${step.text}": expected reason=${step.expectReason}, got ${res.reason}`;
+        break;
+      }
+      if (step.stepAfter) {
+        ctrl.stepTick(480);
+      }
+    }
+
+    ctrl.unmount();
+
+    if (caseOk) {
+      passedCases++;
+    } else {
+      failures.push({ id: tc.id, category: tc.category, error: failReason });
+    }
+  }
+
+  return {
+    passed: failures.length === 0,
+    totalCases: SEQUENCE_SNAKE_EVAL_CASES.length,
+    passedCases,
+    coveredCategories: Array.from(coveredCategories),
+    failures,
+  };
+}
+
 function main() {
   const jsonMode = process.argv.includes("--json");
   const summary = evaluateFixtures();
   const coordSummary = evaluateCoordinateFixtures();
   const bubbleSummary = evaluateFactBubbleFixtures();
-  const allPassed = summary.passed && coordSummary.passed && bubbleSummary.passed;
+  const snakeSummary = evaluateSequenceSnakeFixtures();
+  const allPassed =
+    summary.passed && coordSummary.passed && bubbleSummary.passed && snakeSummary.passed;
 
   if (jsonMode) {
     console.log(
       JSON.stringify(
-        { ...summary, coordinateEval: coordSummary, factBubbleEval: bubbleSummary, passed: allPassed },
+        {
+          ...summary,
+          coordinateEval: coordSummary,
+          factBubbleEval: bubbleSummary,
+          sequenceSnakeEval: snakeSummary,
+          passed: allPassed,
+        },
         null,
         2
       )
@@ -688,6 +860,9 @@ function main() {
     );
     console.log(
       `  - fact-bubble-commands: ${bubbleSummary.passedCases}/${bubbleSummary.totalCases} passed (categories=${bubbleSummary.coveredCategories.join(",")})`
+    );
+    console.log(
+      `  - sequence-snake-directions: ${snakeSummary.passedCases}/${snakeSummary.totalCases} passed (categories=${snakeSummary.coveredCategories.join(",")})`
     );
     if (summary.failures.length > 0) {
       console.error("Per-fixture failures:");
@@ -709,6 +884,12 @@ function main() {
         console.error(`  * ${fail.id} [${fail.category}]: ${fail.error}`);
       }
     }
+    if (snakeSummary.failures.length > 0) {
+      console.error("Sequence Snake voice-eval failures:");
+      for (const fail of snakeSummary.failures) {
+        console.error(`  * ${fail.id} [${fail.category}]: ${fail.error}`);
+      }
+    }
   }
 
   process.exit(allPassed ? 0 : 1);
@@ -723,9 +904,11 @@ module.exports = {
   DEFAULT_THRESHOLDS,
   COORDINATE_EVAL_CASES,
   FACT_BUBBLE_EVAL_CASES,
+  SEQUENCE_SNAKE_EVAL_CASES,
   parseWavPcm16,
   loadVerticalSliceItems,
   evaluateFixtures,
   evaluateCoordinateFixtures,
   evaluateFactBubbleFixtures,
+  evaluateSequenceSnakeFixtures,
 };
