@@ -194,6 +194,55 @@
       "duration_ms": 790,
       "non_verbal": true,
       "description": "Upbeat five-note victory fanfare when the board is cleared"
+    },
+    "snake_bite_1": {
+      "path": "assets/audio/sfx/snake_bite_1.wav",
+      "format": "wav",
+      "duration_ms": 140,
+      "non_verbal": true,
+      "description": "Crisp playful apple/leaf crunch synchronized to bite 1 of caterpillar munching"
+    },
+    "snake_bite_2": {
+      "path": "assets/audio/sfx/snake_bite_2.wav",
+      "format": "wav",
+      "duration_ms": 140,
+      "non_verbal": true,
+      "description": "Brighter mid-pitch crunch synchronized to bite 2 of caterpillar munching"
+    },
+    "snake_bite_3": {
+      "path": "assets/audio/sfx/snake_bite_3.wav",
+      "format": "wav",
+      "duration_ms": 140,
+      "non_verbal": true,
+      "description": "Upbeat finishing crunch synchronized to bite 3 of caterpillar munching"
+    },
+    "snake_munch_complete": {
+      "path": "assets/audio/sfx/snake_munch_complete.wav",
+      "format": "wav",
+      "duration_ms": 380,
+      "non_verbal": true,
+      "description": "Happy rising two-note sparkle chime when a tile is fully munched"
+    },
+    "snake_wrong_boop": {
+      "path": "assets/audio/sfx/snake_wrong_boop.wav",
+      "format": "wav",
+      "duration_ms": 180,
+      "non_verbal": true,
+      "description": "Soft forgiving wooden boop when bumping an out-of-order tile"
+    },
+    "snake_wrap_whoosh": {
+      "path": "assets/audio/sfx/snake_wrap_whoosh.wav",
+      "format": "wav",
+      "duration_ms": 150,
+      "non_verbal": true,
+      "description": "Soft airy meadow breeze whoosh when caterpillar wraps across a board edge"
+    },
+    "snake_round_win": {
+      "path": "assets/audio/sfx/snake_round_win.wav",
+      "format": "wav",
+      "duration_ms": 740,
+      "non_verbal": true,
+      "description": "Joyful five-note meadow victory fanfare when the sequence is completed"
     }
   },
   "prompts": {
