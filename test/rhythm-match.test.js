@@ -13,6 +13,7 @@ const ApiKeyStore = require(path.join(WEB_POC_DIR, "shared", "api-key-store.js")
 const MicRhythm = require(path.join(WEB_POC_DIR, "shared", "mic-rhythm.js"));
 const RhythmEngine = require(path.join(WEB_POC_DIR, "games", "rhythm-match", "engine.js"));
 const RhythmApp = require(path.join(WEB_POC_DIR, "games", "rhythm-match", "app.js"));
+const LyriaRealtime = require(path.join(WEB_POC_DIR, "shared", "lyria-realtime.js"));
 const Critters = require(path.join(WEB_POC_DIR, "shared", "critters.js"));
 
 let passed = 0;
@@ -187,6 +188,7 @@ test("5. RhythmApp mounts SVG metronome, 4 beat dots, critter sprite, and enforc
   const newFiles = [
     "web-poc/shared/api-key-store.js",
     "web-poc/shared/mic-rhythm.js",
+    "web-poc/shared/lyria-realtime.js",
     "web-poc/games/rhythm-match/engine.js",
     "web-poc/games/rhythm-match/app.js",
     "web-poc/config.local.example.js",
@@ -235,8 +237,8 @@ test("5. RhythmApp mounts SVG metronome, 4 beat dots, critter sprite, and enforc
   assert.strictEqual(ctrl.getState(), null);
 });
 
-// 6. Manifest, HTML, SW v26 precache lockstep (excluding config.local.js), and host Vosk bypass
-test("6. Manifest, index.html, sw.js (v26 without config.local.js), and host Vosk bypass are wired", () => {
+// 6. Manifest, HTML, SW v27 precache lockstep (excluding config.local.js), and host Vosk bypass
+test("6. Manifest, index.html, sw.js (v27 without config.local.js), and host Vosk bypass are wired", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(WEB_POC_DIR, "games.manifest.json"), "utf8"));
   const rhythmGame = manifest.games.find((g) => g.id === "rhythm-match");
   assert.ok(rhythmGame, "games.manifest.json must register rhythm-match");
@@ -246,23 +248,29 @@ test("6. Manifest, index.html, sw.js (v26 without config.local.js), and host Vos
   const html = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
   assert.ok(html.includes('id="rhythmSetupCard"'), "index.html must include #rhythmSetupCard");
   assert.ok(html.includes('id="rhythmBoard"'), "index.html must include #rhythmBoard");
-  assert.ok(html.includes("SW v26"), "index.html #appVersionBadge must reflect SW v26");
+  assert.ok(html.includes("SW v27"), "index.html #appVersionBadge must reflect SW v27");
+  assert.ok(
+    html.includes("wss://generativelanguage.googleapis.com"),
+    "index.html CSP connect-src must permit wss://generativelanguage.googleapis.com"
+  );
   const idxLocal = html.indexOf("./config.local.js");
   const idxStore = html.indexOf("./shared/api-key-store.js");
   const idxMic = html.indexOf("./shared/mic-rhythm.js");
+  const idxLyria = html.indexOf("./shared/lyria-realtime.js");
   const idxEng = html.indexOf("./games/rhythm-match/engine.js");
   const idxApp = html.indexOf("./games/rhythm-match/app.js");
   const idxHost = html.indexOf("./games/whack-a-mole/app.js");
   assert.ok(
-    idxLocal > 0 && idxStore > idxLocal && idxMic > idxStore && idxEng > idxMic && idxApp > idxEng && idxHost > idxApp,
-    "index.html must load config.local.js -> api-key-store.js -> mic-rhythm.js -> rhythm-match/engine.js -> rhythm-match/app.js -> whack-a-mole/app.js"
+    idxLocal > 0 && idxStore > idxLocal && idxMic > idxStore && idxLyria > idxMic && idxEng > idxLyria && idxApp > idxEng && idxHost > idxApp,
+    "index.html must load config.local.js -> api-key-store.js -> mic-rhythm.js -> lyria-realtime.js -> rhythm-match/engine.js -> rhythm-match/app.js -> whack-a-mole/app.js"
   );
 
   const swMod = require(path.join(WEB_POC_DIR, "sw.js"));
-  assert.strictEqual(swMod.CACHE_NAME, "apps4kids-webpoc-v26");
+  assert.strictEqual(swMod.CACHE_NAME, "apps4kids-webpoc-v27");
   for (const asset of [
     "./shared/api-key-store.js",
     "./shared/mic-rhythm.js",
+    "./shared/lyria-realtime.js",
     "./games/rhythm-match/engine.js",
     "./games/rhythm-match/app.js",
   ]) {
@@ -275,8 +283,213 @@ test("6. Manifest, index.html, sw.js (v26 without config.local.js), and host Vos
   );
 
   const hostSrc = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
-  assert.ok(hostSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v26"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to v26");
+  assert.ok(hostSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v27"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to v27");
+  assert.ok(hostSrc.includes("./shared/lyria-realtime.js"), "whack-a-mole/app.js must list ./shared/lyria-realtime.js in REQUIRED_SHELL_URLS");
   assert.ok(hostSrc.includes('sessionCfg.gameId === "rhythm-match"'), "whack-a-mole/app.js must route and bypass Vosk for rhythm-match");
+});
+
+// 8. Lyria RealTime 4-step single-key JSON WebSocket handshake and clean STOP teardown
+test("8. LyriaRealtime sends exact 4-step single-key JSON handshake and clean STOP teardown", () => {
+  const sent = [];
+  let openedUrl = "";
+  let wsInstance = null;
+  class MockWebSocket {
+    constructor(url) {
+      openedUrl = url;
+      this.readyState = 0;
+      this.closed = false;
+      wsInstance = this;
+    }
+    send(payload) {
+      sent.push(JSON.parse(payload));
+    }
+    close(code, reason) {
+      this.closed = true;
+      this.closeCode = code;
+      this.closeReason = reason;
+      this.readyState = 3;
+    }
+  }
+
+  let beatLockInfo = null;
+  const session = LyriaRealtime.createLyriaSession({
+    apiKey: "demo-key-99",
+    bpm: 92,
+    rng: () => 0.2,
+    durationSec: 60,
+    preRollChunks: 2,
+    WebSocketCtor: MockWebSocket,
+    setTimeoutFn: () => 42,
+    clearTimeoutFn: () => {},
+    onBeatLock: (info) => { beatLockInfo = info; },
+  });
+
+  assert.strictEqual(session.start(), true);
+  assert.strictEqual(
+    openedUrl,
+    "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateMusic?key=demo-key-99"
+  );
+  assert.strictEqual(sent.length, 0, "Must not send messages before ws.onopen");
+
+  wsInstance.readyState = 1;
+  wsInstance.onopen();
+  assert.strictEqual(sent.length, 1, "Must send setup immediately on ws.onopen");
+  assert.deepStrictEqual(Object.keys(sent[0]), ["setup"]);
+  assert.strictEqual(sent[0].setup.model, "models/lyria-realtime-exp");
+
+  // Must wait for setupComplete before sending prompts/config/PLAY
+  wsInstance.onmessage({ data: JSON.stringify({ setupComplete: {} }) });
+  assert.strictEqual(sent.length, 4, "Must send clientContent, musicGenerationConfig, and playbackControl after setupComplete");
+  for (const msg of sent) {
+    assert.strictEqual(Object.keys(msg).length, 1, "Every client message must have exactly 1 top-level key");
+  }
+  assert.deepStrictEqual(Object.keys(sent[1]), ["clientContent"]);
+  assert.strictEqual(sent[1].clientContent.weightedPrompts[0].weight, 1.0);
+  assert.deepStrictEqual(Object.keys(sent[2]), ["musicGenerationConfig"]);
+  assert.strictEqual(sent[2].musicGenerationConfig.bpm, 92);
+  assert.strictEqual(sent[2].musicGenerationConfig.temperature, 1.0);
+  assert.deepStrictEqual(Object.keys(sent[3]), ["playbackControl"]);
+  assert.strictEqual(sent[3].playbackControl, "PLAY");
+
+  // Buffer 2 chunks before beat-lock fires
+  const pcmBuf = Buffer.alloc(16);
+  pcmBuf.writeInt16LE(16384, 0);
+  pcmBuf.writeInt16LE(16384, 2);
+  const b64 = pcmBuf.toString("base64");
+  wsInstance.onmessage({ data: JSON.stringify({ serverContent: { audioChunks: [{ data: b64 }] } }) });
+  assert.strictEqual(beatLockInfo, null, "Must buffer 2 chunks before triggering beat-lock");
+  wsInstance.onmessage({ data: JSON.stringify({ serverContent: { audioChunks: [{ data: b64 }] } }) });
+  assert.ok(beatLockInfo && Number.isFinite(beatLockInfo.phaseOffsetMs), "Must trigger onBeatLock after 2 pre-roll chunks");
+
+  session.stop("round_complete");
+  assert.strictEqual(sent.length, 5);
+  assert.deepStrictEqual(Object.keys(sent[4]), ["playbackControl"]);
+  assert.strictEqual(sent[4].playbackControl, "STOP");
+  assert.strictEqual(wsInstance.closed, true);
+  assert.strictEqual(wsInstance.closeCode, 1000);
+});
+
+// 9. decodePcm16StereoBase64 little-endian Int16 -> Float32 vectors
+test("9. decodePcm16StereoBase64 accurately decodes little-endian Int16 stereo test vectors", () => {
+  const buf = Buffer.alloc(12); // 3 stereo frames
+  buf.writeInt16LE(0, 0);      buf.writeInt16LE(32767, 2);
+  buf.writeInt16LE(-32768, 4); buf.writeInt16LE(16384, 6);
+  buf.writeInt16LE(-16384, 8); buf.writeInt16LE(0, 10);
+
+  const decoded = LyriaRealtime.decodePcm16StereoBase64(buf.toString("base64"));
+  assert.strictEqual(decoded.frameCount, 3);
+  assert.strictEqual(decoded.sampleRate, 48000);
+  assert.strictEqual(decoded.left[0], 0);
+  assert.ok(Math.abs(decoded.right[0] - 32767 / 32768) < 1e-6, "32767 must map to ~+0.99997");
+  assert.strictEqual(decoded.left[1], -1, "-32768 must map to -1.0");
+  assert.strictEqual(decoded.right[1], 0.5, "16384 must map to +0.5");
+  assert.strictEqual(decoded.left[2], -0.5, "-16384 must map to -0.5");
+  assert.strictEqual(decoded.right[2], 0);
+});
+
+// 10. estimateInitialPhaseOffsetMs recovers 230ms shift on 90 BPM impulse train within +/-20ms
+test("10. estimateInitialPhaseOffsetMs recovers 230ms phase shift on 90 BPM impulse train within +/-20ms", () => {
+  const sr = 48000;
+  const bpm = 90;
+  const beatIntervalMs = 60000 / bpm;
+  const targetShiftMs = 230;
+  const mono = new Float32Array(sr * 4);
+  for (let tMs = targetShiftMs; tMs < 4000; tMs += beatIntervalMs) {
+    const startIdx = Math.round((tMs / 1000) * sr);
+    for (let k = 0; k < Math.round(0.015 * sr) && startIdx + k < mono.length; k++) {
+      mono[startIdx + k] = 0.9 * Math.exp(-k / 200);
+    }
+  }
+  const estimatedMs = LyriaRealtime.estimateInitialPhaseOffsetMs(mono, sr, bpm);
+  assert.ok(
+    estimatedMs >= 0 && estimatedMs < beatIntervalMs,
+    `Estimated phase offset ${estimatedMs} must be in [0, ${beatIntervalMs})`
+  );
+  assert.ok(
+    Math.abs(estimatedMs - targetShiftMs) <= 20,
+    `Expected phase offset within +/-20ms of ${targetShiftMs}ms, got ${estimatedMs.toFixed(2)}ms`
+  );
+});
+
+// 11. RhythmApp makes 0 WebSocket calls when no API key is configured, and handles pre-roll + error banner when configured
+test("11. RhythmApp makes 0 WebSocket calls without API key, and handles Lyria pre-roll & error banner with API key", () => {
+  let wsCalls = 0;
+  let lastWs = null;
+  class CountingWS {
+    constructor(url) {
+      wsCalls++;
+      this.url = url;
+      this.readyState = 0;
+      lastWs = this;
+    }
+    send() {}
+    close() { this.readyState = 3; }
+  }
+
+  // Case A: No API key -> 0 WebSocket calls & clear Settings prompt
+  const noKeyStore = {
+    getApiKey: () => "",
+    hasApiKey: () => false,
+    getMicSensitivity: () => 0.6,
+  };
+  const boardA = { innerHTML: "" };
+  const ctrlA = RhythmApp.createController({
+    engineMod: RhythmEngine,
+    apiKeyStoreMod: noKeyStore,
+    lyriaRealtimeMod: LyriaRealtime,
+    micRhythmMod: null,
+    crittersMod: Critters,
+    boardEl: boardA,
+    WebSocketCtor: CountingWS,
+    requestAnimationFrameFn: () => 1,
+    cancelAnimationFrameFn: () => {},
+    setTimeoutFn: () => 1,
+    clearTimeoutFn: () => {},
+  });
+  ctrlA.createEngineForSession([], { tier: 1, rhythmOptions: { bpm: 90, durationSec: 60 } });
+  ctrlA.startRound(1000);
+  assert.strictEqual(wsCalls, 0, "Unconfigured API key must make 0 WebSocket connections");
+  assert.ok(
+    boardA.innerHTML.includes("Add your Gemini API Key in Settings to stream live Lyria music"),
+    "Unconfigured API key state must show Settings prompt"
+  );
+  ctrlA.unmount();
+
+  // Case B: Configured API key -> pre-roll "Tuning up the band...", beat-lock, and error resilience
+  const withKeyStore = {
+    getApiKey: () => "live-key-abc",
+    hasApiKey: () => true,
+    getMicSensitivity: () => 0.6,
+  };
+  const boardB = { innerHTML: "" };
+  const ctrlB = RhythmApp.createController({
+    engineMod: RhythmEngine,
+    apiKeyStoreMod: withKeyStore,
+    lyriaRealtimeMod: LyriaRealtime,
+    micRhythmMod: null,
+    crittersMod: Critters,
+    boardEl: boardB,
+    WebSocketCtor: CountingWS,
+    isOnlineFn: () => true,
+    requestAnimationFrameFn: () => 1,
+    cancelAnimationFrameFn: () => {},
+    setTimeoutFn: () => 1,
+    clearTimeoutFn: () => {},
+  });
+  ctrlB.createEngineForSession([], { tier: 1, rhythmOptions: { bpm: 90, durationSec: 60 } });
+  ctrlB.startRound(2000);
+  assert.strictEqual(wsCalls, 1, "Configured API key must open 1 Lyria WebSocket connection");
+  assert.strictEqual(ctrlB.getState().status, "buffering");
+  assert.ok(boardB.innerHTML.includes("Tuning up the band..."), "Pre-roll state must show 'Tuning up the band...'");
+
+  // Trigger WebSocket error -> friendly inline banner + Retry button, 0 uncaught exceptions
+  lastWs.onerror(new Error("network down"));
+  assert.ok(
+    boardB.innerHTML.includes("Could not connect to Lyria RealTime"),
+    "WebSocket error must surface friendly inline error banner"
+  );
+  assert.ok(boardB.innerHTML.includes('id="rhythmRetryBtn"'), "Error banner must render Retry button");
+  ctrlB.unmount();
 });
 
 // 7. serve-web-poc.js serves /web-poc/config.local.js with 200 OK even when gitignored file is absent

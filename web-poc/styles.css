@@ -1636,8 +1636,42 @@ html, body {
 /* === Rhythm Match (Issue #98) === */
 .rhythm-setup-card[hidden],
 .rhythm-board[hidden],
-.rhythm-settings-drawer[hidden] {
+.rhythm-settings-drawer[hidden],
+.rhythm-status-banner[hidden],
+.rhythm-retry-btn[hidden] {
   display: none;
+}
+.rhythm-status-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  background: #eff6ff;
+  color: #1e40af;
+  border: 2px solid #bfdbfe;
+}
+.rhythm-status-banner.is-buffering {
+  background: #fefce8;
+  color: #854d0e;
+  border-color: #fde047;
+}
+.rhythm-status-banner.is-error {
+  background: #fef2f2;
+  color: #991b1b;
+  border-color: #fecaca;
+}
+.rhythm-status-text {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+.rhythm-retry-btn {
+  min-width: 64px;
+  min-height: 44px;
 }
 .rhythm-key-row {
   display: flex;
