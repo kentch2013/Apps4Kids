@@ -343,3 +343,149 @@ test("10. parsePartialDirection triggers on newest token, debounces duplicates (
   assert.strictEqual(r4.accepted, true);
   assert.strictEqual(r4.direction, "up");
 });
+
+// 11. Launcher Registration, HTML Setup/Board Markup, Script Load Order & Voice-Only Policy
+test("11. Launcher registers sequence-snake with setup controls, #snakeBoard, and zero touch D-pad", () => {
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(ROOT, "web-poc/games.manifest.json"), "utf8")
+  );
+  const game = manifest.games.find((g) => g.id === "sequence-snake");
+  assert.ok(game, "games.manifest.json must register sequence-snake");
+  assert.strictEqual(game.input_mode, "voice_only");
+  assert.strictEqual(game.entry, "./games/sequence-snake/app.js");
+
+  const html = fs.readFileSync(path.join(ROOT, "web-poc/index.html"), "utf8");
+  assert.ok(html.includes('id="snakeSetupCard"'), "index.html must include #snakeSetupCard");
+  assert.ok(html.includes('id="snakeModeList"'), "index.html must include #snakeModeList");
+  assert.ok(html.includes('id="snakeAvatarList"'), "index.html must include #snakeAvatarList");
+  assert.ok(html.includes('id="snakeBoard"'), "index.html must include #snakeBoard");
+  assert.ok(!/\bstyle\s*=/i.test(html), "web-poc/index.html must contain zero inline style= attributes");
+
+  const engIdx = html.indexOf("./shared/sequence-snake-engine.js");
+  const voiceIdx = html.indexOf("./shared/directional-voice.js");
+  const appIdx = html.indexOf("./games/sequence-snake/app.js");
+  const hostIdx = html.indexOf("./games/whack-a-mole/app.js");
+  assert.ok(engIdx > 0 && voiceIdx > engIdx && appIdx > voiceIdx && hostIdx > appIdx, "Script load order must load sequence-snake shared modules and plugin before host app.js");
+
+  const css = fs.readFileSync(path.join(ROOT, "web-poc/styles.css"), "utf8");
+  assert.ok(/\.snake-setup-card\[hidden\]\s*\{[^}]*display\s*:\s*none/s.test(css), "styles.css must hide .snake-setup-card[hidden]");
+  assert.ok(/\.snake-board\[hidden\]\s*\{[^}]*display\s*:\s*none/s.test(css), "styles.css must hide .snake-board[hidden]");
+  assert.ok(/\.snake-hint-banner\[hidden\]\s*\{[^}]*display\s*:\s*none/s.test(css), "styles.css must hide .snake-hint-banner[hidden]");
+  assert.ok(/\.snake-avatar-btn\s*\{[^}]*min-height\s*:\s*44px/s.test(css), "styles.css .snake-avatar-btn must enforce >= 44px touch target");
+});
+
+// 12. Swappable Plugin Contract, 7 Selectable Avatars & Strictly Voice-Only Controls
+test("12. Sequence Snake plugin exposes 7 avatars (including rainbow), voice-only UI, and zero inline styles", () => {
+  const pluginPath = path.join(ROOT, "web-poc/games/sequence-snake/app.js");
+  assert.ok(fs.existsSync(pluginPath), "Missing web-poc/games/sequence-snake/app.js");
+  const pluginSrc = fs.readFileSync(pluginPath, "utf8");
+  assert.ok(!/https?:\/\//i.test(pluginSrc), "sequence-snake/app.js must contain zero external URLs");
+  assert.ok(!/\bstyle\s*=/i.test(pluginSrc), "sequence-snake/app.js must contain zero inline style= attributes");
+
+  const SnakeApp = require(pluginPath);
+  assert.strictEqual(SnakeApp.id, "sequence-snake");
+  assert.strictEqual(SnakeApp.AVATAR_OPTIONS.length, 7);
+  assert.deepStrictEqual(
+    SnakeApp.AVATAR_OPTIONS.map((a) => a.id),
+    ["red", "orange", "yellow", "green", "blue", "purple", "rainbow"]
+  );
+  assert.ok(Array.isArray(SnakeApp.AVATAR_PALETTES.rainbow.rainbowStops));
+
+  const mockBoard = { innerHTML: "" };
+  const mockDryRun = { hidden: false, innerHTML: "<button>old</button>" };
+  const ctrl = SnakeApp.createController({
+    engineMod: Engine,
+    voiceMod: Voice,
+    boardEl: mockBoard,
+    dryRunBarEl: mockDryRun,
+    setIntervalFn: () => 1,
+    clearIntervalFn: () => {},
+    setTimeoutFn: () => 1,
+    clearTimeoutFn: () => {},
+  });
+
+  ctrl.mount(mockBoard, { snakeOptions: { mode: "words", avatarId: "rainbow", word: "SUN" } });
+  assert.deepStrictEqual(ctrl.getActiveGrammar(), ["up", "down", "left", "right", "[unk]"]);
+  ctrl.startRound();
+
+  // Strictly voice-only: zero buttons/D-pad rendered on #snakeBoard and dry-run bar forced hidden
+  assert.strictEqual(mockDryRun.hidden, true, "Dry-run bar must stay hidden for voice-only Sequence Snake");
+  assert.ok(!/<button\b/i.test(mockBoard.innerHTML), "#snakeBoard must render zero touch D-pad or steering buttons");
+  assert.ok(mockBoard.innerHTML.includes('data-avatar="rainbow"'), "Board SVG must reflect selected rainbow avatar");
+  assert.ok(mockBoard.innerHTML.includes("snake-cue-sun"), "SUN word mode must render offline storybook sun SVG cue");
+
+  // Partial voice steering queues direction immediately
+  const turnRes = ctrl.onVoiceResult({ text: "upp", isPartial: true, timestampMs: 1000 });
+  assert.strictEqual(turnRes.action, "turn");
+  assert.strictEqual(turnRes.direction, "up");
+  assert.strictEqual(ctrl.getState().queuedDirection, "up");
+
+  ctrl.unmount();
+  assert.strictEqual(ctrl.getState(), null);
+});
+
+// 13. 3-Bite Hinged Jaw-Drop Munching Renderer & Progressive Scalloped Cutouts
+test("13. 3-bite munching renderer drops lower jaw visibly and carves 1->2->3 scalloped cutouts with crumbs", () => {
+  const SnakeApp = require(path.join(ROOT, "web-poc/games/sequence-snake/app.js"));
+  const state = Engine.createGameState({ mode: "numbers_1_5", avatarId: "blue", rng: makeSeededRng(77) });
+  const target = state.foods[0];
+  state.snake = [
+    { x: Engine.wrapCoord(target.x - 1, state.cols), y: target.y },
+    { x: Engine.wrapCoord(target.x - 2, state.cols), y: target.y },
+    { x: Engine.wrapCoord(target.x - 3, state.cols), y: target.y },
+  ];
+  state.direction = "right";
+
+  // Idle state: jaw closed
+  const idleVis = SnakeApp.getMunchVisualState(state, false);
+  assert.strictEqual(idleVis.mouthOpen, false);
+  assert.strictEqual(idleVis.jawDropPx, 0);
+
+  // Enter munching (bite 1)
+  const startRes = Engine.tick(state, 480);
+  assert.strictEqual(startRes.event, "munch_start");
+  const vis1 = SnakeApp.getMunchVisualState(state, false);
+  assert.strictEqual(vis1.mouthOpen, true);
+  assert.strictEqual(vis1.biteIndex, 1);
+  assert.ok(vis1.jawDropPx > 0, "Lower jaw must drop downward on bite 1");
+  const svg1 = SnakeApp.renderBoardSvg(state, {});
+  assert.ok(svg1.includes("snake-jaw-lower"), "SVG must render hinged .snake-jaw-lower during munching");
+  assert.ok(svg1.includes("snake-mouth-interior") && svg1.includes("snake-tongue"), "SVG must reveal mouth interior and tongue");
+  assert.strictEqual((svg1.match(/snake-bite-cutout/g) || []).length, 1, "Bite 1 must carve 1 scalloped cutout");
+  assert.ok(svg1.includes("snake-crumb"), "Munching must render flying crumbs");
+
+  // Advance to bite 2 and bite 3
+  Engine.tick(state, 350);
+  const svg2 = SnakeApp.renderBoardSvg(state, {});
+  assert.strictEqual((svg2.match(/snake-bite-cutout/g) || []).length, 2, "Bite 2 must carve 2 scalloped cutouts");
+
+  Engine.tick(state, 350);
+  const svg3 = SnakeApp.renderBoardSvg(state, {});
+  assert.strictEqual((svg3.match(/snake-bite-cutout/g) || []).length, 3, "Bite 3 must carve 3 scalloped cutouts");
+
+  // Complete munch -> happy smile & sparkles visual state
+  Engine.tick(state, 350);
+  const happyVis = SnakeApp.getMunchVisualState(state, true);
+  assert.strictEqual(happyVis.happySmile, true);
+  assert.strictEqual(happyVis.sparkles, true);
+  const svgHappy = SnakeApp.renderBoardSvg(state, { sparkleActive: true });
+  assert.ok(svgHappy.includes("snake-happy-smile") && svgHappy.includes("snake-sparkle"));
+});
+
+// 14. Low-Latency Vosk Partial Streaming, 2048 Capture Frame & SW v19 Lockstep
+test("14. Vosk adapter supports onPartialResult, host uses 2048 frameSize for snake, and SW v19 stays in lockstep", () => {
+  const voskSrc = fs.readFileSync(path.join(ROOT, "web-poc/spike-voice/vosk-adapter.js"), "utf8");
+  assert.ok(voskSrc.includes("onPartialResult"), "vosk-adapter.js must accept onPartialResult callback");
+  assert.ok(voskSrc.includes('"partialresult"'), "vosk-adapter.js must subscribe to Vosk partialresult events");
+
+  const hostSrc = fs.readFileSync(path.join(ROOT, "web-poc/games/whack-a-mole/app.js"), "utf8");
+  assert.ok(hostSrc.includes("handlePartialRecognizedPayload"), "whack-a-mole/app.js must wire onPartialResult handler");
+  assert.ok(hostSrc.includes("isSequenceSnakeActive() ? 2048 : 4096"), "whack-a-mole/app.js must use 2048-sample low-latency capture chunks for Sequence Snake");
+  assert.ok(hostSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v19"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v19");
+
+  const swMod = require(path.join(ROOT, "web-poc/sw.js"));
+  assert.strictEqual(swMod.CACHE_NAME, "apps4kids-webpoc-v19");
+  assert.ok(swMod.PRECACHE_ASSETS.includes("./shared/sequence-snake-engine.js"));
+  assert.ok(swMod.PRECACHE_ASSETS.includes("./shared/directional-voice.js"));
+  assert.ok(swMod.PRECACHE_ASSETS.includes("./games/sequence-snake/app.js"));
+});
