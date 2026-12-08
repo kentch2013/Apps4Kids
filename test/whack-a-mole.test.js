@@ -29,10 +29,10 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
 
   // Path A: Skill -> Games
   const gamesForNumbers = launcher.getEligibleGames(manifest, ["02_numbers_quantities"], 1);
-  assert.strictEqual(gamesForNumbers.length, 4, "Active Numbers domain must return Whack-a-Mole, Stepping Stones, Memory Match, and Fact Bubbles");
+  assert.strictEqual(gamesForNumbers.length, 5, "Active Numbers domain must return Whack-a-Mole, Stepping Stones, Memory Match, Fact Bubbles, and Caterpillar Crawl");
   assert.deepStrictEqual(
     gamesForNumbers.map((g) => g.id).sort(),
-    ["fact-bubble-shooter", "memory-match", "stepping-stones", "whack-a-mole"]
+    ["fact-bubble-shooter", "memory-match", "sequence-snake", "stepping-stones", "whack-a-mole"]
   );
 
   const gamesForBoth = launcher.getEligibleGames(
@@ -40,16 +40,16 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     ["02_numbers_quantities", "05_colors_measurement"],
     2
   );
-  assert.strictEqual(gamesForBoth.length, 4, "Numbers + Colors must return all 4 active game entries");
+  assert.strictEqual(gamesForBoth.length, 5, "Numbers + Colors must return all 5 active game entries");
 
   const gamesForInactive = launcher.getEligibleGames(manifest, ["01_letters"], 1);
   assert.strictEqual(gamesForInactive.length, 0, "Inactive domains must return no eligible games");
 
   const gamesForShapes = launcher.getEligibleGames(manifest, ["04_shapes_spatial"], 1);
-  assert.strictEqual(gamesForShapes.length, 4, "Active 04_shapes_spatial domain must return all 4 active game entries");
+  assert.strictEqual(gamesForShapes.length, 5, "Active 04_shapes_spatial domain must return all 5 active game entries");
   assert.deepStrictEqual(
     gamesForShapes.map((g) => g.id).sort(),
-    ["fact-bubble-shooter", "memory-match", "stepping-stones", "whack-a-mole"]
+    ["fact-bubble-shooter", "memory-match", "sequence-snake", "stepping-stones", "whack-a-mole"]
   );
 
   // Path B: Game -> Skills
@@ -827,7 +827,7 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
   assert.ok(whackApp.includes("renderDirtHoleBackSvg") && whackApp.includes("renderDirtHoleFrontSvg"), "whack-a-mole/app.js must call renderDirtHoleBackSvg and renderDirtHoleFrontSvg");
   assert.ok(whackApp.includes("mole-hole-back") && whackApp.includes("mole-hole-front"), "whack-a-mole/app.js must render .mole-hole-back and .mole-hole-front layers");
-  assert.ok(whackApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v18"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v18");
+  assert.ok(whackApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v19"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v19");
 
   // 15e. v3 refreshed sprites (frog, hedgehog, chipmunk) + v2 retained sprites attribution & no stray README.txt
   assert.strictEqual(
@@ -1095,16 +1095,16 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     "web-poc/index.html must render #appVersionBadge in #screenSetup header"
   );
   assert.ok(
-    pocHtml.includes(`v${pkgJson.version}`) && pocHtml.includes("SW v18"),
-    "web-poc/index.html #appVersionBadge fallback must reflect package.json version and SW v18"
+    pocHtml.includes(`v${pkgJson.version}`) && pocHtml.includes("SW v19"),
+    "web-poc/index.html #appVersionBadge fallback must reflect package.json version and SW v19"
   );
   assert.ok(
     whackAppSrc.includes(`APP_VERSION = "${pkgJson.version}"`),
     `whack-a-mole/app.js must define APP_VERSION = "${pkgJson.version}"`
   );
   assert.ok(
-    whackAppSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v18"'),
-    'whack-a-mole/app.js must define SW_CACHE_NAME = "apps4kids-webpoc-v18"'
+    whackAppSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v19"'),
+    'whack-a-mole/app.js must define SW_CACHE_NAME = "apps4kids-webpoc-v19"'
   );
   assert.ok(
     whackAppSrc.includes("formatVersionBadge"),

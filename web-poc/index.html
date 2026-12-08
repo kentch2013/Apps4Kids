@@ -17,7 +17,7 @@
       <header class="setup-header">
         <div class="setup-brand">
           <h1>Apps4Kids</h1>
-          <span id="appVersionBadge" class="version-badge">v0.1.0 &middot; SW v18</span>
+          <span id="appVersionBadge" class="version-badge">v0.1.0 &middot; SW v19</span>
         </div>
         <span id="swStatus" class="status-pill">Loading...</span>
       </header>
@@ -74,6 +74,18 @@
         </div>
       </div>
 
+      <div id="snakeSetupCard" class="card snake-setup-card" hidden>
+        <h2>Caterpillar Crawl Options</h2>
+        <div class="memory-option-group">
+          <span class="memory-option-label">Sequence Mode</span>
+          <div id="snakeModeList" class="chip-grid"></div>
+        </div>
+        <div class="memory-option-group">
+          <span class="memory-option-label">Pick Your Caterpillar</span>
+          <div id="snakeAvatarList" class="snake-avatar-grid"></div>
+        </div>
+      </div>
+
       <p id="setupError" class="error-text" role="alert"></p>
       <div class="setup-actions">
         <button id="startSetupBtn" type="button" class="primary-btn">Play</button>
@@ -120,6 +132,7 @@
       <div id="trailBoard" class="trail-board" aria-label="Stepping-Stone Trail play board" hidden></div>
       <div id="memoryBoard" class="memory-board" aria-label="Memory Match play board" hidden></div>
       <div id="bubbleBoard" class="bubble-board" aria-label="Fact Bubbles play board" hidden></div>
+      <div id="snakeBoard" class="snake-board" aria-label="Caterpillar Crawl play board" hidden></div>
       <div id="gameDryRunBar" class="sim-bar" hidden></div>
     </section>
 
@@ -153,6 +166,9 @@
   <script src="./shared/hex-bubble-engine.js"></script>
   <script src="./shared/fact-family-rules.js"></script>
   <script src="./games/fact-bubble-shooter/app.js"></script>
+  <script src="./shared/sequence-snake-engine.js"></script>
+  <script src="./shared/directional-voice.js"></script>
+  <script src="./games/sequence-snake/app.js"></script>
   <script src="./games/whack-a-mole/app.js"></script>
 </body>
 </html>

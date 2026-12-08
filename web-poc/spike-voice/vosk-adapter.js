@@ -60,6 +60,7 @@
     const rawModelUrl = opts.modelUrl || DEFAULT_MODEL_URL;
     const scriptUrl = opts.scriptUrl || rawModelUrl.replace(/[^/]+$/, "vosk.js");
     const onResult = opts.onResult || function () {};
+    const onPartialResult = typeof opts.onPartialResult === "function" ? opts.onPartialResult : null;
     const onStatus = opts.onStatus || function () {};
 
     const startTime = performance.now();
@@ -72,6 +73,13 @@
         acceptWaveform() {},
         simulateWord(word) {
           onResult({ text: word, timestampMs: performance.now() });
+        },
+        simulatePartial(partialText) {
+          if (onPartialResult) {
+            onPartialResult({ text: partialText, isPartial: true, timestampMs: performance.now() });
+          } else {
+            onResult({ text: partialText, isPartial: true, timestampMs: performance.now() });
+          }
         },
         terminate() {},
       };
@@ -132,6 +140,15 @@
           onResult({ text, timestampMs: performance.now() });
         }
       });
+      if (onPartialResult) {
+        recognizer.on("partialresult", function (message) {
+          const partial =
+            message && message.result && message.result.partial ? message.result.partial : "";
+          if (partial) {
+            onPartialResult({ text: partial, isPartial: true, timestampMs: performance.now() });
+          }
+        });
+      }
     } catch (err) {
       const reason = err && err.message ? err.message : String(err || "Unknown model initialization error");
       try {
@@ -162,6 +179,13 @@
       },
       simulateWord(word) {
         onResult({ text: word, timestampMs: performance.now() });
+      },
+      simulatePartial(partialText) {
+        if (onPartialResult) {
+          onPartialResult({ text: partialText, isPartial: true, timestampMs: performance.now() });
+        } else {
+          onResult({ text: partialText, isPartial: true, timestampMs: performance.now() });
+        }
       },
       terminate() {
         try {
