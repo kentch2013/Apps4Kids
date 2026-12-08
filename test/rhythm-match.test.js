@@ -1,0 +1,326 @@
+#!/usr/bin/env node
+"use strict";
+
+const assert = require("assert");
+const fs = require("fs");
+const http = require("http");
+const path = require("path");
+
+const ROOT = path.resolve(__dirname, "..");
+const WEB_POC_DIR = path.join(ROOT, "web-poc");
+
+const ApiKeyStore = require(path.join(WEB_POC_DIR, "shared", "api-key-store.js"));
+const MicRhythm = require(path.join(WEB_POC_DIR, "shared", "mic-rhythm.js"));
+const RhythmEngine = require(path.join(WEB_POC_DIR, "games", "rhythm-match", "engine.js"));
+const RhythmApp = require(path.join(WEB_POC_DIR, "games", "rhythm-match", "app.js"));
+const Critters = require(path.join(WEB_POC_DIR, "shared", "critters.js"));
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed++;
+  console.log(`PASS: ${name}`);
+}
+
+function createMemoryStorage(initial) {
+  const map = new Map(Object.entries(initial || {}));
+  return {
+    getItem(k) {
+      return map.has(k) ? map.get(k) : null;
+    },
+    setItem(k, v) {
+      map.set(k, String(v));
+    },
+    removeItem(k) {
+      map.delete(k);
+    },
+  };
+}
+
+// 1. ApiKeyStore precedence, trimming, clamping, and throw-safety
+test("1. ApiKeyStore enforces localStorage > localConfig > empty precedence and clamps mic sensitivity", () => {
+  const emptyStore = createMemoryStorage();
+  assert.strictEqual(ApiKeyStore.getApiKey(emptyStore, {}), "");
+  assert.strictEqual(ApiKeyStore.hasApiKey(emptyStore, {}), false);
+
+  assert.strictEqual(
+    ApiKeyStore.getApiKey(emptyStore, { geminiApiKey: "  local-key-123  " }),
+    "local-key-123"
+  );
+  assert.strictEqual(ApiKeyStore.hasApiKey(emptyStore, { geminiApiKey: "local-key-123" }), true);
+
+  ApiKeyStore.setApiKey("  stored-key-456  ", emptyStore);
+  assert.strictEqual(
+    ApiKeyStore.getApiKey(emptyStore, { geminiApiKey: "local-key-123" }),
+    "stored-key-456"
+  );
+
+  ApiKeyStore.setApiKey("   ", emptyStore);
+  assert.strictEqual(ApiKeyStore.getApiKey(emptyStore, {}), "");
+  ApiKeyStore.setApiKey("temp-key", emptyStore);
+  ApiKeyStore.clearApiKey(emptyStore);
+  assert.strictEqual(ApiKeyStore.getApiKey(emptyStore, {}), "");
+
+  assert.strictEqual(ApiKeyStore.getMicSensitivity(emptyStore), 0.6);
+  assert.strictEqual(ApiKeyStore.setMicSensitivity(0.05, emptyStore), 0.2);
+  assert.strictEqual(ApiKeyStore.getMicSensitivity(emptyStore), 0.2);
+  assert.strictEqual(ApiKeyStore.setMicSensitivity(1.9, emptyStore), 1.0);
+  assert.strictEqual(ApiKeyStore.getMicSensitivity(emptyStore), 1.0);
+  assert.strictEqual(ApiKeyStore.setMicSensitivity(0.75, emptyStore), 0.75);
+
+  const throwingStore = {
+    getItem() { throw new Error("blocked"); },
+    setItem() { throw new Error("blocked"); },
+    removeItem() { throw new Error("blocked"); },
+  };
+  assert.strictEqual(ApiKeyStore.getApiKey(throwingStore, { geminiApiKey: "fallback-key" }), "fallback-key");
+  assert.strictEqual(ApiKeyStore.getMicSensitivity(throwingStore), 0.6);
+  ApiKeyStore.setApiKey("ignored", throwingStore);
+  ApiKeyStore.clearApiKey(throwingStore);
+  assert.strictEqual(ApiKeyStore.setMicSensitivity(0.8, throwingStore), 0.8);
+});
+
+// 2. RhythmEngine tier BPM scaling, beat-phase math, and pendulum range
+test("2. RhythmEngine scales BPM by tier and computes smooth 4-beat phase & pendulum angle", () => {
+  for (const tier of [1, 2, 3, 4]) {
+    const [minBpm, maxBpm] = RhythmEngine.TIER_CONFIG[tier].bpmRange;
+    const eng = RhythmEngine.createRhythmEngine({ tier, seed: 42 + tier });
+    const st = eng.getState();
+    assert.ok(
+      st.bpm >= minBpm && st.bpm <= maxBpm,
+      `Tier ${tier} BPM ${st.bpm} must be in [${minBpm}, ${maxBpm}]`
+    );
+  }
+
+  const eng = RhythmEngine.createRhythmEngine({ tier: 1, bpm: 60, durationSec: 60 });
+  const p0 = eng.getBeatPhase(0);
+  assert.strictEqual(p0.beatInBar, 1);
+  assert.strictEqual(Math.round(p0.pendulumAngleDeg), 0);
+
+  const pHalf = eng.getBeatPhase(500);
+  assert.strictEqual(pHalf.beatInBar, 1);
+  assert.ok(Math.abs(pHalf.pendulumAngleDeg - 35) < 0.01, "At 0.5 beat pendulum reaches +35 deg");
+
+  const p15 = eng.getBeatPhase(1500);
+  assert.strictEqual(p15.beatInBar, 2);
+  assert.ok(Math.abs(p15.pendulumAngleDeg + 35) < 0.01, "At 1.5 beats pendulum reaches -35 deg");
+
+  const p4 = eng.getBeatPhase(4000);
+  assert.strictEqual(p4.beatInBar, 1, "Beat 5 wraps back to beatInBar 1");
+
+  eng.setPhaseOffsetMs(250);
+  const pOffset = eng.getBeatPhase(250);
+  assert.strictEqual(pOffset.shiftedMs, 0);
+  assert.strictEqual(pOffset.beatInBar, 1);
+});
+
+// 3. RhythmEngine 180ms cooldown deduplication, tier window grading, and 60s completion
+test("3. RhythmEngine enforces 180ms cooldown, grades great/good/offbeat, and completes at 60s", () => {
+  const eng = RhythmEngine.createRhythmEngine({ tier: 1, bpm: 60, durationSec: 60 });
+  eng.start();
+
+  // Great hit (delta = 50ms <= 220ms)
+  const r1 = eng.registerClap(1050);
+  assert.strictEqual(r1.accepted, true);
+  assert.strictEqual(r1.grade, "great");
+  assert.strictEqual(r1.hits, 1);
+  assert.strictEqual(r1.streak, 1);
+
+  // Cooldown rejection (100ms after previous clap < 180ms)
+  const rDup = eng.registerClap(1150);
+  assert.strictEqual(rDup.accepted, false);
+  assert.strictEqual(rDup.reason, "cooldown");
+
+  // Good hit (delta = 260ms, > 220ms and <= 320ms)
+  const r2 = eng.registerClap(2260);
+  assert.strictEqual(r2.accepted, true);
+  assert.strictEqual(r2.grade, "good");
+  assert.strictEqual(r2.hits, 2);
+  assert.strictEqual(r2.streak, 2);
+
+  // Offbeat hit (delta = 480ms > 320ms)
+  const r3 = eng.registerClap(3480);
+  assert.strictEqual(r3.accepted, true);
+  assert.strictEqual(r3.grade, "offbeat");
+  assert.strictEqual(r3.streak, 0);
+  assert.strictEqual(r3.bestStreak, 2);
+
+  // Tick to 59.5s -> still playing; tick to 60s -> complete
+  const tMid = eng.tick(59500);
+  assert.strictEqual(tMid.status, "playing");
+  assert.strictEqual(tMid.completed, false);
+
+  const tEnd = eng.tick(60000);
+  assert.strictEqual(tEnd.status, "complete");
+  assert.strictEqual(tEnd.completed, true);
+});
+
+// 4. MicRhythm createOnsetDetector rejects steady noise, catches sharp clap/stomp spikes, respects cooldown
+test("4. MicRhythm createOnsetDetector rejects steady background noise and triggers on sharp spikes", () => {
+  const det = MicRhythm.createOnsetDetector({ sensitivity: 0.6, cooldownMs: 180, minRms: 0.04 });
+  assert.strictEqual(Math.round(MicRhythm.computeThresholdMultiplier(0.2) * 10) / 10, 4.2);
+  assert.strictEqual(Math.round(MicRhythm.computeThresholdMultiplier(1.0) * 10) / 10, 1.8);
+
+  // Feed 20 frames of steady background noise (0.05) -> 0 triggers
+  for (let i = 0; i < 20; i++) {
+    const res = det.processFrame({ timestampMs: i * 50, highEnergy: 0.05, lowEnergy: 0.04 });
+    assert.strictEqual(res.triggered, false, `Steady noise frame ${i} must not trigger`);
+  }
+
+  // Sharp clap spike -> triggers
+  const spike = det.processFrame({ timestampMs: 1200, highEnergy: 0.42, lowEnergy: 0.06 });
+  assert.strictEqual(spike.triggered, true);
+  assert.strictEqual(spike.band, "clap");
+
+  // Echo within 180ms -> suppressed by cooldown
+  const echo = det.processFrame({ timestampMs: 1280, highEnergy: 0.38, lowEnergy: 0.05 });
+  assert.strictEqual(echo.triggered, false);
+
+  // Stomp spike after cooldown -> triggers with band "stomp"
+  const stomp = det.processFrame({ timestampMs: 1500, highEnergy: 0.05, lowEnergy: 0.45 });
+  assert.strictEqual(stomp.triggered, true);
+  assert.strictEqual(stomp.band, "stomp");
+});
+
+// 5. RhythmApp controller contract, DOM rendering, zero inline styles, and zero external URLs
+test("5. RhythmApp mounts SVG metronome, 4 beat dots, critter sprite, and enforces zero inline styles/external URLs", () => {
+  const newFiles = [
+    "web-poc/shared/api-key-store.js",
+    "web-poc/shared/mic-rhythm.js",
+    "web-poc/games/rhythm-match/engine.js",
+    "web-poc/games/rhythm-match/app.js",
+    "web-poc/config.local.example.js",
+  ];
+  for (const rel of newFiles) {
+    const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    assert.ok(!/https?:\/\//i.test(src), `${rel} must contain zero external URLs`);
+    assert.ok(!/ style\s*=\s*["'`]/i.test(src), `${rel} must contain zero inline style= attributes`);
+  }
+
+  const boardEl = { innerHTML: "" };
+  let winPayload = null;
+  const ctrl = RhythmApp.createController({
+    engineMod: RhythmEngine,
+    apiKeyStoreMod: ApiKeyStore,
+    micRhythmMod: null,
+    crittersMod: Critters,
+    boardEl,
+    requestAnimationFrameFn: () => 1,
+    cancelAnimationFrameFn: () => {},
+    setTimeoutFn: () => 1,
+    clearTimeoutFn: () => {},
+    onRoundWin: (stars, total, sfx, summary) => {
+      winPayload = { stars, total, sfx, summary };
+    },
+  });
+
+  ctrl.createEngineForSession([], { tier: 1, rhythmOptions: { bpm: 80, durationSec: 60, seed: 7 } });
+  ctrl.startRound(1000);
+
+  assert.ok(boardEl.innerHTML.includes('id="rhythmStageSvg"'), "Must render #rhythmStageSvg");
+  assert.ok(boardEl.innerHTML.includes('id="rhythmPendulum"'), "Must render #rhythmPendulum");
+  assert.ok(boardEl.innerHTML.includes('id="rhythmTimerBar"'), "Must render #rhythmTimerBar");
+  assert.ok(boardEl.innerHTML.includes('id="rhythmSettingsBtn"'), "Must render #rhythmSettingsBtn");
+  assert.ok(boardEl.innerHTML.includes("bunny_normal.webp"), "Must render shared bunny critter sprite");
+
+  const dotMatches = boardEl.innerHTML.match(/class="rhythm-beat-dot(?:\s|")/g) || [];
+  assert.strictEqual(dotMatches.length, 4, "Must render exactly 4 .rhythm-beat-dot elements");
+
+  ctrl.handleClap(1750);
+  assert.strictEqual(ctrl.getState().hits, 1);
+
+  ctrl.handleTick(61000);
+  assert.ok(winPayload && winPayload.summary && winPayload.summary.headline === "Great Rhythm!");
+  ctrl.unmount();
+  assert.strictEqual(ctrl.getState(), null);
+});
+
+// 6. Manifest, HTML, SW v26 precache lockstep (excluding config.local.js), and host Vosk bypass
+test("6. Manifest, index.html, sw.js (v26 without config.local.js), and host Vosk bypass are wired", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(WEB_POC_DIR, "games.manifest.json"), "utf8"));
+  const rhythmGame = manifest.games.find((g) => g.id === "rhythm-match");
+  assert.ok(rhythmGame, "games.manifest.json must register rhythm-match");
+  assert.strictEqual(rhythmGame.entry, "./games/rhythm-match/app.js");
+  assert.strictEqual(rhythmGame.input_mode, "mic_rhythm");
+
+  const html = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
+  assert.ok(html.includes('id="rhythmSetupCard"'), "index.html must include #rhythmSetupCard");
+  assert.ok(html.includes('id="rhythmBoard"'), "index.html must include #rhythmBoard");
+  assert.ok(html.includes("SW v26"), "index.html #appVersionBadge must reflect SW v26");
+  const idxLocal = html.indexOf("./config.local.js");
+  const idxStore = html.indexOf("./shared/api-key-store.js");
+  const idxMic = html.indexOf("./shared/mic-rhythm.js");
+  const idxEng = html.indexOf("./games/rhythm-match/engine.js");
+  const idxApp = html.indexOf("./games/rhythm-match/app.js");
+  const idxHost = html.indexOf("./games/whack-a-mole/app.js");
+  assert.ok(
+    idxLocal > 0 && idxStore > idxLocal && idxMic > idxStore && idxEng > idxMic && idxApp > idxEng && idxHost > idxApp,
+    "index.html must load config.local.js -> api-key-store.js -> mic-rhythm.js -> rhythm-match/engine.js -> rhythm-match/app.js -> whack-a-mole/app.js"
+  );
+
+  const swMod = require(path.join(WEB_POC_DIR, "sw.js"));
+  assert.strictEqual(swMod.CACHE_NAME, "apps4kids-webpoc-v26");
+  for (const asset of [
+    "./shared/api-key-store.js",
+    "./shared/mic-rhythm.js",
+    "./games/rhythm-match/engine.js",
+    "./games/rhythm-match/app.js",
+  ]) {
+    assert.ok(swMod.PRECACHE_ASSETS.includes(asset), `sw.js must precache ${asset}`);
+  }
+  assert.strictEqual(
+    swMod.PRECACHE_ASSETS.includes("./config.local.js"),
+    false,
+    "sw.js must NOT precache ./config.local.js"
+  );
+
+  const hostSrc = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
+  assert.ok(hostSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v26"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to v26");
+  assert.ok(hostSrc.includes('sessionCfg.gameId === "rhythm-match"'), "whack-a-mole/app.js must route and bypass Vosk for rhythm-match");
+});
+
+// 7. serve-web-poc.js serves /web-poc/config.local.js with 200 OK even when gitignored file is absent
+async function testServeConfigLocal() {
+  const { server } = require(path.join(ROOT, "scripts", "serve-web-poc.js"));
+  await new Promise((resolve, reject) => {
+    const tmpServer = http.createServer(server.listeners("request")[0]);
+    tmpServer.listen(0, "127.0.0.1", () => {
+      const port = tmpServer.address().port;
+      http.get(`http://127.0.0.1:${port}/web-poc/config.local.js`, (res) => {
+        let body = "";
+        res.on("data", (chunk) => { body += chunk; });
+        res.on("end", () => {
+          tmpServer.close(() => {
+            try {
+              assert.strictEqual(res.statusCode, 200, "GET /web-poc/config.local.js must return 200 OK");
+              assert.ok(
+                String(res.headers["content-type"] || "").includes("application/javascript"),
+                "Content-Type must be application/javascript"
+              );
+              assert.ok(
+                body.includes("APPS4KIDS_LOCAL_CONFIG"),
+                "Response body must define window.APPS4KIDS_LOCAL_CONFIG"
+              );
+              passed++;
+              console.log("PASS: 7. serve-web-poc.js serves /web-poc/config.local.js with HTTP 200 fallback");
+              resolve();
+            } catch (err) {
+              reject(err);
+            }
+          });
+        });
+      }).on("error", (err) => {
+        tmpServer.close(() => reject(err));
+      });
+    });
+  });
+}
+
+testServeConfigLocal()
+  .then(() => {
+    console.log(`ALL ${passed} RHYTHM MATCH TESTS PASSED.`);
+  })
+  .catch((err) => {
+    console.error("FAIL:", err);
+    process.exit(1);
+  });
