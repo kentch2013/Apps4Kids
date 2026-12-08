@@ -14,6 +14,10 @@
   const SequenceSnakeEngineMod = window.Apps4KidsSequenceSnakeEngine;
   const DirectionalVoiceMod = window.Apps4KidsDirectionalVoice;
   const SequenceSnakeApp = window.Apps4KidsSequenceSnakeApp;
+  const ApiKeyStoreMod = window.Apps4KidsApiKeyStore;
+  const MicRhythmMod = window.Apps4KidsMicRhythm;
+  const RhythmEngineMod = window.Apps4KidsRhythmEngine;
+  const RhythmApp = window.Apps4KidsRhythmApp;
   const VoiceMatcher = window.Apps4KidsVoiceMatcher;
   const Cal = window.Apps4KidsCalibration;
   const Resampler = window.Apps4KidsResampler;
@@ -50,6 +54,13 @@
     snakeSetupCard: document.getElementById("snakeSetupCard"),
     snakeModeList: document.getElementById("snakeModeList"),
     snakeAvatarList: document.getElementById("snakeAvatarList"),
+    rhythmSetupCard: document.getElementById("rhythmSetupCard"),
+    rhythmApiKeyInput: document.getElementById("rhythmApiKeyInput"),
+    rhythmSaveKeyBtn: document.getElementById("rhythmSaveKeyBtn"),
+    rhythmClearKeyBtn: document.getElementById("rhythmClearKeyBtn"),
+    rhythmKeyStatus: document.getElementById("rhythmKeyStatus"),
+    rhythmSensitivityInput: document.getElementById("rhythmSensitivityInput"),
+    rhythmSensitivityValue: document.getElementById("rhythmSensitivityValue"),
     startSetupBtn: document.getElementById("startSetupBtn"),
     micCheckBtn: document.getElementById("micCheckBtn"),
     setupError: document.getElementById("setupError"),
@@ -69,6 +80,7 @@
     memoryBoard: document.getElementById("memoryBoard"),
     bubbleBoard: document.getElementById("bubbleBoard"),
     snakeBoard: document.getElementById("snakeBoard"),
+    rhythmBoard: document.getElementById("rhythmBoard"),
     parentExitBtn: document.getElementById("parentExitBtn"),
     gameDryRunBar: document.getElementById("gameDryRunBar"),
 
@@ -99,6 +111,7 @@
   let memoryMatchCtrl = null;
   let factBubbleCtrl = null;
   let sequenceSnakeCtrl = null;
+  let rhythmMatchCtrl = null;
   let engine = null;
   let tickTimer = null;
   let bopTimers = new Map();
@@ -130,7 +143,7 @@
   }
 
   const APP_VERSION = "0.1.0";
-  const SW_CACHE_NAME = "apps4kids-webpoc-v25";
+  const SW_CACHE_NAME = "apps4kids-webpoc-v26";
 
   function formatVersionBadge(appVersion, cacheName) {
     const match = String(cacheName || "").match(/-(v\d+)$/);
@@ -148,6 +161,8 @@
     "./shared/fact-family-rules.js",
     "./shared/sequence-snake-engine.js",
     "./shared/directional-voice.js",
+    "./shared/api-key-store.js",
+    "./shared/mic-rhythm.js",
     "./games/whack-a-mole/engine.js",
     "./games/whack-a-mole/critters.js",
     "./games/whack-a-mole/app.js",
@@ -157,6 +172,8 @@
     "./games/memory-match/app.js",
     "./games/fact-bubble-shooter/app.js",
     "./games/sequence-snake/app.js",
+    "./games/rhythm-match/engine.js",
+    "./games/rhythm-match/app.js",
     "./spike-voice/index.html",
   ];
   const OPTIONAL_VOSK_URLS = [
@@ -524,6 +541,7 @@
     renderMemorySetupOptions();
     renderBubbleSetupOptions();
     renderSnakeSetupOptions();
+    renderRhythmSetupOptions();
     els.startSetupBtn.disabled = false;
     if (els.micCheckBtn) els.micCheckBtn.disabled = false;
   }
@@ -734,6 +752,56 @@
     }
   }
 
+  function renderRhythmSetupOptions() {
+    if (!els.rhythmSetupCard) return;
+    const showRhythm = selectedGameId === "rhythm-match";
+    els.rhythmSetupCard.hidden = !showRhythm;
+    if (!showRhythm) return;
+    if (els.rhythmKeyStatus && ApiKeyStoreMod) {
+      els.rhythmKeyStatus.textContent = ApiKeyStoreMod.hasApiKey()
+        ? "API key saved locally (Click-track mode active)"
+        : "Offline click-track mode (no key saved)";
+    }
+    if (els.rhythmSensitivityInput && ApiKeyStoreMod) {
+      const sens = ApiKeyStoreMod.getMicSensitivity();
+      els.rhythmSensitivityInput.value = String(sens);
+      if (els.rhythmSensitivityValue) {
+        els.rhythmSensitivityValue.textContent = Math.round(sens * 100) + "%";
+      }
+    }
+  }
+
+  function isRhythmMatchActive() {
+    return selectedGameId === "rhythm-match" && Boolean(rhythmMatchCtrl);
+  }
+
+  function ensureRhythmMatchController() {
+    if (rhythmMatchCtrl || !RhythmApp || !RhythmEngineMod) {
+      return rhythmMatchCtrl;
+    }
+    rhythmMatchCtrl = RhythmApp.createController({
+      engineMod: RhythmEngineMod,
+      apiKeyStoreMod: ApiKeyStoreMod,
+      micRhythmMod: MicRhythmMod,
+      crittersMod: Critters,
+      boardEl: els.rhythmBoard,
+      getAudioContext: function () {
+        return audioCtx;
+      },
+      renderStars: function (filled, total) {
+        renderStars(els.starBar, filled, total);
+      },
+      onRoundWin: function (starsEarned, maxStars, winSfx, roundSummary) {
+        finishRoundWin(starsEarned, maxStars, winSfx, roundSummary);
+      },
+      onStopCommand: function () {
+        teardownSession();
+        showScreen("setup");
+      },
+    });
+    return rhythmMatchCtrl;
+  }
+
   function isSequenceSnakeActive() {
     return selectedGameId === "sequence-snake" && Boolean(sequenceSnakeCtrl);
   }
@@ -896,6 +964,10 @@
     }
     if (isSequenceSnakeActive()) {
       sequenceSnakeCtrl.renderBoard();
+      return;
+    }
+    if (typeof isRhythmMatchActive === "function" && isRhythmMatchActive()) {
+      rhythmMatchCtrl.renderBoard();
       return;
     }
     if (!engine || typeof engine.getState !== "function") return;
@@ -1149,7 +1221,8 @@
     const memoryActive = isMemoryMatchActive();
     const bubbleActive = isFactBubbleActive();
     const snakeActive = isSequenceSnakeActive();
-    els.moleGrid.hidden = trailActive || memoryActive || bubbleActive || snakeActive;
+    const rhythmActive = isRhythmMatchActive();
+    els.moleGrid.hidden = trailActive || memoryActive || bubbleActive || snakeActive || rhythmActive;
     const variant = getActiveWhackVariant();
     els.moleGrid.classList.remove("variant-a", "variant-b");
     els.moleGrid.classList.add("variant-" + variant);
@@ -1166,6 +1239,9 @@
     if (els.snakeBoard) {
       els.snakeBoard.hidden = !snakeActive;
     }
+    if (els.rhythmBoard) {
+      els.rhythmBoard.hidden = !rhythmActive;
+    }
     showScreen("game");
     if (trailActive) {
       steppingStonesCtrl.startRound(Date.now());
@@ -1175,6 +1251,8 @@
       factBubbleCtrl.startRound();
     } else if (snakeActive) {
       sequenceSnakeCtrl.startRound();
+    } else if (rhythmActive) {
+      rhythmMatchCtrl.startRound(Date.now());
     } else {
       engine.start(Date.now());
       const initEvents = engine.tick(Date.now());
@@ -1199,6 +1277,10 @@
       if (!engine || voicePhase !== "playing") return;
       if (isSteppingStonesActive()) {
         steppingStonesCtrl.handleTick(Date.now());
+        return;
+      }
+      if (isRhythmMatchActive()) {
+        rhythmMatchCtrl.handleTick(Date.now());
         return;
       }
       if (isMemoryMatchActive() || isFactBubbleActive() || isSequenceSnakeActive()) {
@@ -1339,6 +1421,9 @@
     if (sequenceSnakeCtrl) {
       sequenceSnakeCtrl.unmount();
     }
+    if (rhythmMatchCtrl) {
+      rhythmMatchCtrl.unmount();
+    }
     engine = null;
     els.calibDryRunBar.hidden = true;
     els.gameDryRunBar.hidden = true;
@@ -1474,6 +1559,8 @@
         },
       });
       engine = sequenceSnakeCtrl.createEngineForSession(sessionItems, snakeSessionCfg);
+    } else if (sessionCfg.gameId === "rhythm-match" && ensureRhythmMatchController()) {
+      engine = rhythmMatchCtrl.createEngineForSession(sessionItems, sessionCfg);
     } else {
       const filtered = EngineMod.filterItemsForSession(
         sessionItems,
@@ -1486,6 +1573,26 @@
         voiceMatcher: VoiceMatcher,
         bopCooldownMs: BOP_REACTION_MS,
       });
+    }
+
+    // Bypass Vosk STT & host getUserMedia for Rhythm Match so mic clap detector owns the mic cleanly.
+    if (sessionCfg.gameId === "rhythm-match") {
+      try {
+        const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextCtor) {
+          audioCtx = new AudioContextCtor();
+          if (audioCtx.state === "suspended") {
+            await audioCtx.resume();
+          }
+          if (myToken !== sessionToken) return;
+          await predecodeSfxBuffers();
+        }
+      } catch (_err) {
+        audioCtx = null;
+      }
+      if (myToken !== sessionToken) return;
+      beginGameplay();
+      return;
     }
 
     const grammar =
@@ -1696,6 +1803,28 @@
     launcherFlow = "game_to_skill";
     renderSetup();
   });
+  if (els.rhythmSaveKeyBtn && els.rhythmApiKeyInput && ApiKeyStoreMod) {
+    els.rhythmSaveKeyBtn.addEventListener("click", function () {
+      ApiKeyStoreMod.setApiKey(els.rhythmApiKeyInput.value);
+      els.rhythmApiKeyInput.value = "";
+      renderRhythmSetupOptions();
+    });
+  }
+  if (els.rhythmClearKeyBtn && ApiKeyStoreMod) {
+    els.rhythmClearKeyBtn.addEventListener("click", function () {
+      ApiKeyStoreMod.clearApiKey();
+      if (els.rhythmApiKeyInput) els.rhythmApiKeyInput.value = "";
+      renderRhythmSetupOptions();
+    });
+  }
+  if (els.rhythmSensitivityInput && ApiKeyStoreMod) {
+    els.rhythmSensitivityInput.addEventListener("input", function () {
+      const clamped = ApiKeyStoreMod.setMicSensitivity(parseFloat(els.rhythmSensitivityInput.value));
+      if (els.rhythmSensitivityValue) {
+        els.rhythmSensitivityValue.textContent = Math.round(clamped * 100) + "%";
+      }
+    });
+  }
   els.startSetupBtn.addEventListener("click", function () {
     els.setupError.textContent = "";
     try {
@@ -1749,6 +1878,8 @@
       factBubbleCtrl.advanceRound();
     } else if (isSequenceSnakeActive()) {
       sequenceSnakeCtrl.advanceRound();
+    } else if (isRhythmMatchActive()) {
+      rhythmMatchCtrl.advanceRound();
     }
     beginGameplay();
   });

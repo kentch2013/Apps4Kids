@@ -1,0 +1,278 @@
+(function (root, factory) {
+  const api = factory(root);
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = api;
+  }
+  if (root) {
+    root.Apps4KidsMicRhythm = api;
+  }
+})(typeof globalThis !== "undefined" ? globalThis : this, function (root) {
+  "use strict";
+
+  const DEFAULT_SENSITIVITY = 0.6;
+  const MIN_SENSITIVITY = 0.2;
+  const MAX_SENSITIVITY = 1.0;
+  const DEFAULT_COOLDOWN_MS = 180;
+  const DEFAULT_MIN_RMS = 0.04;
+  const NOISE_FLOOR_ALPHA = 0.08;
+
+  function clampSensitivity(val) {
+    const num = Number(val);
+    if (!Number.isFinite(num)) return DEFAULT_SENSITIVITY;
+    return Math.max(MIN_SENSITIVITY, Math.min(MAX_SENSITIVITY, num));
+  }
+
+  function computeThresholdMultiplier(sensitivity) {
+    const s = clampSensitivity(sensitivity);
+    return 4.2 - (s - 0.2) * 3.0;
+  }
+
+  function createOnsetDetector(opts) {
+    const cfg = opts || {};
+    let sensitivity = clampSensitivity(cfg.sensitivity);
+    const cooldownMs = Number.isFinite(cfg.cooldownMs) ? Math.max(0, cfg.cooldownMs) : DEFAULT_COOLDOWN_MS;
+    const minRms = Number.isFinite(cfg.minRms) ? Math.max(0, cfg.minRms) : DEFAULT_MIN_RMS;
+
+    let noiseFloor = 0;
+    let initialized = false;
+    let lastTriggerMs = -Infinity;
+
+    function processFrame(frame) {
+      const f = frame || {};
+      const timestampMs = Number.isFinite(f.timestampMs) ? f.timestampMs : 0;
+      const highEnergy = Math.max(0, Number(f.highEnergy) || 0);
+      const lowEnergy = Math.max(0, Number(f.lowEnergy) || 0);
+      const weightedLow = lowEnergy * 0.9;
+      const energy = Math.max(highEnergy, weightedLow);
+      const band = highEnergy >= weightedLow ? "clap" : "stomp";
+      const multiplier = computeThresholdMultiplier(sensitivity);
+
+      if (!initialized) {
+        noiseFloor = energy;
+        initialized = true;
+        return {
+          triggered: false,
+          timestampMs: timestampMs,
+          energy: energy,
+          band: band,
+          noiseFloor: noiseFloor,
+          threshold: Math.max(minRms, noiseFloor * multiplier),
+        };
+      }
+
+      const threshold = Math.max(minRms, noiseFloor * multiplier);
+      const cooledDown = timestampMs - lastTriggerMs >= cooldownMs;
+      const triggered = energy > threshold && cooledDown;
+
+      if (triggered) {
+        lastTriggerMs = timestampMs;
+      } else {
+        noiseFloor = noiseFloor * (1 - NOISE_FLOOR_ALPHA) + energy * NOISE_FLOOR_ALPHA;
+      }
+
+      return {
+        triggered: triggered,
+        timestampMs: timestampMs,
+        energy: energy,
+        band: band,
+        noiseFloor: noiseFloor,
+        threshold: threshold,
+      };
+    }
+
+    function setSensitivity(val) {
+      sensitivity = clampSensitivity(val);
+      return sensitivity;
+    }
+
+    function reset() {
+      noiseFloor = 0;
+      initialized = false;
+      lastTriggerMs = -Infinity;
+    }
+
+    function getState() {
+      return {
+        sensitivity: sensitivity,
+        cooldownMs: cooldownMs,
+        minRms: minRms,
+        noiseFloor: noiseFloor,
+        lastTriggerMs: lastTriggerMs,
+      };
+    }
+
+    return {
+      processFrame: processFrame,
+      setSensitivity: setSensitivity,
+      reset: reset,
+      getState: getState,
+    };
+  }
+
+  function createMicRhythmListener(opts) {
+    const cfg = opts || {};
+    const onClap = typeof cfg.onClap === "function" ? cfg.onClap : function () {};
+    const onLevel = typeof cfg.onLevel === "function" ? cfg.onLevel : function () {};
+    const onError = typeof cfg.onError === "function" ? cfg.onError : function () {};
+    const detector = createOnsetDetector({
+      sensitivity: cfg.sensitivity,
+      cooldownMs: cfg.cooldownMs,
+      minRms: cfg.minRms,
+    });
+
+    let active = false;
+    let rafId = null;
+    let stream = null;
+    let audioCtx = null;
+    let sourceNode = null;
+    let analyserNode = null;
+    let freqData = null;
+
+    function computeBandEnergies(bins, sampleRate, fftSize) {
+      const binHz = sampleRate / fftSize;
+      let lowSum = 0;
+      let lowCount = 0;
+      let highSum = 0;
+      let highCount = 0;
+      for (let i = 1; i < bins.length; i++) {
+        const hz = i * binHz;
+        const norm = bins[i] / 255;
+        if (hz < 250) {
+          lowSum += norm * norm;
+          lowCount++;
+        } else if (hz > 800) {
+          highSum += norm * norm;
+          highCount++;
+        }
+      }
+      return {
+        lowEnergy: lowCount > 0 ? Math.sqrt(lowSum / lowCount) : 0,
+        highEnergy: highCount > 0 ? Math.sqrt(highSum / highCount) : 0,
+      };
+    }
+
+    function loop() {
+      if (!active || !analyserNode || !freqData || !audioCtx) return;
+      analyserNode.getByteFrequencyData(freqData);
+      const bands = computeBandEnergies(freqData, audioCtx.sampleRate || 48000, analyserNode.fftSize || 512);
+      const nowMs = root && root.performance && typeof root.performance.now === "function"
+        ? root.performance.now()
+        : Date.now();
+      const res = detector.processFrame({
+        timestampMs: nowMs,
+        highEnergy: bands.highEnergy,
+        lowEnergy: bands.lowEnergy,
+      });
+      onLevel(res.energy);
+      if (res.triggered) {
+        onClap(res);
+      }
+      if (active && root && typeof root.requestAnimationFrame === "function") {
+        rafId = root.requestAnimationFrame(loop);
+      }
+    }
+
+    async function start() {
+      if (active) return { started: true };
+      const nav = root && root.navigator;
+      const AudioCtxCtor = root && (root.AudioContext || root.webkitAudioContext);
+      if (
+        !nav ||
+        !nav.mediaDevices ||
+        typeof nav.mediaDevices.getUserMedia !== "function" ||
+        !AudioCtxCtor
+      ) {
+        onError(new Error("Microphone unavailable in this environment"));
+        return { started: false, reason: "unavailable" };
+      }
+
+      try {
+        stream = await nav.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: false,
+            autoGainControl: false,
+          },
+        });
+        audioCtx = new AudioCtxCtor();
+        if (audioCtx.state === "suspended" && typeof audioCtx.resume === "function") {
+          await audioCtx.resume();
+        }
+        sourceNode = audioCtx.createMediaStreamSource(stream);
+        analyserNode = audioCtx.createAnalyser();
+        analyserNode.fftSize = 512;
+        analyserNode.smoothingTimeConstant = 0.2;
+        sourceNode.connect(analyserNode);
+        freqData = new Uint8Array(analyserNode.frequencyBinCount);
+        detector.reset();
+        active = true;
+        if (root && typeof root.requestAnimationFrame === "function") {
+          rafId = root.requestAnimationFrame(loop);
+        }
+        return { started: true };
+      } catch (err) {
+        stop();
+        onError(err);
+        return { started: false, reason: err && err.message ? err.message : "mic_error" };
+      }
+    }
+
+    function stop() {
+      active = false;
+      if (rafId !== null && root && typeof root.cancelAnimationFrame === "function") {
+        root.cancelAnimationFrame(rafId);
+      }
+      rafId = null;
+      if (sourceNode) {
+        try {
+          sourceNode.disconnect();
+        } catch (_e) {}
+        sourceNode = null;
+      }
+      if (analyserNode) {
+        try {
+          analyserNode.disconnect();
+        } catch (_e) {}
+        analyserNode = null;
+      }
+      if (stream) {
+        try {
+          stream.getTracks().forEach(function (track) {
+            track.stop();
+          });
+        } catch (_e) {}
+        stream = null;
+      }
+      if (audioCtx) {
+        try {
+          audioCtx.close();
+        } catch (_e) {}
+        audioCtx = null;
+      }
+      freqData = null;
+    }
+
+    function setSensitivity(val) {
+      return detector.setSensitivity(val);
+    }
+
+    return {
+      start: start,
+      stop: stop,
+      setSensitivity: setSensitivity,
+      isActive: function () {
+        return active;
+      },
+    };
+  }
+
+  return {
+    DEFAULT_SENSITIVITY: DEFAULT_SENSITIVITY,
+    DEFAULT_COOLDOWN_MS: DEFAULT_COOLDOWN_MS,
+    DEFAULT_MIN_RMS: DEFAULT_MIN_RMS,
+    NOISE_FLOOR_ALPHA: NOISE_FLOOR_ALPHA,
+    computeThresholdMultiplier: computeThresholdMultiplier,
+    createOnsetDetector: createOnsetDetector,
+    createMicRhythmListener: createMicRhythmListener,
+  };
+});

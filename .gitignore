@@ -4,3 +4,4 @@ web-poc/spike-voice/vendor/
 *.log
 .DS_Store
 Thumbs.db
+web-poc/config.local.js

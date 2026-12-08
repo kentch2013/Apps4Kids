@@ -21,6 +21,9 @@ const BubbleApp = require(path.join(WEB_POC_DIR, "games", "fact-bubble-shooter",
 const SnakeEngine = require(path.join(WEB_POC_DIR, "shared", "sequence-snake-engine.js"));
 const DirectionalVoice = require(path.join(WEB_POC_DIR, "shared", "directional-voice.js"));
 const SnakeApp = require(path.join(WEB_POC_DIR, "games", "sequence-snake", "app.js"));
+const ApiKeyStore = require(path.join(WEB_POC_DIR, "shared", "api-key-store.js"));
+const RhythmEngine = require(path.join(WEB_POC_DIR, "games", "rhythm-match", "engine.js"));
+const RhythmApp = require(path.join(WEB_POC_DIR, "games", "rhythm-match", "app.js"));
 
 const ACTIVE_DOMAINS = [
   "02_numbers_quantities",
@@ -466,4 +469,32 @@ test("6. Caterpillar Crawl mounts and renders non-empty food tiles and sequence 
   }
 });
 
-console.log(`ALL ${passed} INITIAL-BOARD QA TESTS PASSED (5/5 games verified non-empty on mount/start).`);
+// 7. Rhythm Match: non-empty SVG metronome, 4 beat dots, and critter sprite on mount/start
+test("7. Rhythm Match mounts with #rhythmPendulum, 4 .rhythm-beat-dot elements, and shared critter sprite", () => {
+  const boardEl = { innerHTML: "" };
+  const ctrl = RhythmApp.createController({
+    engineMod: RhythmEngine,
+    apiKeyStoreMod: ApiKeyStore,
+    micRhythmMod: null,
+    crittersMod: Critters,
+    boardEl,
+    requestAnimationFrameFn: () => 1,
+    cancelAnimationFrameFn: () => {},
+    setTimeoutFn: () => 1,
+    clearTimeoutFn: () => {},
+  });
+
+  ctrl.mount(boardEl, { tier: 1, rhythmOptions: { bpm: 84, seed: 11 } });
+  ctrl.startRound(1000);
+
+  const st = ctrl.getState();
+  assert.strictEqual(st.status, "playing", "Rhythm Match state.status must be playing on startRound()");
+  assert.ok(boardEl.innerHTML.includes('id="rhythmPendulum"'), "Rhythm Match must render #rhythmPendulum");
+  const beatDots = boardEl.innerHTML.match(/class="rhythm-beat-dot(?:\s|")/g) || [];
+  assert.strictEqual(beatDots.length, 4, `Rhythm Match must render 4 .rhythm-beat-dot elements, got ${beatDots.length}`);
+  assert.ok(boardEl.innerHTML.includes("bunny_normal.webp"), "Rhythm Match must render shared critter sprite");
+
+  ctrl.unmount();
+});
+
+console.log(`ALL ${passed} INITIAL-BOARD QA TESTS PASSED (6/6 games verified non-empty on mount/start).`);

@@ -1,7 +1,7 @@
 "use strict";
 
 const CACHE_PREFIX = "apps4kids-webpoc-";
-const CACHE_NAME = "apps4kids-webpoc-v25";
+const CACHE_NAME = "apps4kids-webpoc-v26";
 const MANIFEST_URL = "../assets/manifest.json";
 const PRECACHE_ASSETS = [
   "./index.html",
@@ -17,6 +17,8 @@ const PRECACHE_ASSETS = [
   "./shared/fact-family-rules.js",
   "./shared/sequence-snake-engine.js",
   "./shared/directional-voice.js",
+  "./shared/api-key-store.js",
+  "./shared/mic-rhythm.js",
   "./spike-voice/index.html",
   "./spike-voice/styles.css",
   "./spike-voice/manifest.webmanifest",
@@ -35,6 +37,8 @@ const PRECACHE_ASSETS = [
   "./games/memory-match/app.js",
   "./games/fact-bubble-shooter/app.js",
   "./games/sequence-snake/app.js",
+  "./games/rhythm-match/engine.js",
+  "./games/rhythm-match/app.js",
   "../assets/manifest.json",
   "../preschool-curriculum/core/02_numbers_quantities.json",
   "../preschool-curriculum/core/04_shapes_spatial.json",
