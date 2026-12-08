@@ -237,7 +237,7 @@
       });
       return hexEngine.createGameState({
         mode: mode,
-        grid: initialGrid,
+        initialGrid: initialGrid,
         currentBubble: currentVal,
         nextBubble: nextVal,
         aimIndex: 3,
@@ -469,7 +469,7 @@
           ly +
           '" r="' +
           bubbleRadiusPx +
-          '" /><text class="bubble-label" x="' +
+          '" /><text class="bubble-launcher-label bubble-label" x="' +
           lx +
           '" y="' +
           ly +
@@ -661,7 +661,7 @@
         boardEl = container;
       }
       const cfg = sessionConfig || {};
-      const opts = cfg.bubbleOptions || {};
+      const opts = cfg.bubbleOptions || cfg;
       sessionOptions = {
         mode: opts.mode === "endless" ? "endless" : "clear",
         rangePreset: opts.rangePreset || "1-10",
@@ -678,6 +678,7 @@
         },
       };
       installTestHook();
+      renderBoard();
       return adapter;
     }
 
