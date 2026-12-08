@@ -472,8 +472,8 @@ test("13. 3-bite munching renderer drops lower jaw visibly and carves 1->2->3 sc
   assert.ok(svgHappy.includes("snake-happy-smile") && svgHappy.includes("snake-sparkle"));
 });
 
-// 14. Low-Latency Vosk Partial Streaming, 2048 Capture Frame & SW v26 Lockstep
-test("14. Vosk adapter supports onPartialResult, host uses 2048 frameSize for snake, and SW v26 stays in lockstep", () => {
+// 14. Low-Latency Vosk Partial Streaming, 2048 Capture Frame & SW v27 Lockstep
+test("14. Vosk adapter supports onPartialResult, host uses 2048 frameSize for snake, and SW v27 stays in lockstep", () => {
   const voskSrc = fs.readFileSync(path.join(ROOT, "web-poc/spike-voice/vosk-adapter.js"), "utf8");
   assert.ok(voskSrc.includes("onPartialResult"), "vosk-adapter.js must accept onPartialResult callback");
   assert.ok(voskSrc.includes('"partialresult"'), "vosk-adapter.js must subscribe to Vosk partialresult events");
@@ -481,10 +481,10 @@ test("14. Vosk adapter supports onPartialResult, host uses 2048 frameSize for sn
   const hostSrc = fs.readFileSync(path.join(ROOT, "web-poc/games/whack-a-mole/app.js"), "utf8");
   assert.ok(hostSrc.includes("handlePartialRecognizedPayload"), "whack-a-mole/app.js must wire onPartialResult handler");
   assert.ok(hostSrc.includes("isSequenceSnakeActive() ? 2048 : 4096"), "whack-a-mole/app.js must use 2048-sample low-latency capture chunks for Sequence Snake");
-  assert.ok(hostSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v26"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v26");
+  assert.ok(hostSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v27"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v27");
 
   const swMod = require(path.join(ROOT, "web-poc/sw.js"));
-  assert.strictEqual(swMod.CACHE_NAME, "apps4kids-webpoc-v26");
+  assert.strictEqual(swMod.CACHE_NAME, "apps4kids-webpoc-v27");
   assert.ok(swMod.PRECACHE_ASSETS.includes("./shared/sequence-snake-engine.js"));
   assert.ok(swMod.PRECACHE_ASSETS.includes("./shared/directional-voice.js"));
   assert.ok(swMod.PRECACHE_ASSETS.includes("./games/sequence-snake/app.js"));
