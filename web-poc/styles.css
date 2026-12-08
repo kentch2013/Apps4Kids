@@ -1174,7 +1174,84 @@ html, body {
   stroke-width: 3;
 }
 .bubble-launcher-node.is-locked {
-  opacity: 0.65;
+  opacity: 0.9;
+}
+.bubble-cannon-barrel-group {
+  transition: transform 140ms ease-out;
+}
+.bubble-cannon-barrel {
+  fill: #2563eb;
+  stroke: #1e3a8a;
+  stroke-width: 2.5;
+}
+.bubble-cannon-stripe {
+  fill: #facc15;
+}
+.bubble-cannon-muzzle {
+  fill: #1d4ed8;
+  stroke: #1e3a8a;
+  stroke-width: 2.5;
+}
+.bubble-cannon-carriage {
+  fill: #b45309;
+  stroke: #78350f;
+  stroke-width: 2.5;
+}
+.bubble-cannon-wheel {
+  fill: #475569;
+  stroke: #1e293b;
+  stroke-width: 2.5;
+}
+.bubble-cannon-wheel-hub {
+  fill: #fbbf24;
+}
+.bubble-cannon-pivot {
+  fill: #38bdf8;
+  stroke: #0369a1;
+  stroke-width: 2.5;
+}
+.bubble-cannon-base {
+  pointer-events: none;
+}
+@keyframes bubbleMuzzlePuff {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.65);
+  }
+}
+.bubble-cannon-puff {
+  fill: rgba(255, 255, 255, 0.85);
+  stroke: #bae6fd;
+  stroke-width: 2;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bubbleMuzzlePuff 280ms ease-out forwards;
+}
+@keyframes bubbleCannonRecoil {
+  0% {
+    transform: translateY(0);
+  }
+  35% {
+    transform: translateY(5px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+.bubble-launcher-node.is-recoiling .bubble-cannon-base {
+  animation: bubbleCannonRecoil 220ms ease-out;
+}
+.bubble-flying {
+  pointer-events: none;
+}
+.bubble-flying-circle {
+  fill: #dbeafe;
+  stroke: #1d4ed8;
+  stroke-width: 3;
 }
 .bubble-label {
   fill: #0f172a;
