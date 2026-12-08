@@ -396,11 +396,17 @@
         : DEFAULT_ENDLESS_ROW_INTERVAL;
     const rowParityOffset = opts.rowParityOffset === 1 ? 1 : 0;
 
+    const sourceGrid = Array.isArray(opts.initialGrid)
+      ? opts.initialGrid
+      : Array.isArray(opts.grid)
+      ? opts.grid
+      : null;
+
     let grid;
-    if (Array.isArray(opts.initialGrid)) {
+    if (sourceGrid) {
       grid = createEmptyGrid(maxRows, rowParityOffset);
-      for (let r = 0; r < Math.min(opts.initialGrid.length, maxRows); r += 1) {
-        const srcRow = opts.initialGrid[r] || [];
+      for (let r = 0; r < Math.min(sourceGrid.length, maxRows); r += 1) {
+        const srcRow = sourceGrid[r] || [];
         for (let c = 0; c < Math.min(srcRow.length, grid[r].length); c += 1) {
           const v = srcRow[c];
           if (v !== null && v !== undefined) {
@@ -587,6 +593,7 @@
     cloneGrid,
     getNeighbors,
     countOccupied,
+    countBubbles: countOccupied,
     getLauncherOrigin,
     clampAimIndex,
     getAimTarget,
