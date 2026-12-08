@@ -126,7 +126,7 @@
   }
 
   const APP_VERSION = "0.1.0";
-  const SW_CACHE_NAME = "apps4kids-webpoc-v21";
+  const SW_CACHE_NAME = "apps4kids-webpoc-v22";
 
   function formatVersionBadge(appVersion, cacheName) {
     const match = String(cacheName || "").match(/-(v\d+)$/);
@@ -386,7 +386,7 @@
       }
     }
     if (myToken !== sessionToken || voicePhase !== "playing") return;
-    if (engine) {
+    if (engine && typeof engine.finishHintPlayback === "function") {
       engine.finishHintPlayback(Date.now());
       renderBoard();
     }
@@ -868,8 +868,18 @@
       memoryMatchCtrl.renderBoard();
       return;
     }
-    if (!engine) return;
+    if (isFactBubbleActive()) {
+      factBubbleCtrl.renderBoard();
+      return;
+    }
+    if (isSequenceSnakeActive()) {
+      sequenceSnakeCtrl.renderBoard();
+      return;
+    }
+    if (!engine || typeof engine.getState !== "function") return;
     const state = engine.getState();
+    if (!state) return;
+    const activeMoles = Array.isArray(state.activeMoles) ? state.activeMoles : [];
     const isGated = Boolean(state.micGated || promptMicGated);
     renderStars(els.starBar, state.bops, state.roundTargetBops);
 
@@ -880,8 +890,10 @@
     );
 
     const moleByHole = new Map();
-    for (const m of state.activeMoles) {
-      moleByHole.set(m.holeIndex, m);
+    for (const m of activeMoles) {
+      if (m && typeof m.holeIndex === "number") {
+        moleByHole.set(m.holeIndex, m);
+      }
     }
 
     const holes = els.moleGrid.querySelectorAll(".mole-hole");
@@ -946,7 +958,15 @@
     if (recognizer && recognizer.mode === "dry-run") {
       els.gameDryRunBar.hidden = false;
       els.gameDryRunBar.innerHTML = "";
-      for (const m of state.activeMoles) {
+      for (const m of activeMoles) {
+        if (
+          !m ||
+          !m.item ||
+          !Array.isArray(m.item.accepted_utterances) ||
+          m.item.accepted_utterances.length === 0
+        ) {
+          continue;
+        }
         const word = m.item.accepted_utterances[0];
         const btn = document.createElement("button");
         btn.type = "button";
@@ -1223,9 +1243,9 @@
       finishFn();
     }
     playSfx(customWinSfx || "round_win");
-    const st = engine.getState();
-    const filled = typeof customFilled === "number" ? customFilled : st.bops;
-    const total = typeof customTotal === "number" ? customTotal : st.roundTargetBops;
+    const st = engine && typeof engine.getState === "function" ? engine.getState() : null;
+    const filled = typeof customFilled === "number" ? customFilled : st ? st.bops : 0;
+    const total = typeof customTotal === "number" ? customTotal : st ? st.roundTargetBops : 0;
     renderStars(els.winStars, filled, total);
     renderWinSummary(customSummary || null);
     showScreen("win");
@@ -1320,7 +1340,7 @@
       recognizer &&
       recognizer.mode === "vosk-wasm" &&
       audioCtx &&
-      (!engine || !engine.getState().micGated)
+      (!engine || !(typeof engine.getState === "function" && engine.getState() && engine.getState().micGated))
     ) {
       const downsampled = Resampler.downsampleFloat32(input, audioCtx.sampleRate, 16000);
       if (downsampled.length > 0) {

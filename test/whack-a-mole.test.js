@@ -827,7 +827,7 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
   assert.ok(whackApp.includes("renderDirtHoleBackSvg") && whackApp.includes("renderDirtHoleFrontSvg"), "whack-a-mole/app.js must call renderDirtHoleBackSvg and renderDirtHoleFrontSvg");
   assert.ok(whackApp.includes("mole-hole-back") && whackApp.includes("mole-hole-front"), "whack-a-mole/app.js must render .mole-hole-back and .mole-hole-front layers");
-  assert.ok(whackApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v21"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v21");
+  assert.ok(whackApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v22"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v22");
 
   // 15e. v3 refreshed sprites (frog, hedgehog, chipmunk) + v2 retained sprites attribution & no stray README.txt
   assert.strictEqual(
@@ -1095,16 +1095,16 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     "web-poc/index.html must render #appVersionBadge in #screenSetup header"
   );
   assert.ok(
-    pocHtml.includes(`v${pkgJson.version}`) && pocHtml.includes("SW v21"),
-    "web-poc/index.html #appVersionBadge fallback must reflect package.json version and SW v21"
+    pocHtml.includes(`v${pkgJson.version}`) && pocHtml.includes("SW v22"),
+    "web-poc/index.html #appVersionBadge fallback must reflect package.json version and SW v22"
   );
   assert.ok(
     whackAppSrc.includes(`APP_VERSION = "${pkgJson.version}"`),
     `whack-a-mole/app.js must define APP_VERSION = "${pkgJson.version}"`
   );
   assert.ok(
-    whackAppSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v21"'),
-    'whack-a-mole/app.js must define SW_CACHE_NAME = "apps4kids-webpoc-v21"'
+    whackAppSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v22"'),
+    'whack-a-mole/app.js must define SW_CACHE_NAME = "apps4kids-webpoc-v22"'
   );
   assert.ok(
     whackAppSrc.includes("formatVersionBadge"),
@@ -1143,6 +1143,178 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     /\.version-badge\s*\{/.test(pocCss),
     "web-poc/styles.css must define .version-badge styling"
   );
+}
+
+// 18. Issue #87 — renderBoard() plugin dispatch & non-iterable state.activeMoles teardown guards
+{
+  const whackAppSrc = fs.readFileSync(
+    path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"),
+    "utf8"
+  );
+
+  function extractFunctionSource(src, fnName) {
+    const marker = "function " + fnName + "(";
+    const start = src.indexOf(marker);
+    assert.ok(start >= 0, `whack-a-mole/app.js must define ${marker}`);
+    const braceStart = src.indexOf("{", start);
+    let depth = 0;
+    let end = -1;
+    for (let i = braceStart; i < src.length; i += 1) {
+      if (src[i] === "{") depth += 1;
+      else if (src[i] === "}") {
+        depth -= 1;
+        if (depth === 0) {
+          end = i + 1;
+          break;
+        }
+      }
+    }
+    assert.ok(end > braceStart, `Unbalanced braces while extracting ${fnName}`);
+    return src.slice(start, end);
+  }
+
+  const renderBoardCode = extractFunctionSource(whackAppSrc, "renderBoard");
+
+  // 18a. Static guard checks: never iterate raw state.activeMoles without Array.isArray guard
+  assert.strictEqual(
+    /for\s*\(\s*(?:const|let|var)\s+\w+\s+of\s+state\.activeMoles\s*\)/.test(renderBoardCode),
+    false,
+    "renderBoard() must not directly iterate raw state.activeMoles without normalizing to an array"
+  );
+  assert.ok(
+    whackAppSrc.includes('typeof engine.finishHintPlayback === "function"'),
+    "playHintSequence() must guard engine.finishHintPlayback before calling it"
+  );
+  assert.ok(
+    whackAppSrc.includes('engine && typeof engine.getState === "function"'),
+    "finishRoundWin() must guard engine.getState before reading bops/roundTargetBops"
+  );
+
+  // 18b. Behavioral execution of renderBoard() across plugin games & teardown edge states
+  const makeRenderBoard = new Function(
+    "ctx",
+    `
+    let {
+      isSteppingStonesActive,
+      isMemoryMatchActive,
+      isFactBubbleActive,
+      isSequenceSnakeActive,
+      steppingStonesCtrl,
+      memoryMatchCtrl,
+      factBubbleCtrl,
+      sequenceSnakeCtrl,
+      engine,
+      promptMicGated,
+      renderStars,
+      els,
+      bopTimers,
+      peekTimers,
+      assetsManifest,
+      Critters,
+      CRITTER_SPRITE_PREFIX,
+      PEEK_THEN_POP_MS,
+      recognizer,
+      document
+    } = ctx;
+    ${renderBoardCode}
+    return renderBoard;
+    `
+  );
+
+  function createMockDomEl() {
+    return {
+      className: "",
+      hidden: false,
+      innerHTML: "",
+      textContent: "",
+      setAttribute() {},
+      removeAttribute() {},
+      querySelectorAll() {
+        return [];
+      },
+      appendChild() {},
+      addEventListener() {},
+    };
+  }
+
+  function buildRenderCtx(overrides) {
+    return Object.assign(
+      {
+        isSteppingStonesActive: () => false,
+        isMemoryMatchActive: () => false,
+        isFactBubbleActive: () => false,
+        isSequenceSnakeActive: () => false,
+        steppingStonesCtrl: { renderBoard() {} },
+        memoryMatchCtrl: { renderBoard() {} },
+        factBubbleCtrl: { renderBoard() {} },
+        sequenceSnakeCtrl: { renderBoard() {} },
+        engine: { getState: () => ({}) },
+        promptMicGated: false,
+        renderStars: () => {},
+        els: {
+          starBar: createMockDomEl(),
+          micIndicator: createMockDomEl(),
+          moleGrid: createMockDomEl(),
+          gameDryRunBar: createMockDomEl(),
+        },
+        bopTimers: new Map(),
+        peekTimers: new Map(),
+        assetsManifest: null,
+        Critters: null,
+        CRITTER_SPRITE_PREFIX: "../",
+        PEEK_THEN_POP_MS: 220,
+        recognizer: { mode: "dry-run", simulateWord() {} },
+        document: { createElement: () => createMockDomEl() },
+      },
+      overrides
+    );
+  }
+
+  // Sequence Snake active during playPromptSequence() must delegate without touching activeMoles
+  let snakeRenderCalls = 0;
+  const renderSnake = makeRenderBoard(
+    buildRenderCtx({
+      isSequenceSnakeActive: () => true,
+      sequenceSnakeCtrl: {
+        renderBoard() {
+          snakeRenderCalls += 1;
+        },
+      },
+      engine: { getState: () => ({ gridSize: 12 }) },
+    })
+  );
+  assert.doesNotThrow(() => renderSnake(), "renderBoard() must not throw when Sequence Snake is active");
+  assert.strictEqual(snakeRenderCalls, 1, "renderBoard() must delegate to sequenceSnakeCtrl.renderBoard()");
+
+  // Fact Bubbles active during playPromptSequence() must delegate without touching activeMoles
+  let bubbleRenderCalls = 0;
+  const renderBubble = makeRenderBoard(
+    buildRenderCtx({
+      isFactBubbleActive: () => true,
+      factBubbleCtrl: {
+        renderBoard() {
+          bubbleRenderCalls += 1;
+        },
+      },
+      engine: { getState: () => ({ grid: [] }) },
+    })
+  );
+  assert.doesNotThrow(() => renderBubble(), "renderBoard() must not throw when Fact Bubbles is active");
+  assert.strictEqual(bubbleRenderCalls, 1, "renderBoard() must delegate to factBubbleCtrl.renderBoard()");
+
+  // Null / undefined / missing / non-iterable activeMoles during teardown or transitions must not throw
+  const badStates = [null, undefined, {}, { activeMoles: null }, { activeMoles: 42 }, { activeMoles: [null, {}] }];
+  for (const badState of badStates) {
+    const renderBad = makeRenderBoard(
+      buildRenderCtx({
+        engine: { getState: () => badState },
+      })
+    );
+    assert.doesNotThrow(
+      () => renderBad(),
+      `renderBoard() must safely handle state=${JSON.stringify(badState)}`
+    );
+  }
 }
 
 console.log(
