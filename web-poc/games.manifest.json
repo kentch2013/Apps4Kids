@@ -93,6 +93,15 @@
       "input_mode": "voice_only",
       "supported_domains": ["02_numbers_quantities", "04_shapes_spatial", "05_colors_measurement"],
       "supported_tiers": [1, 2, 3, 4]
+    },
+    {
+      "id": "sequence-snake",
+      "name": "Caterpillar Crawl",
+      "tagline": "Say up, down, left, or right to munch numbers and words in order!",
+      "entry": "./games/sequence-snake/app.js",
+      "input_mode": "voice_only",
+      "supported_domains": ["02_numbers_quantities", "04_shapes_spatial", "05_colors_measurement"],
+      "supported_tiers": [1, 2, 3, 4]
     }
   ]
 }

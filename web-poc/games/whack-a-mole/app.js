@@ -11,6 +11,9 @@
   const HexBubbleEngineMod = window.Apps4KidsHexBubbleEngine;
   const FactFamilyRulesMod = window.Apps4KidsFactFamilyRules;
   const FactBubbleApp = window.Apps4KidsFactBubbleApp;
+  const SequenceSnakeEngineMod = window.Apps4KidsSequenceSnakeEngine;
+  const DirectionalVoiceMod = window.Apps4KidsDirectionalVoice;
+  const SequenceSnakeApp = window.Apps4KidsSequenceSnakeApp;
   const VoiceMatcher = window.Apps4KidsVoiceMatcher;
   const Cal = window.Apps4KidsCalibration;
   const Resampler = window.Apps4KidsResampler;
@@ -40,6 +43,9 @@
     bubbleSetupCard: document.getElementById("bubbleSetupCard"),
     bubbleModeList: document.getElementById("bubbleModeList"),
     bubbleRangeList: document.getElementById("bubbleRangeList"),
+    snakeSetupCard: document.getElementById("snakeSetupCard"),
+    snakeModeList: document.getElementById("snakeModeList"),
+    snakeAvatarList: document.getElementById("snakeAvatarList"),
     startSetupBtn: document.getElementById("startSetupBtn"),
     micCheckBtn: document.getElementById("micCheckBtn"),
     setupError: document.getElementById("setupError"),
@@ -58,6 +64,7 @@
     trailBoard: document.getElementById("trailBoard"),
     memoryBoard: document.getElementById("memoryBoard"),
     bubbleBoard: document.getElementById("bubbleBoard"),
+    snakeBoard: document.getElementById("snakeBoard"),
     parentExitBtn: document.getElementById("parentExitBtn"),
     gameDryRunBar: document.getElementById("gameDryRunBar"),
 
@@ -80,11 +87,14 @@
   let selectedMemoryChunk = "auto";
   let selectedBubbleMode = "clear";
   let selectedBubbleRange = "1-10";
+  let selectedSnakeMode = "numbers_1_5";
+  let selectedSnakeAvatar = "green";
 
   let activeSessionConfig = null;
   let steppingStonesCtrl = null;
   let memoryMatchCtrl = null;
   let factBubbleCtrl = null;
+  let sequenceSnakeCtrl = null;
   let engine = null;
   let tickTimer = null;
   let bopTimers = new Map();
@@ -116,7 +126,7 @@
   }
 
   const APP_VERSION = "0.1.0";
-  const SW_CACHE_NAME = "apps4kids-webpoc-v18";
+  const SW_CACHE_NAME = "apps4kids-webpoc-v19";
 
   function formatVersionBadge(appVersion, cacheName) {
     const match = String(cacheName || "").match(/-(v\d+)$/);
@@ -132,6 +142,8 @@
     "./shared/coordinate-grid.js",
     "./shared/hex-bubble-engine.js",
     "./shared/fact-family-rules.js",
+    "./shared/sequence-snake-engine.js",
+    "./shared/directional-voice.js",
     "./games/whack-a-mole/engine.js",
     "./games/whack-a-mole/critters.js",
     "./games/whack-a-mole/app.js",
@@ -140,6 +152,7 @@
     "./games/memory-match/engine.js",
     "./games/memory-match/app.js",
     "./games/fact-bubble-shooter/app.js",
+    "./games/sequence-snake/app.js",
     "./spike-voice/index.html",
   ];
   const OPTIONAL_VOSK_URLS = [
@@ -488,6 +501,7 @@
     }
     renderMemorySetupOptions();
     renderBubbleSetupOptions();
+    renderSnakeSetupOptions();
     els.startSetupBtn.disabled = false;
     if (els.micCheckBtn) els.micCheckBtn.disabled = false;
   }
@@ -631,6 +645,105 @@
 
   function isFactBubbleActive() {
     return selectedGameId === "fact-bubble-shooter" && Boolean(factBubbleCtrl);
+  }
+
+  function renderSnakeSetupOptions() {
+    if (!els.snakeSetupCard) return;
+    const showSnake = selectedGameId === "sequence-snake";
+    els.snakeSetupCard.hidden = !showSnake;
+    if (!showSnake) return;
+
+    if (els.snakeModeList) {
+      els.snakeModeList.innerHTML = "";
+      const modes =
+        SequenceSnakeApp && Array.isArray(SequenceSnakeApp.SEQUENCE_MODE_OPTIONS)
+          ? SequenceSnakeApp.SEQUENCE_MODE_OPTIONS
+          : [
+              { id: "numbers_1_5", label: "Numbers 1-5" },
+              { id: "numbers_1_10", label: "Numbers 1-10" },
+              { id: "words", label: "Words (CAT, DOG, SUN, FROG)" },
+            ];
+      for (const m of modes) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip" + (selectedSnakeMode === m.id ? " selected" : "");
+        btn.textContent = m.label;
+        btn.addEventListener("click", function () {
+          selectedSnakeMode = m.id;
+          renderSnakeSetupOptions();
+        });
+        els.snakeModeList.appendChild(btn);
+      }
+    }
+
+    if (els.snakeAvatarList) {
+      els.snakeAvatarList.innerHTML = "";
+      const avatars =
+        SequenceSnakeApp && Array.isArray(SequenceSnakeApp.AVATAR_OPTIONS)
+          ? SequenceSnakeApp.AVATAR_OPTIONS
+          : [
+              { id: "red", label: "Red" },
+              { id: "orange", label: "Orange" },
+              { id: "yellow", label: "Yellow" },
+              { id: "green", label: "Green" },
+              { id: "blue", label: "Blue" },
+              { id: "purple", label: "Purple" },
+              { id: "rainbow", label: "Rainbow" },
+            ];
+      for (const av of avatars) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "snake-avatar-btn" + (selectedSnakeAvatar === av.id ? " selected" : "");
+        btn.setAttribute("data-avatar-id", av.id);
+        btn.setAttribute("aria-pressed", selectedSnakeAvatar === av.id ? "true" : "false");
+        const swatch = document.createElement("span");
+        swatch.className = "snake-avatar-swatch avatar-" + av.id;
+        swatch.setAttribute("aria-hidden", "true");
+        const txt = document.createElement("span");
+        txt.textContent = av.label;
+        btn.appendChild(swatch);
+        btn.appendChild(txt);
+        btn.addEventListener("click", function () {
+          selectedSnakeAvatar = av.id;
+          renderSnakeSetupOptions();
+        });
+        els.snakeAvatarList.appendChild(btn);
+      }
+    }
+  }
+
+  function isSequenceSnakeActive() {
+    return selectedGameId === "sequence-snake" && Boolean(sequenceSnakeCtrl);
+  }
+
+  function ensureSequenceSnakeController() {
+    if (
+      sequenceSnakeCtrl ||
+      !SequenceSnakeApp ||
+      !SequenceSnakeEngineMod ||
+      !DirectionalVoiceMod
+    ) {
+      return sequenceSnakeCtrl;
+    }
+    sequenceSnakeCtrl = SequenceSnakeApp.createController({
+      engineMod: SequenceSnakeEngineMod,
+      voiceMod: DirectionalVoiceMod,
+      crittersMod: Critters,
+      boardEl: els.snakeBoard,
+      dryRunBarEl: els.gameDryRunBar,
+      renderStars: function (filled, total) {
+        renderStars(els.starBar, filled, total);
+      },
+      playSfx: playSfx,
+      onRoundWin: function (starsEarned, maxStars, winSfx, roundSummary) {
+        finishRoundWin(starsEarned, maxStars, winSfx, roundSummary);
+      },
+      onStopCommand: function () {
+        teardownSession();
+        showScreen("setup");
+      },
+    });
+    return sequenceSnakeCtrl;
   }
 
   function ensureFactBubbleController() {
@@ -885,6 +998,10 @@
         factBubbleCtrl.onVoiceResult(payload);
         return;
       }
+      if (isSequenceSnakeActive()) {
+        sequenceSnakeCtrl.onVoiceResult(payload);
+        return;
+      }
       const res = engine.handleUtterance(text, { nowMs: Date.now() });
       if (res.action === "bop") {
         playSfx("bop");
@@ -900,6 +1017,13 @@
         teardownSession();
         showScreen("setup");
       }
+    }
+  }
+
+  function handlePartialRecognizedPayload(payload) {
+    if (voicePhase !== "playing" || promptMicGated || !engine) return;
+    if (isSequenceSnakeActive()) {
+      sequenceSnakeCtrl.onVoiceResult(payload);
     }
   }
 
@@ -977,7 +1101,8 @@
     const trailActive = isSteppingStonesActive();
     const memoryActive = isMemoryMatchActive();
     const bubbleActive = isFactBubbleActive();
-    els.moleGrid.hidden = trailActive || memoryActive || bubbleActive;
+    const snakeActive = isSequenceSnakeActive();
+    els.moleGrid.hidden = trailActive || memoryActive || bubbleActive || snakeActive;
     const variant = getActiveWhackVariant();
     els.moleGrid.classList.remove("variant-a", "variant-b");
     els.moleGrid.classList.add("variant-" + variant);
@@ -991,6 +1116,9 @@
     if (els.bubbleBoard) {
       els.bubbleBoard.hidden = !bubbleActive;
     }
+    if (els.snakeBoard) {
+      els.snakeBoard.hidden = !snakeActive;
+    }
     showScreen("game");
     if (trailActive) {
       steppingStonesCtrl.startRound(Date.now());
@@ -998,6 +1126,8 @@
       memoryMatchCtrl.startRound();
     } else if (bubbleActive) {
       factBubbleCtrl.startRound();
+    } else if (snakeActive) {
+      sequenceSnakeCtrl.startRound();
     } else {
       engine.start(Date.now());
       const initEvents = engine.tick(Date.now());
@@ -1024,7 +1154,7 @@
         steppingStonesCtrl.handleTick(Date.now());
         return;
       }
-      if (isMemoryMatchActive() || isFactBubbleActive()) {
+      if (isMemoryMatchActive() || isFactBubbleActive() || isSequenceSnakeActive()) {
         return;
       }
       const events = engine.tick(Date.now());
@@ -1159,6 +1289,9 @@
     if (factBubbleCtrl) {
       factBubbleCtrl.unmount();
     }
+    if (sequenceSnakeCtrl) {
+      sequenceSnakeCtrl.unmount();
+    }
     engine = null;
     els.calibDryRunBar.hidden = true;
     els.gameDryRunBar.hidden = true;
@@ -1203,11 +1336,12 @@
     silentGain = audioCtx.createGain();
     silentGain.gain.value = 0;
 
+    const captureFrameSize = isSequenceSnakeActive() ? 2048 : 4096;
     if (audioCtx.audioWorklet && typeof AudioWorkletNode === "function") {
       try {
         await audioCtx.audioWorklet.addModule("./spike-voice/pcm-worklet.js");
         const workletNode = new AudioWorkletNode(audioCtx, "apps4kids-pcm-capture", {
-          processorOptions: { frameSize: 4096 },
+          processorOptions: { frameSize: captureFrameSize },
         });
         workletNode.port.onmessage = function (ev) {
           if (ev.data && ev.data.length) {
@@ -1224,7 +1358,7 @@
       }
     }
 
-    const legacyNode = audioCtx.createScriptProcessor(4096, 1, 1);
+    const legacyNode = audioCtx.createScriptProcessor(captureFrameSize, 1, 1);
     legacyNode.onaudioprocess = function (event) {
       processAudioFrame(event.inputBuffer.getChannelData(0));
     };
@@ -1285,6 +1419,14 @@
         },
       });
       engine = factBubbleCtrl.createEngineForSession(sessionItems, bubbleSessionCfg);
+    } else if (sessionCfg.gameId === "sequence-snake" && ensureSequenceSnakeController()) {
+      const snakeSessionCfg = Object.assign({}, sessionCfg, {
+        snakeOptions: {
+          mode: selectedSnakeMode,
+          avatarId: selectedSnakeAvatar,
+        },
+      });
+      engine = sequenceSnakeCtrl.createEngineForSession(sessionItems, snakeSessionCfg);
     } else {
       const filtered = EngineMod.filterItemsForSession(
         sessionItems,
@@ -1299,7 +1441,10 @@
       });
     }
 
-    const grammar = Array.from(new Set(engine.getGrammar().concat(Cal.STAGE_B_WORDS)));
+    const grammar =
+      sessionCfg.gameId === "sequence-snake" && skipCalibration
+        ? engine.getGrammar()
+        : Array.from(new Set(engine.getGrammar().concat(Cal.STAGE_B_WORDS)));
 
     let localCtx = null;
     let localStream = null;
@@ -1363,6 +1508,7 @@
       modelUrl: "./spike-voice/vendor/vosk/vosk-model-small-en-us-0.15.tar.gz",
       scriptUrl: "./spike-voice/vendor/vosk/vosk.js",
       onResult: handleRecognizedPayload,
+      onPartialResult: handlePartialRecognizedPayload,
       onStatus: function () {},
     });
 
@@ -1554,6 +1700,8 @@
       memoryMatchCtrl.advanceRound();
     } else if (isFactBubbleActive()) {
       factBubbleCtrl.advanceRound();
+    } else if (isSequenceSnakeActive()) {
+      sequenceSnakeCtrl.advanceRound();
     }
     beginGameplay();
   });
