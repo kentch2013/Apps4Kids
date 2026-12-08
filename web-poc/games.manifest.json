@@ -102,6 +102,15 @@
       "input_mode": "voice_only",
       "supported_domains": ["02_numbers_quantities", "04_shapes_spatial", "05_colors_measurement"],
       "supported_tiers": [1, 2, 3, 4]
+    },
+    {
+      "id": "rhythm-match",
+      "name": "Rhythm Match",
+      "tagline": "Listen to the beat and clap or stomp along with the metronome!",
+      "entry": "./games/rhythm-match/app.js",
+      "input_mode": "mic_rhythm",
+      "supported_domains": ["02_numbers_quantities", "04_shapes_spatial", "05_colors_measurement"],
+      "supported_tiers": [1, 2, 3, 4]
     }
   ]
 }

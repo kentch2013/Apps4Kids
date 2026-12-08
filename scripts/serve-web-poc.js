@@ -102,6 +102,21 @@ function requestHandler(req, res) {
 
   fs.stat(fullPath, (err, stat) => {
     if (err || !stat.isFile()) {
+      if (cleanUrl === "/web-poc/config.local.js") {
+        const fallbackBody = Buffer.from("window.APPS4KIDS_LOCAL_CONFIG = {};\n", "utf8");
+        res.writeHead(200, {
+          "Content-Type": MIME[".js"],
+          "Content-Length": fallbackBody.length,
+          "Cross-Origin-Opener-Policy": "same-origin",
+          "Cross-Origin-Embedder-Policy": "require-corp",
+        });
+        if (req.method === "HEAD") {
+          res.end();
+          return;
+        }
+        res.end(fallbackBody);
+        return;
+      }
       res.writeHead(404);
       res.end("Not Found");
       return;
