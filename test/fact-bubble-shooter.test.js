@@ -511,16 +511,16 @@ test("14. Fact Bubbles plugin contract, constrained voice grammar, 450ms flight 
   assert.strictEqual(ctrl.getState(), null);
 });
 
-// 15. Service Worker Precache & SW v23 Lockstep for Fact Bubbles
-test("15. Service Worker precaches Fact Bubbles modules and keeps SW cache in lockstep (apps4kids-webpoc-v23)", () => {
+// 15. Service Worker Precache & SW v24 Lockstep for Fact Bubbles
+test("15. Service Worker precaches Fact Bubbles modules and keeps SW cache in lockstep (apps4kids-webpoc-v24)", () => {
   const swMod = require(path.join(ROOT, "web-poc/sw.js"));
-  assert.strictEqual(swMod.CACHE_NAME, "apps4kids-webpoc-v23");
+  assert.strictEqual(swMod.CACHE_NAME, "apps4kids-webpoc-v24");
   assert.ok(swMod.PRECACHE_ASSETS.includes("./shared/hex-bubble-engine.js"));
   assert.ok(swMod.PRECACHE_ASSETS.includes("./shared/fact-family-rules.js"));
   assert.ok(swMod.PRECACHE_ASSETS.includes("./games/fact-bubble-shooter/app.js"));
 
   const hostApp = fs.readFileSync(path.join(ROOT, "web-poc/games/whack-a-mole/app.js"), "utf8");
-  assert.ok(hostApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v23"'));
+  assert.ok(hostApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v24"'));
   assert.ok(hostApp.includes("./shared/hex-bubble-engine.js"));
   assert.ok(hostApp.includes("./shared/fact-family-rules.js"));
   assert.ok(hostApp.includes("./games/fact-bubble-shooter/app.js"));
