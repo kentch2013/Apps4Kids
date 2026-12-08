@@ -31,6 +31,10 @@
     appVersionBadge: document.getElementById("appVersionBadge"),
     flowSkillBtn: document.getElementById("flowSkillBtn"),
     flowGameBtn: document.getElementById("flowGameBtn"),
+    setupStepsContainer: document.getElementById("setupStepsContainer"),
+    setupDomainsHeading: document.getElementById("setupDomainsHeading"),
+    setupTierHeading: document.getElementById("setupTierHeading"),
+    setupGamesHeading: document.getElementById("setupGamesHeading"),
     domainList: document.getElementById("domainList"),
     soonDomainsDetails: document.getElementById("soonDomainsDetails"),
     soonDomainList: document.getElementById("soonDomainList"),
@@ -126,7 +130,7 @@
   }
 
   const APP_VERSION = "0.1.0";
-  const SW_CACHE_NAME = "apps4kids-webpoc-v22";
+  const SW_CACHE_NAME = "apps4kids-webpoc-v23";
 
   function formatVersionBadge(appVersion, cacheName) {
     const match = String(cacheName || "").match(/-(v\d+)$/);
@@ -398,6 +402,24 @@
     els.flowSkillBtn.setAttribute("aria-selected", String(isSkillFlow));
     els.flowGameBtn.classList.toggle("active", !isSkillFlow);
     els.flowGameBtn.setAttribute("aria-selected", String(!isSkillFlow));
+    if (els.setupStepsContainer) {
+      els.setupStepsContainer.classList.toggle("flow-game-first", !isSkillFlow);
+    }
+    if (els.setupDomainsHeading) {
+      els.setupDomainsHeading.textContent = isSkillFlow
+        ? "1. Pick Skill Domains"
+        : "2. Pick Skill Domains";
+    }
+    if (els.setupTierHeading) {
+      els.setupTierHeading.textContent = isSkillFlow
+        ? "2. Pick Difficulty Tier"
+        : "3. Pick Difficulty Tier";
+    }
+    if (els.setupGamesHeading) {
+      els.setupGamesHeading.textContent = isSkillFlow
+        ? "3. Pick Game"
+        : "1. Pick Game";
+    }
     els.setupError.textContent = "";
 
     els.domainList.innerHTML = "";

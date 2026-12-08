@@ -17,7 +17,7 @@
       <header class="setup-header">
         <div class="setup-brand">
           <h1>Apps4Kids</h1>
-          <span id="appVersionBadge" class="version-badge">v0.1.0 &middot; SW v22</span>
+          <span id="appVersionBadge" class="version-badge">v0.1.0 &middot; SW v23</span>
         </div>
         <span id="swStatus" class="status-pill">Loading...</span>
       </header>
@@ -27,23 +27,25 @@
         <button id="flowGameBtn" type="button" role="tab" aria-selected="false" class="toggle-btn">Game &rarr; Skills</button>
       </div>
 
-      <div class="card">
-        <h2>1. Pick Skill Domains</h2>
-        <div id="domainList" class="chip-grid"></div>
-        <details id="soonDomainsDetails" class="soon-domains" hidden>
-          <summary class="soon-summary">More skills (coming soon)</summary>
-          <div id="soonDomainList" class="chip-grid soon-chip-grid"></div>
-        </details>
-      </div>
+      <div id="setupStepsContainer" class="setup-steps">
+        <div id="setupDomainsCard" class="card setup-step-domains">
+          <h2 id="setupDomainsHeading">1. Pick Skill Domains</h2>
+          <div id="domainList" class="chip-grid"></div>
+          <details id="soonDomainsDetails" class="soon-domains" hidden>
+            <summary class="soon-summary">More skills (coming soon)</summary>
+            <div id="soonDomainList" class="chip-grid soon-chip-grid"></div>
+          </details>
+        </div>
 
-      <div class="card">
-        <h2>2. Pick Difficulty Tier</h2>
-        <div id="tierList" class="chip-grid"></div>
-      </div>
+        <div id="setupTierCard" class="card setup-step-tier">
+          <h2 id="setupTierHeading">2. Pick Difficulty Tier</h2>
+          <div id="tierList" class="chip-grid"></div>
+        </div>
 
-      <div class="card">
-        <h2>3. Pick Game</h2>
-        <div id="gameList" class="game-list"></div>
+        <div id="setupGamesCard" class="card setup-step-games">
+          <h2 id="setupGamesHeading">3. Pick Game</h2>
+          <div id="gameList" class="game-list"></div>
+        </div>
       </div>
 
       <div id="memorySetupCard" class="card memory-setup-card" hidden>
