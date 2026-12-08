@@ -28,7 +28,15 @@
     const engineMod = cfg.engineMod || (root && root.Apps4KidsRhythmEngine);
     const apiKeyStoreMod = cfg.apiKeyStoreMod || (root && root.Apps4KidsApiKeyStore);
     const micRhythmMod = cfg.micRhythmMod || (root && root.Apps4KidsMicRhythm);
+    const lyriaRealtimeMod = cfg.lyriaRealtimeMod || (root && root.Apps4KidsLyriaRealtime);
     const crittersMod = cfg.crittersMod || (root && root.Apps4KidsCritters);
+    const isOnlineFn = typeof cfg.isOnlineFn === "function"
+      ? cfg.isOnlineFn
+      : function () {
+          return typeof navigator !== "undefined" && typeof navigator.onLine === "boolean"
+            ? navigator.onLine
+            : true;
+        };
     const renderStars = typeof cfg.renderStars === "function" ? cfg.renderStars : function () {};
     const onRoundWin = typeof cfg.onRoundWin === "function" ? cfg.onRoundWin : function () {};
     const getAudioContext = typeof cfg.getAudioContext === "function" ? cfg.getAudioContext : function () { return null; };
@@ -57,6 +65,11 @@
     let nextClickBeat = 0;
     let clickTrackOriginSec = null;
     let localAudioCtx = null;
+    let lyriaSession = null;
+    let audioMode = "click-track";
+    let bannerText = "";
+    let bannerTone = "info";
+    let showRetryBtn = false;
 
     function getCritterUrl(mood) {
       if (crittersMod && typeof crittersMod.getCritterSpritePath === "function") {
@@ -103,7 +116,7 @@
     }
 
     function pumpClickTrack(state) {
-      if (!state || state.status !== "playing") return;
+      if (!state || state.status !== "playing" || audioMode === "lyria") return;
       const ctx = ensureAudioContext();
       if (!ctx || !Number.isFinite(ctx.currentTime)) return;
       if (ctx.state === "suspended" && typeof ctx.resume === "function") {
@@ -157,6 +170,10 @@
         clearTimeoutFn(bopTimer);
         bopTimer = null;
       }
+      if (lyriaSession && typeof lyriaSession.stop === "function") {
+        lyriaSession.stop("round_stopped");
+      }
+      lyriaSession = null;
       if (micListener && typeof micListener.stop === "function") {
         micListener.stop();
       }
@@ -193,6 +210,8 @@
       }).join("");
 
       const drawerHiddenAttr = settingsOpen ? "" : " hidden";
+      const bannerHiddenAttr = bannerText ? "" : " hidden";
+      const retryHiddenAttr = showRetryBtn ? "" : " hidden";
 
       return (
         '<div class="rhythm-stage-shell">' +
@@ -200,6 +219,10 @@
             '<span id="rhythmBpmBadge" class="rhythm-bpm-badge">' + state.bpm + " BPM</span>" +
             '<span id="rhythmFeedbackBadge" class="rhythm-feedback-badge tone-' + escapeAttr(feedbackTone) + '">' + escapeAttr(feedbackText) + "</span>" +
             '<button id="rhythmSettingsBtn" type="button" class="rhythm-settings-btn" aria-label="Rhythm Match Settings" aria-expanded="' + (settingsOpen ? "true" : "false") + '">Settings</button>' +
+          "</div>" +
+          '<div id="rhythmStatusBanner" class="rhythm-status-banner is-' + escapeAttr(bannerTone) + '" role="status"' + bannerHiddenAttr + ">" +
+            '<span id="rhythmStatusText" class="rhythm-status-text">' + escapeAttr(bannerText) + "</span>" +
+            '<button id="rhythmRetryBtn" type="button" class="chip rhythm-retry-btn"' + retryHiddenAttr + ">Retry</button>" +
           "</div>" +
           '<div class="rhythm-timer-wrap">' +
             '<progress id="rhythmTimerBar" class="rhythm-timer-bar" max="100" value="' + progressPct + '"></progress>' +
@@ -214,7 +237,7 @@
                 '<button id="rhythmDrawerClearKey" type="button" class="chip rhythm-action-btn">Clear</button>' +
               "</div>" +
               '<p id="rhythmDrawerKeyStatus" class="rhythm-key-status">' +
-                (hasKey ? "API key saved locally (Click-track mode active)" : "Offline click-track mode (no key saved)") +
+                (hasKey ? "API key saved locally (Lyria RealTime live music ready)" : "Offline click-track mode (no key saved)") +
               "</p>" +
             "</div>" +
             '<div class="rhythm-drawer-row">' +
@@ -256,7 +279,13 @@
       const keyStatus = boardEl.querySelector("#rhythmDrawerKeyStatus");
       const sensInput = boardEl.querySelector("#rhythmDrawerSensitivity");
       const sensVal = boardEl.querySelector("#rhythmDrawerSensVal");
+      const retryBtn = boardEl.querySelector("#rhythmRetryBtn");
 
+      if (retryBtn) {
+        retryBtn.addEventListener("click", function () {
+          startRound(nowFn());
+        });
+      }
       if (settingsBtn && drawer) {
         settingsBtn.addEventListener("click", function () {
           settingsOpen = !settingsOpen;
@@ -270,7 +299,7 @@
           keyInput.value = "";
           if (keyStatus) {
             keyStatus.textContent = saved
-              ? "API key saved locally (Click-track mode active)"
+              ? "API key saved locally (Lyria RealTime live music ready)"
               : "Offline click-track mode (no key saved)";
           }
         });
@@ -368,6 +397,20 @@
         fbBadge.textContent = feedbackText;
         fbBadge.className = "rhythm-feedback-badge tone-" + feedbackTone;
       }
+
+      const statusBanner = boardEl.querySelector("#rhythmStatusBanner");
+      const statusTextEl = boardEl.querySelector("#rhythmStatusText");
+      const retryBtn = boardEl.querySelector("#rhythmRetryBtn");
+      if (statusBanner) {
+        statusBanner.hidden = !bannerText;
+        statusBanner.className = "rhythm-status-banner is-" + bannerTone;
+      }
+      if (statusTextEl) {
+        statusTextEl.textContent = bannerText;
+      }
+      if (retryBtn) {
+        retryBtn.hidden = !showRetryBtn;
+      }
     }
 
     function handleClap(clapTimeMs) {
@@ -437,26 +480,7 @@
       }
     }
 
-    function startRound(startTimeMs) {
-      stopTimersAndMic();
-      if (!engine) {
-        createEngineForSession([], lastSessionCfg || { tier: 1 });
-      }
-      winNotified = false;
-      isCritterBopped = false;
-      feedbackText = "Clap!";
-      feedbackTone = "neutral";
-      settingsOpen = false;
-      roundStartMs = Number.isFinite(startTimeMs) ? startTimeMs : nowFn();
-      engine.start();
-
-      if (boardEl) {
-        boardEl.innerHTML = buildBoardHtml(engine.getState());
-        wireDrawerEvents();
-      }
-      renderStars(0, 5);
-      pumpClickTrack(engine.getState());
-
+    function startMicDetector() {
       if (micRhythmMod && typeof micRhythmMod.createMicRhythmListener === "function") {
         const sens = apiKeyStoreMod ? apiKeyStoreMod.getMicSensitivity() : 0.6;
         micListener = micRhythmMod.createMicRhythmListener({
@@ -465,11 +489,133 @@
             handleClap(nowFn());
           },
           onError: function () {
-            // Gracefully stay in visual/click-track mode with zero uncaught errors.
+            // Gracefully stay in visual/audio mode with zero uncaught errors.
           },
         });
         Promise.resolve(micListener.start()).catch(function () {});
       }
+    }
+
+    function startRound(startTimeMs) {
+      stopTimersAndMic();
+      if (!engine) {
+        createEngineForSession([], lastSessionCfg || { tier: 1 });
+      }
+      winNotified = false;
+      isCritterBopped = false;
+      settingsOpen = false;
+      roundStartMs = Number.isFinite(startTimeMs) ? startTimeMs : nowFn();
+
+      const apiKey = apiKeyStoreMod ? apiKeyStoreMod.getApiKey() : "";
+      const hasKey = apiKeyStoreMod ? apiKeyStoreMod.hasApiKey() : Boolean(apiKey);
+
+      if (hasKey && lyriaRealtimeMod && typeof lyriaRealtimeMod.createLyriaSession === "function") {
+        if (!isOnlineFn()) {
+          audioMode = "lyria";
+          engine.setStatus("idle");
+          feedbackText = "Offline";
+          feedbackTone = "neutral";
+          bannerText = "Could not connect to Lyria RealTime — check internet or API key";
+          bannerTone = "error";
+          showRetryBtn = true;
+          if (boardEl) {
+            boardEl.innerHTML = buildBoardHtml(engine.getState());
+            wireDrawerEvents();
+          }
+          renderStars(0, 5);
+          return engine.getState();
+        }
+
+        audioMode = "lyria";
+        engine.setStatus("buffering");
+        feedbackText = "Tuning up...";
+        feedbackTone = "neutral";
+        bannerText = "Tuning up the band...";
+        bannerTone = "buffering";
+        showRetryBtn = false;
+
+        const ctx = ensureAudioContext();
+        if (ctx && ctx.state === "suspended" && typeof ctx.resume === "function") {
+          try {
+            Promise.resolve(ctx.resume()).catch(function () {});
+          } catch (_err) {}
+        }
+
+        if (boardEl) {
+          boardEl.innerHTML = buildBoardHtml(engine.getState());
+          wireDrawerEvents();
+        }
+        renderStars(0, 5);
+
+        const st = engine.getState();
+        lyriaSession = lyriaRealtimeMod.createLyriaSession({
+          apiKey: apiKey,
+          bpm: st.bpm,
+          durationSec: Math.round(st.durationMs / 1000),
+          audioCtx: ctx,
+          WebSocketCtor: cfg.WebSocketCtor,
+          setTimeoutFn: setTimeoutFn,
+          clearTimeoutFn: clearTimeoutFn,
+          onBeatLock: function (info) {
+            if (!engine) return;
+            engine.setPhaseOffsetMs(info && Number.isFinite(info.phaseOffsetMs) ? info.phaseOffsetMs : 0);
+            roundStartMs = nowFn();
+            engine.start();
+            feedbackText = "Clap!";
+            feedbackTone = "neutral";
+            bannerText = "";
+            bannerTone = "info";
+            showRetryBtn = false;
+            renderBoard();
+            startMicDetector();
+            if (rafFn) {
+              rafId = rafFn(animationLoop);
+            }
+          },
+          onError: function (msg) {
+            if (micListener && typeof micListener.stop === "function") {
+              micListener.stop();
+              micListener = null;
+            }
+            if (engine) {
+              engine.setStatus("idle");
+            }
+            feedbackText = "Offline";
+            feedbackTone = "neutral";
+            bannerText = msg || "Could not connect to Lyria RealTime — check internet or API key";
+            bannerTone = "error";
+            showRetryBtn = true;
+            if (boardEl && engine) {
+              boardEl.innerHTML = buildBoardHtml(engine.getState());
+              wireDrawerEvents();
+            }
+          },
+          onComplete: function () {
+            if (engine && !winNotified) {
+              handleTick(roundStartMs + engine.getState().durationMs);
+            }
+          },
+        });
+        lyriaSession.start();
+        return engine.getState();
+      }
+
+      // Default 100% offline click-track mode (zero WebSocket / external network calls)
+      audioMode = "click-track";
+      feedbackText = "Clap!";
+      feedbackTone = "neutral";
+      bannerText = "Add your Gemini API Key in Settings to stream live Lyria music";
+      bannerTone = "info";
+      showRetryBtn = false;
+      engine.start();
+
+      if (boardEl) {
+        boardEl.innerHTML = buildBoardHtml(engine.getState());
+        wireDrawerEvents();
+      }
+      renderStars(0, 5);
+      pumpClickTrack(engine.getState());
+      startMicDetector();
 
       if (rafFn) {
         rafId = rafFn(animationLoop);
@@ -506,8 +652,12 @@
       winNotified = false;
       isCritterBopped = false;
       settingsOpen = false;
+      audioMode = "click-track";
       feedbackText = "Clap!";
       feedbackTone = "neutral";
+      bannerText = "";
+      bannerTone = "info";
+      showRetryBtn = false;
     }
 
     function unmount() {

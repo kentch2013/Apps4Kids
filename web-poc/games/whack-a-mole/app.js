@@ -16,6 +16,7 @@
   const SequenceSnakeApp = window.Apps4KidsSequenceSnakeApp;
   const ApiKeyStoreMod = window.Apps4KidsApiKeyStore;
   const MicRhythmMod = window.Apps4KidsMicRhythm;
+  const LyriaRealtimeMod = window.Apps4KidsLyriaRealtime;
   const RhythmEngineMod = window.Apps4KidsRhythmEngine;
   const RhythmApp = window.Apps4KidsRhythmApp;
   const VoiceMatcher = window.Apps4KidsVoiceMatcher;
@@ -143,7 +144,7 @@
   }
 
   const APP_VERSION = "0.1.0";
-  const SW_CACHE_NAME = "apps4kids-webpoc-v26";
+  const SW_CACHE_NAME = "apps4kids-webpoc-v27";
 
   function formatVersionBadge(appVersion, cacheName) {
     const match = String(cacheName || "").match(/-(v\d+)$/);
@@ -163,6 +164,7 @@
     "./shared/directional-voice.js",
     "./shared/api-key-store.js",
     "./shared/mic-rhythm.js",
+    "./shared/lyria-realtime.js",
     "./games/whack-a-mole/engine.js",
     "./games/whack-a-mole/critters.js",
     "./games/whack-a-mole/app.js",
@@ -759,7 +761,7 @@
     if (!showRhythm) return;
     if (els.rhythmKeyStatus && ApiKeyStoreMod) {
       els.rhythmKeyStatus.textContent = ApiKeyStoreMod.hasApiKey()
-        ? "API key saved locally (Click-track mode active)"
+        ? "API key saved locally (Lyria RealTime live music ready)"
         : "Offline click-track mode (no key saved)";
     }
     if (els.rhythmSensitivityInput && ApiKeyStoreMod) {
@@ -783,6 +785,7 @@
       engineMod: RhythmEngineMod,
       apiKeyStoreMod: ApiKeyStoreMod,
       micRhythmMod: MicRhythmMod,
+      lyriaRealtimeMod: LyriaRealtimeMod,
       crittersMod: Critters,
       boardEl: els.rhythmBoard,
       getAudioContext: function () {
