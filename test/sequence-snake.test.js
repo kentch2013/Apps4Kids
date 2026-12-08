@@ -472,8 +472,8 @@ test("13. 3-bite munching renderer drops lower jaw visibly and carves 1->2->3 sc
   assert.ok(svgHappy.includes("snake-happy-smile") && svgHappy.includes("snake-sparkle"));
 });
 
-// 14. Low-Latency Vosk Partial Streaming, 2048 Capture Frame & SW v19 Lockstep
-test("14. Vosk adapter supports onPartialResult, host uses 2048 frameSize for snake, and SW v19 stays in lockstep", () => {
+// 14. Low-Latency Vosk Partial Streaming, 2048 Capture Frame & SW v20 Lockstep
+test("14. Vosk adapter supports onPartialResult, host uses 2048 frameSize for snake, and SW v20 stays in lockstep", () => {
   const voskSrc = fs.readFileSync(path.join(ROOT, "web-poc/spike-voice/vosk-adapter.js"), "utf8");
   assert.ok(voskSrc.includes("onPartialResult"), "vosk-adapter.js must accept onPartialResult callback");
   assert.ok(voskSrc.includes('"partialresult"'), "vosk-adapter.js must subscribe to Vosk partialresult events");
@@ -481,11 +481,212 @@ test("14. Vosk adapter supports onPartialResult, host uses 2048 frameSize for sn
   const hostSrc = fs.readFileSync(path.join(ROOT, "web-poc/games/whack-a-mole/app.js"), "utf8");
   assert.ok(hostSrc.includes("handlePartialRecognizedPayload"), "whack-a-mole/app.js must wire onPartialResult handler");
   assert.ok(hostSrc.includes("isSequenceSnakeActive() ? 2048 : 4096"), "whack-a-mole/app.js must use 2048-sample low-latency capture chunks for Sequence Snake");
-  assert.ok(hostSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v19"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v19");
+  assert.ok(hostSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v20"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v20");
 
   const swMod = require(path.join(ROOT, "web-poc/sw.js"));
-  assert.strictEqual(swMod.CACHE_NAME, "apps4kids-webpoc-v19");
+  assert.strictEqual(swMod.CACHE_NAME, "apps4kids-webpoc-v20");
   assert.ok(swMod.PRECACHE_ASSETS.includes("./shared/sequence-snake-engine.js"));
   assert.ok(swMod.PRECACHE_ASSETS.includes("./shared/directional-voice.js"));
   assert.ok(swMod.PRECACHE_ASSETS.includes("./games/sequence-snake/app.js"));
+});
+
+// 15. Dedicated Offline Sequence Snake SFX Assets, Attribution & Synchronized 3-Bite/Hint Audio Wiring
+test("15. Dedicated offline Sequence Snake SFX assets, attribution, 3-bite crunch, wrap whoosh, and spoken hint wiring", () => {
+  const REQUIRED_SNAKE_SFX = [
+    "snake_bite_1",
+    "snake_bite_2",
+    "snake_bite_3",
+    "snake_munch_complete",
+    "snake_wrong_boop",
+    "snake_wrap_whoosh",
+    "snake_round_win",
+  ];
+
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/manifest.json"), "utf8"));
+  const attribution = JSON.parse(fs.readFileSync(path.join(ROOT, "assets/ATTRIBUTION.json"), "utf8"));
+  const attrByPath = new Map((attribution.assets || []).map((a) => [a.path, a]));
+
+  for (const key of REQUIRED_SNAKE_SFX) {
+    const entry = manifest.sfx && manifest.sfx[key];
+    assert.ok(entry && entry.path, `assets/manifest.json missing sfx.${key}`);
+    const abs = path.join(ROOT, entry.path);
+    assert.ok(fs.existsSync(abs), `Missing SFX WAV file: ${entry.path}`);
+    assert.ok(fs.statSync(abs).size > 44, `SFX WAV file too small: ${entry.path}`);
+    const attr = attrByPath.get(entry.path);
+    assert.ok(attr, `assets/ATTRIBUTION.json missing entry for ${entry.path}`);
+    assert.strictEqual(attr.creation_method, "procedural_pcm_synthesis");
+    assert.strictEqual(attr.commercial_terms_verified, true);
+  }
+
+  const SnakeApp = require(path.join(ROOT, "web-poc/games/sequence-snake/app.js"));
+  const Critters = require(path.join(ROOT, "web-poc/shared/critters.js"));
+  assert.strictEqual(typeof SnakeApp.buildCapturedAudioSequence, "function");
+  assert.strictEqual(typeof SnakeApp.buildHintAudioSequence, "function");
+  assert.deepStrictEqual(SnakeApp.buildCapturedAudioSequence("3"), ["item:num-digit-3"]);
+  assert.deepStrictEqual(SnakeApp.buildCapturedAudioSequence("C"), []);
+  assert.deepStrictEqual(SnakeApp.buildHintAudioSequence("2"), [
+    "prompt:try_again_gentle",
+    "item:num-digit-2",
+  ]);
+  assert.deepStrictEqual(SnakeApp.buildHintAudioSequence("A"), ["prompt:try_again_gentle"]);
+
+  const sfxLog = [];
+  const promptLog = [];
+  const winPayloads = [];
+  const mockBoard = { innerHTML: "" };
+  const ctrl = SnakeApp.createController({
+    engineMod: Engine,
+    voiceMod: Voice,
+    crittersMod: Critters,
+    boardEl: mockBoard,
+    playSfx: (name) => sfxLog.push(name),
+    playPromptSequence: (seq) => promptLog.push(seq),
+    onRoundWin: (filled, total, winSfx, summary) => {
+      winPayloads.push({ filled, total, winSfx, summary });
+    },
+    setIntervalFn: () => 1,
+    clearIntervalFn: () => {},
+    setTimeoutFn: () => 1,
+    clearTimeoutFn: () => {},
+  });
+
+  ctrl.mount(mockBoard, { snakeOptions: { mode: "numbers_1_5", avatarId: "green" } });
+  const st = ctrl.getState();
+
+  // Trigger edge wrap -> snake_wrap_whoosh
+  st.foods = [];
+  st.snake = [
+    { x: 11, y: 5 },
+    { x: 10, y: 5 },
+    { x: 9, y: 5 },
+  ];
+  st.direction = "right";
+  sfxLog.length = 0;
+  ctrl.stepTick(480);
+  assert.ok(sfxLog.includes("snake_wrap_whoosh"), "Edge wrap must play snake_wrap_whoosh");
+
+  // Trigger wrong_boop -> snake_wrong_boop + gentle spoken hint for expected '1'
+  st.foods = [
+    { id: "f-1", label: "1", sequenceIndex: 0, x: 8, y: 8, width: 2, height: 2 },
+    { id: "f-3", label: "3", sequenceIndex: 2, x: 4, y: 4, width: 2, height: 2 },
+  ];
+  st.expectedIndex = 0;
+  st.snake = [
+    { x: 3, y: 4 },
+    { x: 2, y: 4 },
+    { x: 1, y: 4 },
+  ];
+  st.direction = "right";
+  sfxLog.length = 0;
+  promptLog.length = 0;
+  ctrl.stepTick(480);
+  assert.ok(sfxLog.includes("snake_wrong_boop"), "Wrong tile must play snake_wrong_boop");
+  assert.deepStrictEqual(promptLog[0], ["prompt:try_again_gentle", "item:num-digit-1"]);
+
+  // Trigger synchronized 3-bite munch (bite 1 -> bite 2 -> bite 3 -> complete)
+  st.snake = [
+    { x: 7, y: 8 },
+    { x: 6, y: 8 },
+    { x: 5, y: 8 },
+  ];
+  st.direction = "right";
+  sfxLog.length = 0;
+  promptLog.length = 0;
+  ctrl.stepTick(480);
+  assert.strictEqual(sfxLog[sfxLog.length - 1], "snake_bite_1");
+  ctrl.stepTick(350);
+  assert.strictEqual(sfxLog[sfxLog.length - 1], "snake_bite_2");
+  ctrl.stepTick(350);
+  assert.strictEqual(sfxLog[sfxLog.length - 1], "snake_bite_3");
+  ctrl.stepTick(350);
+  assert.strictEqual(sfxLog[sfxLog.length - 1], "snake_munch_complete");
+  assert.deepStrictEqual(promptLog[0], ["item:num-digit-1"]);
+
+  // Complete final tile -> snake_round_win
+  st.sequence = ["1", "2"];
+  st.expectedIndex = 1;
+  st.foods = [{ id: "f-2", label: "2", sequenceIndex: 1, x: 4, y: 2, width: 2, height: 2 }];
+  st.snake = [
+    { x: 3, y: 2 },
+    { x: 2, y: 2 },
+    { x: 1, y: 2 },
+  ];
+  st.direction = "right";
+  ctrl.stepTick(480);
+  ctrl.stepTick(1000);
+  assert.strictEqual(winPayloads.length, 1);
+  assert.strictEqual(winPayloads[0].winSfx, "snake_round_win");
+
+  const hostSrc = fs.readFileSync(path.join(ROOT, "web-poc/games/whack-a-mole/app.js"), "utf8");
+  const snakeEnsureIdx = hostSrc.indexOf("function ensureSequenceSnakeController()");
+  const factEnsureIdx = hostSrc.indexOf("function ensureFactBubbleController()");
+  const snakeEnsureBlock = hostSrc.slice(snakeEnsureIdx, factEnsureIdx);
+  assert.ok(
+    snakeEnsureBlock.includes("playPromptSequence: playPromptSequence"),
+    "ensureSequenceSnakeController must wire playPromptSequence from host"
+  );
+
+  ctrl.unmount();
+});
+
+// 16. Reusable Picture Cues for All 4 MVP Words (CAT, DOG, SUN, FROG)
+test("16. Starter words CAT, DOG, SUN, FROG render crisp offline picture cues reusing shared critters + sun SVG", () => {
+  const SnakeApp = require(path.join(ROOT, "web-poc/games/sequence-snake/app.js"));
+  const Critters = require(path.join(ROOT, "web-poc/shared/critters.js"));
+  assert.strictEqual(typeof SnakeApp.getWordCueSpec, "function");
+
+  const expectedCues = [
+    { word: "CAT", kind: "critter", species: "kitten", match: "kitten_normal.webp" },
+    { word: "DOG", kind: "critter", species: "puppy", match: "puppy_normal.webp" },
+    { word: "SUN", kind: "svg", species: "sun", match: "snake-cue-sun" },
+    { word: "FROG", kind: "critter", species: "frog", match: "frog_normal.webp" },
+  ];
+
+  for (const spec of expectedCues) {
+    const mockBoard = { innerHTML: "" };
+    const ctrl = SnakeApp.createController({
+      engineMod: Engine,
+      voiceMod: Voice,
+      crittersMod: Critters,
+      boardEl: mockBoard,
+      setIntervalFn: () => 1,
+      clearIntervalFn: () => {},
+      setTimeoutFn: () => 1,
+      clearTimeoutFn: () => {},
+    });
+    ctrl.mount(mockBoard, { snakeOptions: { mode: "words", avatarId: "green", word: spec.word } });
+    const cue = SnakeApp.getWordCueSpec(ctrl.getState().wordMeta, Critters);
+    assert.strictEqual(cue.kind, spec.kind, `Word ${spec.word} cue kind mismatch`);
+    assert.strictEqual(cue.id, spec.species, `Word ${spec.word} cue id mismatch`);
+    ctrl.startRound();
+    assert.ok(
+      mockBoard.innerHTML.includes(`data-word-cue="${spec.word}"`),
+      `Sequence strip must render data-word-cue="${spec.word}"`
+    );
+    assert.ok(
+      mockBoard.innerHTML.includes(spec.match),
+      `Word ${spec.word} must render expected cue asset/SVG (${spec.match})`
+    );
+    ctrl.unmount();
+  }
+});
+
+// 17. Deterministic Offline Low-Latency Directional Voice Eval Fixtures (scripts/eval-voice.js)
+test("17. Offline Sequence Snake voice-eval fixtures cover directions, rapid partials, homophones, debounce, 180-deg guard, and [unk] noise", () => {
+  const evalVoice = require(path.join(ROOT, "scripts/eval-voice.js"));
+  assert.strictEqual(typeof evalVoice.evaluateSequenceSnakeFixtures, "function");
+  const summary = evalVoice.evaluateSequenceSnakeFixtures();
+  assert.strictEqual(
+    summary.passed,
+    true,
+    "evaluateSequenceSnakeFixtures() must pass all cases: " + JSON.stringify(summary.failures)
+  );
+  assert.ok(summary.totalCases >= 10, "Expected at least 10 Sequence Snake voice-eval cases");
+  assert.strictEqual(summary.failures.length, 0);
+  for (const tag of ["directions", "rapid_sequence", "homophones", "debounce", "reverse_guard", "noise"]) {
+    assert.ok(
+      summary.coveredCategories.includes(tag),
+      `Sequence Snake voice eval must cover category: ${tag}`
+    );
+  }
 });
