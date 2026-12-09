@@ -1427,6 +1427,69 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   }
 }
 
+// 21. Issue #104 — Strict style-src 'self' CSP & zero inline <style> / style= across first-party web-poc files
+{
+  const htmlFiles = [
+    { rel: "web-poc/index.html", full: path.join(WEB_POC_DIR, "index.html") },
+    {
+      rel: "web-poc/spike-voice/index.html",
+      full: path.join(WEB_POC_DIR, "spike-voice", "index.html"),
+    },
+  ];
+  for (const { rel, full } of htmlFiles) {
+    const html = fs.readFileSync(full, "utf8");
+    const cspMatch = html.match(
+      /http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i
+    );
+    assert.ok(cspMatch, `${rel} must declare a Content-Security-Policy meta tag`);
+    const styleMatch = cspMatch[1].match(/style-src\s+([^;]+)/i);
+    assert.ok(styleMatch, `${rel} CSP must include a style-src directive`);
+    const styleTokens = styleMatch[1].trim().split(/\s+/);
+    assert.deepStrictEqual(
+      styleTokens,
+      ["'self'"],
+      `${rel} style-src must remain strictly 'self' with zero 'unsafe-inline' or external origins (got: ${styleMatch[1]})`
+    );
+  }
+
+  function collectFirstPartyWebPocFiles(dir, acc) {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      const fullPath = path.join(dir, entry.name);
+      const relPath = path.relative(WEB_POC_DIR, fullPath).replace(/\\/g, "/");
+      if (entry.isDirectory()) {
+        if (entry.name === "vendor" || entry.name === "node_modules") continue;
+        collectFirstPartyWebPocFiles(fullPath, acc);
+      } else if (entry.isFile()) {
+        if (relPath === "config.local.js") continue;
+        if (/\.(html|js)$/i.test(entry.name)) {
+          acc.push({ rel: `web-poc/${relPath}`, full: fullPath });
+        }
+      }
+    }
+    return acc;
+  }
+
+  const firstPartyFiles = collectFirstPartyWebPocFiles(WEB_POC_DIR, []);
+  assert.ok(
+    firstPartyFiles.length >= 10,
+    `Expected at least 10 first-party HTML/JS files under web-poc/, found ${firstPartyFiles.length}`
+  );
+  for (const { rel, full } of firstPartyFiles) {
+    const src = fs.readFileSync(full, "utf8");
+    assert.strictEqual(
+      /<style\b/i.test(src),
+      false,
+      `${rel} must contain zero <style> tags under strict style-src 'self'`
+    );
+    assert.strictEqual(
+      /\bstyle\s*=/i.test(src),
+      false,
+      `${rel} must contain zero inline style= attributes under strict style-src 'self'`
+    );
+  }
+}
+
 console.log(
   "WHACK-A-MOLE POC TESTS PASSED | Launcher, direct Play + optional Mic Check + version badge, anti-confusion spawner, canonical concept dedupe & bop cooldown, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW v16, >=44px mobile touch targets / compact fold, VAD/session lifecycle guards, ARIA tab / disclosure indicator, consolidated Version B Peek-then-Pop, A1 top-held belly panels, and 3-layer pop-out dirt hole verified."
 );
