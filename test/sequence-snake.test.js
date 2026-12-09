@@ -364,7 +364,7 @@ test("11. Launcher registers sequence-snake with setup controls, #snakeBoard, an
   const engIdx = html.indexOf("./shared/sequence-snake-engine.js");
   const voiceIdx = html.indexOf("./shared/directional-voice.js");
   const appIdx = html.indexOf("./games/sequence-snake/app.js");
-  const hostIdx = html.indexOf("./games/whack-a-mole/app.js");
+  const hostIdx = html.indexOf("./core/shell/host.js");
   assert.ok(engIdx > 0 && voiceIdx > engIdx && appIdx > voiceIdx && hostIdx > appIdx, "Script load order must load sequence-snake shared modules and plugin before host app.js");
 
   const css = fs.readFileSync(path.join(ROOT, "web-poc/styles.css"), "utf8");
@@ -478,11 +478,12 @@ test("14. Vosk adapter supports onPartialResult, host uses 2048 frameSize for sn
   assert.ok(voskSrc.includes("onPartialResult"), "vosk-adapter.js must accept onPartialResult callback");
   assert.ok(voskSrc.includes('"partialresult"'), "vosk-adapter.js must subscribe to Vosk partialresult events");
 
-  const hostSrc = fs.readFileSync(path.join(ROOT, "web-poc/games/whack-a-mole/app.js"), "utf8");
-  assert.ok(hostSrc.includes("handlePartialRecognizedPayload"), "whack-a-mole/app.js must wire onPartialResult handler");
-  assert.ok(hostSrc.includes("isSequenceSnakeActive() ? 2048 : 4096"), "whack-a-mole/app.js must use 2048-sample low-latency capture chunks for Sequence Snake");
-  assert.ok(hostSrc.includes("Apps4KidsVoiceController"), "whack-a-mole/app.js must delegate voice capture to Apps4KidsVoiceController");
-  assert.ok(hostSrc.includes("Apps4KidsVersion"), "whack-a-mole/app.js must consume Apps4KidsVersion");
+  const hostSrc = fs.readFileSync(path.join(ROOT, "web-poc/core/shell/host.js"), "utf8");
+  const snakePluginSrc = fs.readFileSync(path.join(ROOT, "web-poc/games/sequence-snake/app.js"), "utf8");
+  assert.ok(hostSrc.includes("handlePartialRecognizedPayload"), "core/shell/host.js must wire onPartialResult handler");
+  assert.ok(hostSrc.includes("activePlugin.captureFrameSize") && snakePluginSrc.includes("captureFrameSize: 2048"), "core/shell/host.js and sequence-snake plugin must use 2048-sample low-latency capture chunks");
+  assert.ok(hostSrc.includes("Apps4KidsVoiceController"), "core/shell/host.js must delegate voice capture to Apps4KidsVoiceController");
+  assert.ok(hostSrc.includes("Apps4KidsVersion"), "core/shell/host.js must consume Apps4KidsVersion");
 
   const swMod = require(path.join(ROOT, "web-poc/sw.js"));
   const versionMod = require(path.join(ROOT, "web-poc/core/version.js"));
@@ -619,13 +620,12 @@ test("15. Dedicated offline Sequence Snake SFX assets, attribution, 3-bite crunc
   assert.strictEqual(winPayloads.length, 1);
   assert.strictEqual(winPayloads[0].winSfx, "snake_round_win");
 
-  const hostSrc = fs.readFileSync(path.join(ROOT, "web-poc/games/whack-a-mole/app.js"), "utf8");
-  const snakeEnsureIdx = hostSrc.indexOf("function ensureSequenceSnakeController()");
-  const factEnsureIdx = hostSrc.indexOf("function ensureFactBubbleController()");
-  const snakeEnsureBlock = hostSrc.slice(snakeEnsureIdx, factEnsureIdx);
+  const hostSrc = fs.readFileSync(path.join(ROOT, "web-poc/core/shell/host.js"), "utf8");
+  const snakePluginSrc = fs.readFileSync(path.join(ROOT, "web-poc/games/sequence-snake/app.js"), "utf8");
   assert.ok(
-    snakeEnsureBlock.includes("playPromptSequence: playPromptSequence"),
-    "ensureSequenceSnakeController must wire playPromptSequence from host"
+    hostSrc.includes("playPromptSequence: playPromptSequence") &&
+      snakePluginSrc.includes("playPromptSequence: hostContext.playPromptSequence"),
+    "core/shell/host.js and sequence-snake plugin must wire playPromptSequence from host"
   );
 
   ctrl.unmount();

@@ -306,8 +306,51 @@
     };
   }
 
+  const gRoot = typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : null;
+
+  const plugin = {
+    id: "stepping-stones",
+    boardId: "trailBoard",
+    inputMode: "voice_only",
+    captureFrameSize: 4096,
+    focusedGrammarOnSkipCalib: false,
+    supportsPartialResults: false,
+    tickIntervalMs: 250,
+    createController: function (hostContext) {
+      const ctrl = createController({
+        engineMod: gRoot && gRoot.Apps4KidsSteppingStonesEngine,
+        voiceMatcher: hostContext.voiceMatcher,
+        crittersMod: hostContext.crittersMod,
+        boardEl: hostContext.boardEl,
+        dryRunBarEl: hostContext.dryRunBarEl,
+        getAssetsManifest: hostContext.getAssetsManifest,
+        getRecognizer: hostContext.getRecognizer,
+        isPromptMicGated: hostContext.isPromptMicGated,
+        renderStars: hostContext.renderStars,
+        setMicIndicator: hostContext.setMicIndicator,
+        playSfx: hostContext.playSfx,
+        playPromptSequence: hostContext.playPromptSequence,
+        playHintSequence: hostContext.playHintSequence,
+        onRoundWin: hostContext.onRoundWin,
+        onStopCommand: hostContext.onStopCommand,
+      });
+      return Object.assign({}, ctrl, {
+        onVoiceResult: function (payload) {
+          const text = payload && payload.text ? payload.text : "";
+          if (text) ctrl.handleUtterance(text, Date.now());
+        },
+        unmount: ctrl.reset,
+      });
+    },
+  };
+
+  if (gRoot && gRoot.Apps4KidsGameRegistry && typeof gRoot.Apps4KidsGameRegistry.register === "function") {
+    gRoot.Apps4KidsGameRegistry.register(plugin);
+  }
+
   return {
     computeMaxStars: computeMaxStars,
     createController: createController,
+    plugin: plugin,
   };
 });

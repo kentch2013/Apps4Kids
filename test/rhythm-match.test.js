@@ -263,10 +263,10 @@ test("6. Manifest, index.html, sw.js (dynamic SW without config.local.js + offli
   const idxLyria = html.indexOf("./shared/lyria-realtime.js");
   const idxEng = html.indexOf("./games/rhythm-match/engine.js");
   const idxApp = html.indexOf("./games/rhythm-match/app.js");
-  const idxHost = html.indexOf("./games/whack-a-mole/app.js");
+  const idxHost = html.indexOf("./core/shell/host.js");
   assert.ok(
     idxLocal > 0 && idxStore > idxLocal && idxMic > idxStore && idxLyria > idxMic && idxEng > idxLyria && idxApp > idxEng && idxHost > idxApp,
-    "index.html must load config.local.js -> api-key-store.js -> mic-rhythm.js -> lyria-realtime.js -> rhythm-match/engine.js -> rhythm-match/app.js -> whack-a-mole/app.js"
+    "index.html must load config.local.js -> api-key-store.js -> mic-rhythm.js -> lyria-realtime.js -> rhythm-match/engine.js -> rhythm-match/app.js -> core/shell/host.js"
   );
 
   assert.strictEqual(versionMod.SW_CACHE_NAME, swMod.CACHE_NAME);
@@ -296,11 +296,13 @@ test("6. Manifest, index.html, sw.js (dynamic SW without config.local.js + offli
   const swSrc = fs.readFileSync(path.join(WEB_POC_DIR, "sw.js"), "utf8");
   assert.ok(swSrc.includes("createOfflineConfigLocalResponse()"), "sw.js fetch handler must return createOfflineConfigLocalResponse() on offline config.local.js failure");
 
-  const hostSrc = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
-  assert.ok(hostSrc.includes("Apps4KidsVersion"), "whack-a-mole/app.js must consume Apps4KidsVersion");
-  assert.ok(hostSrc.includes("./shared/lyria-realtime.js"), "whack-a-mole/app.js must list ./shared/lyria-realtime.js in REQUIRED_SHELL_URLS");
-  assert.ok(hostSrc.includes('sessionCfg.gameId === "rhythm-match"'), "whack-a-mole/app.js must route and bypass Vosk for rhythm-match");
-  assert.ok(hostSrc.includes("els.rhythmBoard.hidden = true"), "whack-a-mole/app.js teardownSession must hide #rhythmBoard");
+  const hostSrc = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell", "host.js"), "utf8");
+  const offlineCacheSrc = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell", "offline-cache.js"), "utf8");
+  const rhythmPluginSrc = fs.readFileSync(path.join(WEB_POC_DIR, "games", "rhythm-match", "app.js"), "utf8");
+  assert.ok(hostSrc.includes("Apps4KidsVersion"), "core/shell/host.js must consume Apps4KidsVersion");
+  assert.ok(offlineCacheSrc.includes("./shared/lyria-realtime.js"), "core/shell/offline-cache.js must list ./shared/lyria-realtime.js in REQUIRED_SHELL_URLS");
+  assert.ok(hostSrc.includes('plugin.inputMode === "mic_rhythm"') && rhythmPluginSrc.includes('inputMode: "mic_rhythm"'), "core/shell/host.js must route and bypass Vosk for mic_rhythm plugins");
+  assert.ok(hostSrc.includes("hideAllGameBoards(null)"), "core/shell/host.js teardownSession must hide all game boards including #rhythmBoard");
 });
 
 // 8. Lyria RealTime 4-step single-key JSON WebSocket handshake and clean STOP teardown

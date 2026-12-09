@@ -457,10 +457,139 @@
     };
   }
 
+  const gRoot = typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : null;
+
+  let selectedMemoryPreset = "5x2";
+  let selectedMemoryDeck = "colors";
+  let selectedMemoryChunk = "auto";
+
+  function renderMemorySetupOptions(isSelected, doc) {
+    const d = doc || (typeof document !== "undefined" ? document : null);
+    if (!d) return;
+    const card = d.getElementById("memorySetupCard");
+    if (!card) return;
+    card.hidden = !isSelected;
+    if (!isSelected) return;
+
+    const presetList = d.getElementById("memoryPresetList");
+    if (presetList) {
+      presetList.innerHTML = "";
+      const presets = [
+        { id: "5x2", label: "5x2 Easy (5 pairs)" },
+        { id: "5x4", label: "5x4 Challenge (10 pairs)" },
+      ];
+      for (const p of presets) {
+        const btn = d.createElement("button");
+        btn.type = "button";
+        btn.className = "chip" + (selectedMemoryPreset === p.id ? " selected" : "");
+        btn.textContent = p.label;
+        btn.addEventListener("click", function () {
+          selectedMemoryPreset = p.id;
+          renderMemorySetupOptions(true, d);
+        });
+        presetList.appendChild(btn);
+      }
+    }
+
+    const deckList = d.getElementById("memoryDeckList");
+    if (deckList) {
+      deckList.innerHTML = "";
+      const decks = [
+        { id: "colors", label: "Colors" },
+        { id: "shapes", label: "Shapes" },
+        { id: "critters", label: "Storybook Critters" },
+      ];
+      for (const dk of decks) {
+        const btn = d.createElement("button");
+        btn.type = "button";
+        btn.className = "chip" + (selectedMemoryDeck === dk.id ? " selected" : "");
+        btn.textContent = dk.label;
+        btn.addEventListener("click", function () {
+          selectedMemoryDeck = dk.id;
+          renderMemorySetupOptions(true, d);
+        });
+        deckList.appendChild(btn);
+      }
+    }
+
+    const chunkList = d.getElementById("memoryChunkList");
+    if (chunkList) {
+      chunkList.innerHTML = "";
+      const chunks = [
+        { id: "auto", label: "Auto-cycle A-Z" },
+        { id: "A-E", label: "A-E" },
+        { id: "F-J", label: "F-J" },
+        { id: "K-O", label: "K-O" },
+        { id: "P-T", label: "P-T" },
+        { id: "V-Z", label: "V-Z" },
+      ];
+      for (const c of chunks) {
+        const btn = d.createElement("button");
+        btn.type = "button";
+        btn.className = "chip" + (selectedMemoryChunk === c.id ? " selected" : "");
+        btn.textContent = c.label;
+        btn.addEventListener("click", function () {
+          selectedMemoryChunk = c.id;
+          renderMemorySetupOptions(true, d);
+        });
+        chunkList.appendChild(btn);
+      }
+    }
+  }
+
+  const plugin = {
+    id: id,
+    boardId: "memoryBoard",
+    inputMode: "voice_only",
+    captureFrameSize: 4096,
+    focusedGrammarOnSkipCalib: false,
+    supportsPartialResults: false,
+    tickIntervalMs: 0,
+    renderSetupOptions: renderMemorySetupOptions,
+    prepareSessionInput: function (_sessionItems, sessionCfg, curriculumByDomain) {
+      const allDeckItems = []
+        .concat((curriculumByDomain && curriculumByDomain["05_colors_measurement"]) || [])
+        .concat((curriculumByDomain && curriculumByDomain["04_shapes_spatial"]) || []);
+      return {
+        items: allDeckItems,
+        config: Object.assign({}, sessionCfg, {
+          memoryOptions: {
+            preset: selectedMemoryPreset,
+            deckType: selectedMemoryDeck,
+            chunkId: selectedMemoryChunk === "auto" ? "A-E" : selectedMemoryChunk,
+            autoAdvanceChunk: selectedMemoryChunk === "auto",
+          },
+        }),
+      };
+    },
+    createController: function (hostContext) {
+      return createController({
+        engineMod: gRoot && gRoot.Apps4KidsMemoryMatchEngine,
+        crittersMod: hostContext.crittersMod,
+        boardEl: hostContext.boardEl,
+        dryRunBarEl: hostContext.dryRunBarEl,
+        getAssetsManifest: hostContext.getAssetsManifest,
+        getRecognizer: hostContext.getRecognizer,
+        isPromptMicGated: hostContext.isPromptMicGated,
+        renderStars: hostContext.renderStars,
+        setMicIndicator: hostContext.setMicIndicator,
+        playSfx: hostContext.playSfx,
+        playPromptSequence: hostContext.playPromptSequence,
+        onRoundWin: hostContext.onRoundWin,
+        onStopCommand: hostContext.onStopCommand,
+      });
+    },
+  };
+
+  if (gRoot && gRoot.Apps4KidsGameRegistry && typeof gRoot.Apps4KidsGameRegistry.register === "function") {
+    gRoot.Apps4KidsGameRegistry.register(plugin);
+  }
+
   return {
     id: id,
     HIGHLIGHT_FLIP_DELAY_MS: HIGHLIGHT_FLIP_DELAY_MS,
     formatDisambiguatePrompt: formatDisambiguatePrompt,
     createController: createController,
+    plugin: plugin,
   };
 });

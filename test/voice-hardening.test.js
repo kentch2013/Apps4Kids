@@ -147,10 +147,10 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
     "web-poc/index.html must include #calibError alert banner for Mic Check fallback"
   );
 
-  const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
+  const hostApp = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell", "host.js"), "utf8");
   assert.ok(
-    whackApp.includes("calibError") && whackApp.includes("fallbackReason"),
-    "whack-a-mole/app.js must surface recognizer.fallbackReason in #calibError"
+    hostApp.includes("calibError") && hostApp.includes("fallbackReason"),
+    "core/shell/host.js must surface recognizer.fallbackReason in #calibError"
   );
 
   const voskAdapterSrc = fs.readFileSync(path.join(SPIKE_DIR, "vosk-adapter.js"), "utf8");
@@ -577,13 +577,13 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
     assert.ok(sharedCaches.store.has("apps4kids-gate0-voice-v3"), "Active spike-voice cache must be retained");
     assert.ok(sharedCaches.store.has(EXPECTED_POC_CACHE), "Sibling web-poc cache must not be deleted by spike-voice SW");
 
-    // 8e. Honest offline-ready status UI in both app.js files
-    const pocAppSrc = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
-    assert.ok(pocAppSrc.includes("Caching offline pack..."), "whack-a-mole/app.js must display warming status");
-    assert.ok(pocAppSrc.includes("Ready for Airplane Mode"), "whack-a-mole/app.js must display Ready for Airplane Mode once verified");
-    assert.ok(pocAppSrc.includes("navigator.serviceWorker.ready"), "whack-a-mole/app.js must await navigator.serviceWorker.ready");
-    assert.ok(pocAppSrc.includes("caches.open"), "whack-a-mole/app.js must verify Cache Storage before showing ready");
-    assert.ok(!pocAppSrc.includes('"Offline ready"'), "whack-a-mole/app.js must not show premature 'Offline ready' on register()");
+    // 8e. Honest offline-ready status UI in core/shell/offline-cache.js and spike-voice/app.js
+    const pocCacheSrc = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell", "offline-cache.js"), "utf8");
+    assert.ok(pocCacheSrc.includes("Caching offline pack..."), "core/shell/offline-cache.js must display warming status");
+    assert.ok(pocCacheSrc.includes("Ready for Airplane Mode"), "core/shell/offline-cache.js must display Ready for Airplane Mode once verified");
+    assert.ok(pocCacheSrc.includes("serviceWorker.ready"), "core/shell/offline-cache.js must await serviceWorker.ready");
+    assert.ok(pocCacheSrc.includes("cachesApi.open"), "core/shell/offline-cache.js must verify Cache Storage before showing ready");
+    assert.ok(!pocCacheSrc.includes('"Offline ready"'), "core/shell/offline-cache.js must not show premature 'Offline ready' on register()");
 
     const spikeAppSrc = fs.readFileSync(path.join(SPIKE_DIR, "app.js"), "utf8");
     assert.ok(spikeAppSrc.includes("Caching offline pack..."), "spike-voice/app.js must display warming status");
@@ -926,8 +926,8 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
       "web-poc/sw.js fetch handler must use resolveNavigateFallbackUrl when event.request.mode === 'navigate'"
     );
 
-    // 11d. whack-a-mole/app.js distinguishes Vosk-cached vs. dry-run-only in #swStatus while keeping SW_CACHE_NAME in lockstep
-    const whackAppSrc = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
+    // 11d. core/shell/offline-cache.js distinguishes Vosk-cached vs. dry-run-only in #swStatus while keeping SW_CACHE_NAME in lockstep
+    const offlineCacheSrc11d = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell", "offline-cache.js"), "utf8");
     const versionMod11d = require(path.join(WEB_POC_DIR, "core", "version.js"));
     assert.strictEqual(
       versionMod11d.SW_CACHE_NAME,
@@ -935,21 +935,21 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
       "core/version.js SW_CACHE_NAME must stay in lockstep with web-poc/sw.js CACHE_NAME"
     );
     assert.ok(
-      whackAppSrc.includes("Apps4KidsVersion"),
-      "whack-a-mole/app.js must consume Apps4KidsVersion"
+      offlineCacheSrc11d.includes("Apps4KidsVersion"),
+      "core/shell/offline-cache.js must consume Apps4KidsVersion"
     );
     assert.ok(
-      whackAppSrc.includes("Ready for Airplane Mode (Vosk cached)"),
-      "whack-a-mole/app.js must report 'Ready for Airplane Mode (Vosk cached)' when optional Vosk assets are cached"
+      offlineCacheSrc11d.includes("Ready for Airplane Mode (Vosk cached)"),
+      "core/shell/offline-cache.js must report 'Ready for Airplane Mode (Vosk cached)' when optional Vosk assets are cached"
     );
     assert.ok(
-      whackAppSrc.includes("Ready for Airplane Mode (dry-run only)"),
-      "whack-a-mole/app.js must report 'Ready for Airplane Mode (dry-run only)' when only shell/manifest assets are cached"
+      offlineCacheSrc11d.includes("Ready for Airplane Mode (dry-run only)"),
+      "core/shell/offline-cache.js must report 'Ready for Airplane Mode (dry-run only)' when only shell/manifest assets are cached"
     );
     assert.ok(
-      whackAppSrc.includes("OPTIONAL_VOSK_URLS") &&
-        whackAppSrc.includes("./spike-voice/vendor/vosk/vosk-model-small-en-us-0.15.tar.gz"),
-      "whack-a-mole/app.js must check OPTIONAL_VOSK_URLS in Cache Storage"
+      offlineCacheSrc11d.includes("OPTIONAL_VOSK_URLS") &&
+        offlineCacheSrc11d.includes("./spike-voice/vendor/vosk/vosk-model-small-en-us-0.15.tar.gz"),
+      "core/shell/offline-cache.js must check OPTIONAL_VOSK_URLS in Cache Storage"
     );
   }
 
