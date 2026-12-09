@@ -1,0 +1,172 @@
+.trail-board:not([hidden]) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #bae6fd 0%, #7dd3fc 52%, #38bdf8 100%);
+  border: 3px solid #0284c7;
+  overflow: hidden;
+}
+.trail-progress {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 2px solid #0ea5e9;
+}
+.trail-progress-dots {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 8px;
+}
+.trail-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  border: 2px solid #64748b;
+  transition: transform 180ms ease, background-color 180ms ease;
+}
+.trail-dot.done {
+  background: #22c55e;
+  border-color: #15803d;
+}
+.trail-dot.current {
+  background: #facc15;
+  border-color: #b45309;
+  transform: scale(1.22);
+}
+.trail-goal-star {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: #fde047;
+  border: 2px solid #ca8a04;
+  color: #713f12;
+  font-size: 1rem;
+  font-weight: 700;
+  user-select: none;
+}
+.trail-river-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 2px;
+}
+.trail-row {
+  width: 100%;
+  display: grid;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 6px;
+  border-radius: 18px;
+}
+.trail-row.cols-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.trail-row.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.trail-row.active {
+  background: rgba(255, 255, 255, 0.28);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.72);
+}
+.trail-stone {
+  position: relative;
+  min-height: 108px;
+  aspect-ratio: 1 / 1;
+  border-radius: 24px;
+  background: #f8fafc;
+  border: 4px solid #475569;
+  box-shadow: 0 6px 0 rgba(15, 23, 42, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  overflow: hidden;
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+.trail-stone-ripple {
+  position: absolute;
+  inset: 4px;
+  border-radius: 20px;
+  border: 2px solid rgba(56, 189, 248, 0.35);
+  pointer-events: none;
+}
+.trail-stone.stepped {
+  background: #dcfce7;
+  border-color: #16a34a;
+  box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.42);
+}
+@keyframes trailSplashRipple {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.94) rotate(-3deg); }
+  70% { transform: scale(1.03) rotate(3deg); }
+  100% { transform: scale(1); }
+}
+.trail-stone.splashed {
+  background: #e0f2fe;
+  border-color: #0284c7;
+  animation: trailSplashRipple 420ms ease-out;
+}
+.trail-stone.hinted {
+  border-color: #f97316;
+  box-shadow: 0 0 0 5px rgba(249, 115, 22, 0.5);
+}
+.trail-stone img {
+  position: relative;
+  z-index: 1;
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+.trail-mascot-dock {
+  height: 84px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #86efac 0%, #4ade80 100%);
+  border: 2px solid #16a34a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  user-select: none;
+}
+@keyframes mascotHop {
+  0% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-16px) scale(1.06); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes mascotWiggle {
+  0% { transform: rotate(0deg); }
+  25% { transform: rotate(-10deg); }
+  65% { transform: rotate(10deg); }
+  100% { transform: rotate(0deg); }
+}
+.trail-mascot {
+  height: 78px;
+  width: auto;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+.trail-mascot.mood-hop {
+  animation: mascotHop 380ms cubic-bezier(0.22, 1.24, 0.36, 1);
+}
+.trail-mascot.mood-wiggle {
+  animation: mascotWiggle 360ms ease-out;
+}
+

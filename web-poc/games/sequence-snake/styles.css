@@ -1,0 +1,209 @@
+.snake-setup-card[hidden] {
+  display: none;
+}
+.snake-avatar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 8px;
+}
+.snake-avatar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 10px;
+  border-radius: 999px;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.snake-avatar-btn.selected {
+  border-color: #16a34a;
+  background: #dcfce7;
+  box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.2);
+}
+.snake-avatar-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 2px solid #1e293b;
+  flex-shrink: 0;
+}
+.snake-avatar-swatch.avatar-red {
+  background: #ef4444;
+}
+.snake-avatar-swatch.avatar-orange {
+  background: #f97316;
+}
+.snake-avatar-swatch.avatar-yellow {
+  background: #eab308;
+}
+.snake-avatar-swatch.avatar-green {
+  background: #22c55e;
+}
+.snake-avatar-swatch.avatar-blue {
+  background: #3b82f6;
+}
+.snake-avatar-swatch.avatar-purple {
+  background: #a855f7;
+}
+.snake-avatar-swatch.avatar-rainbow {
+  background: conic-gradient(#ef4444, #f97316, #eab308, #22c55e, #3b82f6, #a855f7, #ef4444);
+}
+.snake-board[hidden] {
+  display: none;
+}
+.snake-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+.snake-seq-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  max-width: 360px;
+  padding: 8px 10px;
+  border-radius: 16px;
+  background: #fffbeb;
+  border: 2px solid #fde68a;
+}
+.snake-cue-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 2px solid #fcd34d;
+  flex-shrink: 0;
+}
+.snake-cue-img,
+.snake-cue-sun {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.snake-seq-items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.snake-seq-item {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: #f1f5f9;
+  border: 2px solid #cbd5e1;
+  color: #334155;
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+.snake-seq-item.is-next {
+  background: #fef08a;
+  border-color: #d97706;
+  color: #78350f;
+  transform: scale(1.1);
+}
+.snake-seq-item.is-done {
+  background: #bbf7d0;
+  border-color: #16a34a;
+  color: #14532d;
+}
+.snake-hint-banner[hidden] {
+  display: none;
+}
+.snake-hint-banner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 2px solid #f59e0b;
+  color: #78350f;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+.snake-stage {
+  width: 100%;
+  max-width: 356px;
+}
+.snake-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 18px;
+}
+.snake-meadow-bg {
+  fill: #dcfce7;
+}
+.snake-meadow-patch {
+  fill: #bbf7d0;
+  opacity: 0.55;
+}
+.snake-wrap-guide {
+  fill: none;
+  stroke: #86efac;
+  stroke-width: 2;
+  stroke-dasharray: 6 6;
+}
+.snake-food-card {
+  fill: #fff7ed;
+  stroke: #fb923c;
+  stroke-width: 3;
+}
+.snake-food-tile.is-expected .snake-food-card {
+  fill: #fef9c3;
+  stroke: #d97706;
+  stroke-width: 3.5;
+}
+.snake-food-leaf {
+  fill: #4ade80;
+}
+.snake-food-label {
+  fill: #0f172a;
+  font-size: 28px;
+  font-weight: 800;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+.snake-bite-cutout {
+  fill: #dcfce7;
+}
+.snake-crumb {
+  fill: #f59e0b;
+}
+@keyframes snakeFoodBoop {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+.snake-food-boop {
+  animation: snakeFoodBoop 280ms ease-in-out;
+}

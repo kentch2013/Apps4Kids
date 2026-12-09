@@ -1,0 +1,242 @@
+.mole-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  align-content: center;
+}
+.mole-hole {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 24px;
+  background: linear-gradient(180deg, #dcfce7 0%, #bbf7d0 74%, #a7f3d0 100%);
+  border: 4px solid #86efac;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 6px 8px 4px;
+}
+.mole-hole.hinted {
+  border-color: #f97316;
+  box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.35);
+}
+.mole-stage {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  margin-bottom: 8.5%;
+  border-bottom-left-radius: 50% 14px;
+  border-bottom-right-radius: 50% 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  overflow: hidden;
+  z-index: 2;
+}
+.mole-critter {
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  width: 90%;
+  max-width: 100%;
+  height: 92%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transform: translate(-50%, 115%);
+  transform-origin: bottom center;
+  transition: transform 210ms cubic-bezier(0.22, 1.18, 0.36, 1);
+  pointer-events: none;
+  user-select: none;
+  z-index: 1;
+}
+.mole-critter .critter-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.critter-paw-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  z-index: 3;
+}
+.critter-figure[data-critter="bunny"] .critter-paw-left {
+  clip-path: polygon(12% 60%, 43% 60%, 43% 69%, 28% 71%, 21% 78%, 12% 78%);
+}
+.critter-figure[data-critter="bunny"] .critter-paw-right {
+  clip-path: polygon(88% 60%, 57% 60%, 57% 69%, 72% 71%, 79% 78%, 88% 78%);
+}
+.critter-figure[data-critter="bear"] .critter-paw-left {
+  clip-path: polygon(6% 52%, 42% 52%, 42% 64%, 26% 66%, 19% 75%, 6% 75%);
+}
+.critter-figure[data-critter="bear"] .critter-paw-right {
+  clip-path: polygon(94% 52%, 58% 52%, 58% 64%, 74% 66%, 81% 75%, 94% 75%);
+}
+.critter-figure[data-critter="fox"] .critter-paw-left {
+  clip-path: polygon(8% 54%, 42% 54%, 42% 65%, 27% 67%, 20% 75%, 8% 75%);
+}
+.critter-figure[data-critter="fox"] .critter-paw-right {
+  clip-path: polygon(92% 54%, 58% 54%, 58% 65%, 73% 67%, 80% 75%, 92% 75%);
+}
+.critter-figure[data-critter="puppy"] .critter-paw-left {
+  clip-path: polygon(8% 54%, 42% 54%, 42% 65%, 26% 67%, 19% 75%, 8% 75%);
+}
+.critter-figure[data-critter="puppy"] .critter-paw-right {
+  clip-path: polygon(92% 54%, 58% 54%, 58% 65%, 74% 67%, 81% 75%, 92% 75%);
+}
+.critter-figure[data-critter="kitten"] .critter-paw-left {
+  clip-path: polygon(8% 54%, 42% 54%, 42% 65%, 26% 67%, 19% 75%, 8% 75%);
+}
+.critter-figure[data-critter="kitten"] .critter-paw-right {
+  clip-path: polygon(92% 54%, 58% 54%, 58% 65%, 74% 67%, 81% 75%, 92% 75%);
+}
+.critter-figure[data-critter="frog"] .critter-paw-left {
+  clip-path: polygon(0% 58%, 31% 60%, 38% 68%, 35% 76%, 22% 79%, 0% 80%);
+}
+.critter-figure[data-critter="frog"] .critter-paw-right {
+  clip-path: polygon(100% 58%, 69% 60%, 62% 68%, 65% 76%, 78% 79%, 100% 80%);
+}
+.critter-figure[data-critter="hedgehog"] .critter-paw-left {
+  clip-path: polygon(12% 58%, 33% 61%, 41% 69%, 38% 75%, 26% 76%, 12% 76%);
+}
+.critter-figure[data-critter="hedgehog"] .critter-paw-right {
+  clip-path: polygon(88% 58%, 67% 61%, 59% 69%, 62% 75%, 74% 76%, 88% 76%);
+}
+.critter-figure[data-critter="panda"] .critter-paw-left {
+  clip-path: polygon(0% 43%, 43% 43%, 43% 61%, 31% 67%, 16% 72%, 0% 72%);
+}
+.critter-figure[data-critter="panda"] .critter-paw-right {
+  clip-path: polygon(100% 43%, 57% 43%, 57% 61%, 69% 67%, 84% 72%, 100% 72%);
+}
+.critter-figure[data-critter="chipmunk"] .critter-paw-left {
+  clip-path: polygon(0% 57%, 30% 60%, 40% 68%, 37% 75%, 24% 77%, 0% 78%);
+}
+.critter-figure[data-critter="chipmunk"] .critter-paw-right {
+  clip-path: polygon(100% 57%, 70% 60%, 60% 68%, 63% 75%, 76% 77%, 100% 78%);
+}
+.critter-figure[data-critter="mole"] .critter-paw-left {
+  clip-path: polygon(0% 48%, 41% 48%, 41% 65%, 26% 68%, 16% 76%, 0% 76%);
+}
+.critter-figure[data-critter="mole"] .critter-paw-right {
+  clip-path: polygon(100% 48%, 59% 48%, 59% 65%, 74% 68%, 84% 76%, 100% 76%);
+}
+.mole-visual {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.mole-visual img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.2));
+  pointer-events: none;
+  user-select: none;
+}
+.dizzy-halo {
+  position: absolute;
+  top: -6%;
+  left: 50%;
+  width: 78%;
+  aspect-ratio: 2.4 / 1;
+  transform: translateX(-50%);
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  z-index: 4;
+}
+.dizzy-stars-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* Two-beat Peek-then-Pop (Version B): Beat 1 peeks head/ears (~460ms), Beat 2 raises full torso */
+.mole-grid.variant-b .mole-hole.active.peeking .mole-critter {
+  transform: translate(-50%, 48%);
+  transition: transform 190ms ease-out 0ms;
+}
+.mole-grid.variant-b .mole-hole.active.popped .mole-critter,
+.mole-grid.variant-b .mole-hole.active:not(.peeking) .mole-critter {
+  transform: translate(-50%, 4%);
+  transition: transform 220ms cubic-bezier(0.22, 1.24, 0.36, 1) 0ms;
+}
+/* Bopped reaction (both variants): dizzy squash + side-to-side wobble + 3-star orbiting halo */
+@keyframes bopSquish {
+  0% {
+    transform: translate(-50%, 4%) scale(1.08, 0.88) rotate(0deg);
+  }
+  16% {
+    transform: translate(-50%, 6%) scale(0.96, 1.05) rotate(-10deg);
+  }
+  34% {
+    transform: translate(-50%, 5%) scale(1.03, 0.96) rotate(9deg);
+  }
+  52% {
+    transform: translate(-50%, 5%) scale(0.98, 1.02) rotate(-7deg);
+  }
+  68% {
+    transform: translate(-50%, 5%) scale(1.01, 0.99) rotate(5deg);
+  }
+  84% {
+    transform: translate(-50%, 4%) scale(1, 1) rotate(-2.5deg);
+  }
+  100% {
+    transform: translate(-50%, 4%) scale(1, 1) rotate(0deg);
+  }
+}
+@keyframes dizzyOrbit {
+  0% {
+    transform: translateX(-50%) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translateX(-50%) rotate(180deg) scale(1.06);
+  }
+  100% {
+    transform: translateX(-50%) rotate(360deg) scale(1);
+  }
+}
+.mole-hole.bopped .mole-critter {
+  transform: translate(-50%, 4%);
+  animation: bopSquish 760ms ease-out both;
+}
+.mole-hole.bopped .dizzy-halo {
+  opacity: 1;
+  animation: dizzyOrbit 820ms linear infinite;
+}
+.mole-hole-back {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 2px;
+  height: 19%;
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+}
+.mole-hole-front {
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: 2px;
+  height: 19%;
+  z-index: 4;
+  pointer-events: none;
+  user-select: none;
+}
+.mole-hole-back .dirt-hole-back-svg,
+.mole-hole-front .dirt-hole-front-svg,
+.mole-hole-front .dirt-hole-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

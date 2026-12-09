@@ -13,7 +13,13 @@
 
   const REQUIRED_SHELL_URLS = [
     "./index.html",
-    "./styles.css",
+    "./core/shell.css",
+    "./games/whack-a-mole/styles.css",
+    "./games/stepping-stones/styles.css",
+    "./games/memory-match/styles.css",
+    "./games/fact-bubble-shooter/styles.css",
+    "./games/sequence-snake/styles.css",
+    "./games/rhythm-match/styles.css",
     "./core/version.js",
     "./core/audio/audio-engine.js",
     "./core/voice/voice-controller.js",
@@ -111,7 +117,7 @@
       return { shellReady: false, voskCached: false };
     }
     const cacheName =
-      opts.cacheName || (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v31";
+      opts.cacheName || (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v32";
     const baseHref = opts.baseHref;
     const requiredShell = opts.requiredShellUrls || REQUIRED_SHELL_URLS;
     const optionalVosk = opts.optionalVoskUrls || OPTIONAL_VOSK_URLS;
