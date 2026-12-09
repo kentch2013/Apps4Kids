@@ -9,7 +9,7 @@
 
   const APP_VERSION = "0.1.0";
   const SW_CACHE_PREFIX = "apps4kids-webpoc-";
-  const SW_CACHE_NAME = "apps4kids-webpoc-v29";
+  const SW_CACHE_NAME = "apps4kids-webpoc-v30";
 
   function getSwTag(cacheName) {
     const match = String(cacheName || "").match(/-(v\d+)$/);

@@ -504,7 +504,8 @@
             // Gracefully stay in visual/audio mode with zero uncaught errors.
           },
         });
-        Promise.resolve(micListener.start()).catch(function () {});
+        const sharedCtx = ensureAudioContext();
+        Promise.resolve(micListener.start(sharedCtx ? { audioCtx: sharedCtx } : undefined)).catch(function () {});
       }
     }
 

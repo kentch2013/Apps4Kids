@@ -3,6 +3,7 @@
 
   const VersionMod = window.Apps4KidsVersion;
   const AudioEngineMod = window.Apps4KidsAudioEngine;
+  const VoiceControllerMod = window.Apps4KidsVoiceController;
   const Launcher = window.Apps4KidsLauncher;
   const EngineMod = window.Apps4KidsWhackAMoleEngine;
   const Critters = window.Apps4KidsCritters;
@@ -124,18 +125,25 @@
   const BOP_REACTION_MS = 820;
   const audioEngine = AudioEngineMod.createAudioEngine();
   let audioCtx = null;
-  let mediaStream = null;
-  let captureNode = null;
-  let silentGain = null;
-  let reusableBuf16 = null;
-  let recognizer = null;
-  let voicePhase = "idle"; // idle | stageA | stageB | playing
-  let stageAFrames = [];
-  let stageAStart = 0;
-  let vadThreshold = 0.02;
-  let stageBSession = null;
   let sessionToken = 0;
-  let promptMicGated = false;
+  const voiceController = VoiceControllerMod.createVoiceController({
+    calMod: Cal,
+    resamplerMod: Resampler,
+    voskAdapterMod: VoskAdapter,
+    onMeterLevel: function (pct) {
+      if (els.calibMeter) {
+        els.calibMeter.style.width = pct + "%";
+      }
+    },
+    onStageAComplete: function (_res, stageB) {
+      if (els.calibPrompt && stageB) {
+        els.calibPrompt.textContent = 'Say "' + stageB.currentWord() + '"';
+      }
+    },
+    shouldFeedRecognizer: function () {
+      return !engine || !(typeof engine.getState === "function" && engine.getState() && engine.getState().micGated);
+    },
+  });
 
   function showScreen(name) {
     Object.keys(screens).forEach(function (key) {
@@ -144,7 +152,7 @@
   }
 
   const APP_VERSION = (VersionMod && VersionMod.APP_VERSION) || "0.1.0";
-  const SW_CACHE_NAME = (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v29";
+  const SW_CACHE_NAME = (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v30";
 
   function formatVersionBadge(appVersion, cacheName) {
     if (VersionMod && typeof VersionMod.formatVersionBadge === "function") {
@@ -159,6 +167,7 @@
     "./styles.css",
     "./core/version.js",
     "./core/audio/audio-engine.js",
+    "./core/voice/voice-controller.js",
     "./launcher.js",
     "./shared/critters.js",
     "./shared/concept-key.js",
@@ -317,10 +326,10 @@
     const myToken = sessionToken;
     await audioEngine.playSequence(audioSequence, assetsManifest, {
       isCancelled: function () {
-        return myToken !== sessionToken || voicePhase !== "playing";
+        return myToken !== sessionToken || voiceController.getPhase() !== "playing";
       },
       onGateChange: function (gated) {
-        promptMicGated = gated;
+        voiceController.setGated(gated);
         renderBoard();
       },
     });
@@ -330,10 +339,10 @@
     const myToken = sessionToken;
     const completed = await audioEngine.playSequence(audioSequence, assetsManifest, {
       isCancelled: function () {
-        return myToken !== sessionToken || voicePhase !== "playing";
+        return myToken !== sessionToken || voiceController.getPhase() !== "playing";
       },
     });
-    if (!completed || myToken !== sessionToken || voicePhase !== "playing") return;
+    if (!completed || myToken !== sessionToken || voiceController.getPhase() !== "playing") return;
     if (engine && typeof engine.finishHintPlayback === "function") {
       engine.finishHintPlayback(Date.now());
       renderBoard();
@@ -776,7 +785,7 @@
       boardEl: els.bubbleBoard,
       dryRunBarEl: els.gameDryRunBar,
       getRecognizer: function () {
-        return recognizer;
+        return voiceController.getRecognizer();
       },
       renderStars: function (filled, total) {
         renderStars(els.starBar, filled, total);
@@ -806,10 +815,10 @@
         return assetsManifest;
       },
       getRecognizer: function () {
-        return recognizer;
+        return voiceController.getRecognizer();
       },
       isPromptMicGated: function () {
-        return promptMicGated;
+        return voiceController.isGated();
       },
       renderStars: function (filled, total) {
         renderStars(els.starBar, filled, total);
@@ -848,10 +857,10 @@
         return assetsManifest;
       },
       getRecognizer: function () {
-        return recognizer;
+        return voiceController.getRecognizer();
       },
       isPromptMicGated: function () {
-        return promptMicGated;
+        return voiceController.isGated();
       },
       renderStars: function (filled, total) {
         renderStars(els.starBar, filled, total);
@@ -902,7 +911,9 @@
     const state = engine.getState();
     if (!state) return;
     const activeMoles = Array.isArray(state.activeMoles) ? state.activeMoles : [];
-    const isGated = Boolean(state.micGated || promptMicGated);
+    const isGated = Boolean(
+      state.micGated || (typeof voiceController !== "undefined" && voiceController && voiceController.isGated())
+    );
     renderStars(els.starBar, state.bops, state.roundTargetBops);
 
     els.micIndicator.className = "mic-pill " + (isGated ? "gated" : "listening");
@@ -977,7 +988,9 @@
       }
     });
 
-    if (recognizer && recognizer.mode === "dry-run") {
+    const activeRec =
+      typeof voiceController !== "undefined" && voiceController ? voiceController.getRecognizer() : null;
+    if (activeRec && activeRec.mode === "dry-run") {
       els.gameDryRunBar.hidden = false;
       els.gameDryRunBar.innerHTML = "";
       for (const m of activeMoles) {
@@ -995,7 +1008,7 @@
         btn.className = "sim-btn";
         btn.textContent = word;
         btn.addEventListener("click", function () {
-          recognizer.simulateWord(word);
+          activeRec.simulateWord(word);
         });
         els.gameDryRunBar.appendChild(btn);
       }
@@ -1004,7 +1017,7 @@
       wrongBtn.className = "sim-btn secondary";
       wrongBtn.textContent = "wrong word";
       wrongBtn.addEventListener("click", function () {
-        recognizer.simulateWord("banana");
+        activeRec.simulateWord("banana");
       });
       els.gameDryRunBar.appendChild(wrongBtn);
     }
@@ -1014,21 +1027,22 @@
     const text = payload && payload.text ? payload.text : "";
     if (!text) return;
 
-    if (voicePhase === "stageB" && stageBSession) {
-      const expected = stageBSession.currentWord();
+    const stageBSess = voiceController.getStageBSession();
+    if (voiceController.getPhase() === "stageB" && stageBSess) {
+      const expected = stageBSess.currentWord();
       const norm = VoiceMatcher.normalizeTranscript(text);
       const matched = norm.filteredTokens.includes(expected);
-      const step = stageBSession.recordAttempt(matched ? expected : norm.cleaned, 120);
+      const step = stageBSess.recordAttempt(matched ? expected : norm.cleaned, 120);
       if (step.complete) {
         beginGameplay();
       } else {
-        els.calibPrompt.textContent = 'Say "' + stageBSession.currentWord() + '"';
+        els.calibPrompt.textContent = 'Say "' + stageBSess.currentWord() + '"';
       }
       return;
     }
 
-    if (voicePhase === "playing" && engine) {
-      if (promptMicGated) return;
+    if (voiceController.getPhase() === "playing" && engine) {
+      if (voiceController.isGated()) return;
       if (isSteppingStonesActive()) {
         steppingStonesCtrl.handleUtterance(text, Date.now());
         return;
@@ -1064,7 +1078,7 @@
   }
 
   function handlePartialRecognizedPayload(payload) {
-    if (voicePhase !== "playing" || promptMicGated || !engine) return;
+    if (voiceController.getPhase() !== "playing" || voiceController.isGated() || !engine) return;
     if (isFactBubbleActive()) {
       factBubbleCtrl.onVoiceResult(payload);
       return;
@@ -1142,8 +1156,8 @@
 
   function beginGameplay() {
     const myToken = sessionToken;
-    voicePhase = "playing";
-    promptMicGated = false;
+    voiceController.setPhase("playing");
+    voiceController.setGated(false);
     clearBopReactions();
     const trailActive = isSteppingStonesActive();
     const memoryActive = isMemoryMatchActive();
@@ -1188,11 +1202,11 @@
         if (ev.sfx) playSfx(ev.sfx);
       });
       if (assetsManifest && assetsManifest.prompts && assetsManifest.prompts.round_start) {
-        promptMicGated = true;
+        voiceController.setGated(true);
         renderBoard();
         playAudioRel(assetsManifest.prompts.round_start.path).then(function () {
-          if (myToken !== sessionToken || voicePhase !== "playing") return;
-          promptMicGated = false;
+          if (myToken !== sessionToken || voiceController.getPhase() !== "playing") return;
+          voiceController.setGated(false);
           renderBoard();
         });
       } else {
@@ -1202,7 +1216,7 @@
 
     if (tickTimer) clearInterval(tickTimer);
     tickTimer = setInterval(function () {
-      if (!engine || voicePhase !== "playing") return;
+      if (!engine || voiceController.getPhase() !== "playing") return;
       if (isSteppingStonesActive()) {
         steppingStonesCtrl.handleTick(Date.now());
         return;
@@ -1267,17 +1281,9 @@
       clearInterval(tickTimer);
       tickTimer = null;
     }
-    voicePhase = "idle";
-    promptMicGated = false;
-    if (activeAudioEl) {
-      activeAudioEl.pause();
-      activeAudioEl = null;
-    }
-    if (activeAudioFinish) {
-      const finishFn = activeAudioFinish;
-      activeAudioFinish = null;
-      finishFn();
-    }
+    voiceController.setPhase("idle");
+    voiceController.setGated(false);
+    audioEngine.stopPlayback();
     playSfx(customWinSfx || "round_win");
     const st = engine && typeof engine.getState === "function" ? engine.getState() : null;
     const filled = typeof customFilled === "number" ? customFilled : st ? st.bops : 0;
@@ -1289,34 +1295,14 @@
 
   function teardownSession() {
     sessionToken += 1;
-    voicePhase = "idle";
-    promptMicGated = false;
     clearBopReactions();
     if (tickTimer) {
       clearInterval(tickTimer);
       tickTimer = null;
     }
-    if (captureNode) {
-      captureNode.disconnect();
-      captureNode = null;
-    }
-    if (silentGain) {
-      silentGain.disconnect();
-      silentGain = null;
-    }
-    reusableBuf16 = null;
-    if (mediaStream) {
-      mediaStream.getTracks().forEach(function (t) {
-        t.stop();
-      });
-      mediaStream = null;
-    }
+    voiceController.teardown();
     audioEngine.close();
     audioCtx = null;
-    if (recognizer) {
-      recognizer.terminate();
-      recognizer = null;
-    }
     els.calibStartBtn.disabled = false;
     if (els.calibSkipBtn) els.calibSkipBtn.disabled = false;
     if (els.startSetupBtn) els.startSetupBtn.disabled = false;
@@ -1348,75 +1334,9 @@
     els.gameDryRunBar.hidden = true;
   }
 
-  function processAudioFrame(input) {
-    const frameStats = Cal.analyzeFrame(input);
-    els.calibMeter.style.width = Math.min(100, Math.round(frameStats.rms * 400)) + "%";
-
-    if (voicePhase === "stageA") {
-      stageAFrames.push(new Float32Array(input));
-      if (performance.now() - stageAStart >= Cal.STAGE_A_DURATION_MS) {
-        const res = Cal.computeStageAResult(stageAFrames);
-        vadThreshold = res.vadThresholdRms;
-        stageBSession = Cal.createStageBSession();
-        voicePhase = "stageB";
-        els.calibPrompt.textContent = 'Say "' + stageBSession.currentWord() + '"';
-      }
-      return;
-    }
-
-    if (
-      (voicePhase === "stageB" || voicePhase === "playing") &&
-      !promptMicGated &&
-      recognizer &&
-      recognizer.mode === "vosk-wasm" &&
-      audioCtx &&
-      (!engine || !(typeof engine.getState === "function" && engine.getState() && engine.getState().micGated))
-    ) {
-      const downsampled = Resampler.downsampleFloat32(input, audioCtx.sampleRate, 16000);
-      if (downsampled.length > 0) {
-        if (!reusableBuf16 || reusableBuf16.length !== downsampled.length) {
-          reusableBuf16 = audioCtx.createBuffer(1, downsampled.length, 16000);
-        }
-        reusableBuf16.copyToChannel(downsampled, 0);
-        recognizer.acceptWaveform(reusableBuf16);
-      }
-    }
-  }
-
-  async function attachAudioCapture(source) {
-    silentGain = audioCtx.createGain();
-    silentGain.gain.value = 0;
-
+  async function attachAudioCapture(stream) {
     const captureFrameSize = isSequenceSnakeActive() ? 2048 : 4096;
-    if (audioCtx.audioWorklet && typeof AudioWorkletNode === "function") {
-      try {
-        await audioCtx.audioWorklet.addModule("./spike-voice/pcm-worklet.js");
-        const workletNode = new AudioWorkletNode(audioCtx, "apps4kids-pcm-capture", {
-          processorOptions: { frameSize: captureFrameSize },
-        });
-        workletNode.port.onmessage = function (ev) {
-          if (ev.data && ev.data.length) {
-            processAudioFrame(ev.data);
-          }
-        };
-        source.connect(workletNode);
-        workletNode.connect(silentGain);
-        silentGain.connect(audioCtx.destination);
-        captureNode = workletNode;
-        return;
-      } catch (_err) {
-        // Fall through to legacy ScriptProcessorNode
-      }
-    }
-
-    const legacyNode = audioCtx.createScriptProcessor(captureFrameSize, 1, 1);
-    legacyNode.onaudioprocess = function (event) {
-      processAudioFrame(event.inputBuffer.getChannelData(0));
-    };
-    source.connect(legacyNode);
-    legacyNode.connect(silentGain);
-    silentGain.connect(audioCtx.destination);
-    captureNode = legacyNode;
+    return voiceController.attachCapture(audioCtx, stream, captureFrameSize);
   }
 
   async function initializeSessionAndAudio(options) {
@@ -1532,62 +1452,43 @@
         audioCtx = null;
         return;
       }
-      localStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      });
+      localStream = await voiceController.unlockMic();
       if (myToken !== sessionToken) {
-        localStream.getTracks().forEach(function (t) {
-          t.stop();
-        });
+        voiceController.teardown();
         audioEngine.close();
         audioCtx = null;
         return;
       }
-      mediaStream = localStream;
     } catch (_err) {
       if (localStream) {
         localStream.getTracks().forEach(function (t) {
           t.stop();
         });
       }
+      voiceController.setMediaStream(null);
       audioEngine.close();
       audioCtx = null;
-      mediaStream = null;
     }
 
     if (myToken !== sessionToken) return;
 
-    const createdRecognizer = await VoskAdapter.createOfflineRecognizer({
-      grammar,
-      modelUrl: "./spike-voice/vendor/vosk/vosk-model-small-en-us-0.15.tar.gz",
-      scriptUrl: "./spike-voice/vendor/vosk/vosk.js",
+    const createdRecognizer = await voiceController.initRecognizer(grammar, {
       onResult: handleRecognizedPayload,
       onPartialResult: handlePartialRecognizedPayload,
       onStatus: function () {},
     });
 
     if (myToken !== sessionToken) {
-      if (createdRecognizer && typeof createdRecognizer.terminate === "function") {
-        createdRecognizer.terminate();
-      }
+      voiceController.teardown();
       return;
     }
-    recognizer = createdRecognizer;
 
+    const activeStream = voiceController.getMediaStream();
     if (skipCalibration) {
-      if (audioCtx && mediaStream) {
-        const source = audioCtx.createMediaStreamSource(mediaStream);
-        await attachAudioCapture(source);
+      if (audioCtx && activeStream) {
+        await attachAudioCapture(activeStream);
         if (myToken !== sessionToken) {
-          if (captureNode) {
-            captureNode.disconnect();
-            captureNode = null;
-          }
+          voiceController.disconnectCapture();
           return;
         }
       }
@@ -1595,36 +1496,29 @@
       return;
     }
 
-    if (recognizer.fallbackReason && els.calibError) {
+    if (createdRecognizer.fallbackReason && els.calibError) {
       els.calibError.textContent =
         "Offline voice engine unavailable (" +
-        recognizer.fallbackReason +
+        createdRecognizer.fallbackReason +
         "). Dry-run mode enabled below.";
       els.calibError.hidden = false;
     }
 
-    if (recognizer.mode === "dry-run") {
+    if (createdRecognizer.mode === "dry-run") {
       els.calibDryRunBar.hidden = false;
     }
 
-    if (audioCtx && mediaStream) {
-      const source = audioCtx.createMediaStreamSource(mediaStream);
-      voicePhase = "stageA";
-      stageAFrames = [];
-      stageAStart = performance.now();
+    if (audioCtx && activeStream) {
+      voiceController.startStageA();
       els.calibPrompt.textContent = "Quiet room check (2 seconds)...";
-      await attachAudioCapture(source);
+      await attachAudioCapture(activeStream);
       if (myToken !== sessionToken) {
-        if (captureNode) {
-          captureNode.disconnect();
-          captureNode = null;
-        }
+        voiceController.disconnectCapture();
         return;
       }
     } else {
-      stageBSession = Cal.createStageBSession();
-      voicePhase = "stageB";
-      els.calibPrompt.textContent = 'Dry-run mode: tap "' + stageBSession.currentWord() + '" below';
+      const stageB = voiceController.startStageB();
+      els.calibPrompt.textContent = 'Dry-run mode: tap "' + stageB.currentWord() + '" below';
     }
   }
 
@@ -1761,7 +1655,8 @@
   els.calibStartBtn.addEventListener("click", startCalibration);
   if (els.calibSkipBtn) {
     els.calibSkipBtn.addEventListener("click", function () {
-      if (engine && recognizer && (voicePhase === "stageA" || voicePhase === "stageB")) {
+      const phase = voiceController.getPhase();
+      if (engine && voiceController.getRecognizer() && (phase === "stageA" || phase === "stageB")) {
         beginGameplay();
         return;
       }
@@ -1795,8 +1690,10 @@
 
   document.querySelectorAll("[data-calib-word]").forEach(function (btn) {
     btn.addEventListener("click", function () {
-      if (recognizer) {
-        recognizer.simulateWord(btn.getAttribute("data-calib-word"));
+      const activeRec =
+      typeof voiceController !== "undefined" && voiceController ? voiceController.getRecognizer() : null;
+      if (activeRec) {
+        activeRec.simulateWord(btn.getAttribute("data-calib-word"));
       }
     });
   });
