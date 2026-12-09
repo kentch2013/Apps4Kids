@@ -237,18 +237,22 @@ test("5. RhythmApp mounts SVG metronome, 4 beat dots, critter sprite, and enforc
   assert.strictEqual(ctrl.getState(), null);
 });
 
-// 6. Manifest, HTML, SW v28 precache lockstep (excluding config.local.js), offline fallback, and host teardown
-test("6. Manifest, index.html, sw.js (v28 without config.local.js + offline fallback), and host Vosk bypass/teardown are wired", () => {
+// 6. Manifest, HTML, dynamic SW precache lockstep (excluding config.local.js), offline fallback, and host teardown
+test("6. Manifest, index.html, sw.js (dynamic SW without config.local.js + offline fallback), and host Vosk bypass/teardown are wired", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(WEB_POC_DIR, "games.manifest.json"), "utf8"));
   const rhythmGame = manifest.games.find((g) => g.id === "rhythm-match");
   assert.ok(rhythmGame, "games.manifest.json must register rhythm-match");
   assert.strictEqual(rhythmGame.entry, "./games/rhythm-match/app.js");
   assert.strictEqual(rhythmGame.input_mode, "mic_rhythm");
 
+  const swMod = require(path.join(WEB_POC_DIR, "sw.js"));
+  const versionMod = require(path.join(WEB_POC_DIR, "core", "version.js"));
+  const expectedSwTag = versionMod.getSwTag(swMod.CACHE_NAME);
+
   const html = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
   assert.ok(html.includes('id="rhythmSetupCard"'), "index.html must include #rhythmSetupCard");
   assert.ok(html.includes('id="rhythmBoard"'), "index.html must include #rhythmBoard");
-  assert.ok(html.includes("SW v28"), "index.html #appVersionBadge must reflect SW v28");
+  assert.ok(html.includes(`SW ${expectedSwTag}`), `index.html #appVersionBadge must reflect SW ${expectedSwTag}`);
   assert.ok(
     html.includes("wss://generativelanguage.googleapis.com"),
     "index.html CSP connect-src must permit wss://generativelanguage.googleapis.com"
@@ -265,8 +269,7 @@ test("6. Manifest, index.html, sw.js (v28 without config.local.js + offline fall
     "index.html must load config.local.js -> api-key-store.js -> mic-rhythm.js -> lyria-realtime.js -> rhythm-match/engine.js -> rhythm-match/app.js -> whack-a-mole/app.js"
   );
 
-  const swMod = require(path.join(WEB_POC_DIR, "sw.js"));
-  assert.strictEqual(swMod.CACHE_NAME, "apps4kids-webpoc-v28");
+  assert.strictEqual(versionMod.SW_CACHE_NAME, swMod.CACHE_NAME);
   for (const asset of [
     "./shared/api-key-store.js",
     "./shared/mic-rhythm.js",
@@ -294,7 +297,7 @@ test("6. Manifest, index.html, sw.js (v28 without config.local.js + offline fall
   assert.ok(swSrc.includes("createOfflineConfigLocalResponse()"), "sw.js fetch handler must return createOfflineConfigLocalResponse() on offline config.local.js failure");
 
   const hostSrc = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
-  assert.ok(hostSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v28"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to v28");
+  assert.ok(hostSrc.includes("Apps4KidsVersion"), "whack-a-mole/app.js must consume Apps4KidsVersion");
   assert.ok(hostSrc.includes("./shared/lyria-realtime.js"), "whack-a-mole/app.js must list ./shared/lyria-realtime.js in REQUIRED_SHELL_URLS");
   assert.ok(hostSrc.includes('sessionCfg.gameId === "rhythm-match"'), "whack-a-mole/app.js must route and bypass Vosk for rhythm-match");
   assert.ok(hostSrc.includes("els.rhythmBoard.hidden = true"), "whack-a-mole/app.js teardownSession must hide #rhythmBoard");

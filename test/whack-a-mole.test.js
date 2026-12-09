@@ -489,17 +489,22 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     "Async steps in startCalibration, playHintSequence, and beginGameplay must abort when myToken !== sessionToken"
   );
 
-  // 11c. Close leaked audioCtx if getUserMedia or predecodeSfxBuffers rejects during startCalibration
+  // 11c. Close leaked audioCtx via audioEngine.close() if getUserMedia or predecodeSfxBuffers rejects during startCalibration
   assert.ok(
-    /catch\s*\(_err\)\s*\{[\s\S]*?if\s*\(audioCtx\)\s*\{[\s\S]*?audioCtx\.close\(\)/m.test(whackApp),
-    "startCalibration catch block must close audioCtx before nulling it when getUserMedia fails"
+    /catch\s*\(_err\)\s*\{[\s\S]*?audioEngine\.close\(\)/m.test(whackApp),
+    "startCalibration catch block must call audioEngine.close() when getUserMedia fails"
   );
 
-  // 11d. teardownSession resolves any in-flight playAudioRel Promise via activeAudioFinish
+  // 11d. core/audio/audio-engine.js resolves any in-flight playAudioRel Promise via activeAudioFinish on stopPlayback()/close()
+  const audioEngineSrc = fs.readFileSync(path.join(WEB_POC_DIR, "core", "audio", "audio-engine.js"), "utf8");
   assert.ok(
-    whackApp.includes("let activeAudioFinish = null;") &&
-      whackApp.includes("const finishFn = activeAudioFinish;"),
-    "teardownSession must invoke activeAudioFinish so pending playAudioRel Promises resolve cleanly on Exit/Back"
+    audioEngineSrc.includes("let activeAudioFinish = null;") &&
+      audioEngineSrc.includes("const finishFn = activeAudioFinish;"),
+    "core/audio/audio-engine.js must invoke activeAudioFinish so pending playAudioRel Promises resolve cleanly on Exit/Back"
+  );
+  assert.ok(
+    whackApp.includes("audioEngine.close();"),
+    "teardownSession must delegate audio teardown to audioEngine.close()"
   );
 }
 
@@ -827,7 +832,10 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
   assert.ok(whackApp.includes("renderDirtHoleBackSvg") && whackApp.includes("renderDirtHoleFrontSvg"), "whack-a-mole/app.js must call renderDirtHoleBackSvg and renderDirtHoleFrontSvg");
   assert.ok(whackApp.includes("mole-hole-back") && whackApp.includes("mole-hole-front"), "whack-a-mole/app.js must render .mole-hole-back and .mole-hole-front layers");
-  assert.ok(whackApp.includes('SW_CACHE_NAME = "apps4kids-webpoc-v28"'), "whack-a-mole/app.js must bump SW_CACHE_NAME to apps4kids-webpoc-v28");
+  const swMod15 = require(path.join(WEB_POC_DIR, "sw.js"));
+  const versionMod15 = require(path.join(WEB_POC_DIR, "core", "version.js"));
+  assert.strictEqual(versionMod15.SW_CACHE_NAME, swMod15.CACHE_NAME, "core/version.js SW_CACHE_NAME must match web-poc/sw.js CACHE_NAME");
+  assert.ok(whackApp.includes("Apps4KidsVersion"), "whack-a-mole/app.js must read SW_CACHE_NAME from Apps4KidsVersion");
 
   // 15e. v3 refreshed sprites (frog, hedgehog, chipmunk) + v2 retained sprites attribution & no stray README.txt
   assert.strictEqual(
@@ -1094,17 +1102,26 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     /<span[^>]*id="appVersionBadge"[^>]*class="version-badge"[^>]*>/.test(pocHtml),
     "web-poc/index.html must render #appVersionBadge in #screenSetup header"
   );
+  const swMod17 = require(path.join(WEB_POC_DIR, "sw.js"));
+  const versionMod17 = require(path.join(WEB_POC_DIR, "core", "version.js"));
+  const expectedSwTag17 = versionMod17.getSwTag(swMod17.CACHE_NAME);
   assert.ok(
-    pocHtml.includes(`v${pkgJson.version}`) && pocHtml.includes("SW v28"),
-    "web-poc/index.html #appVersionBadge fallback must reflect package.json version and SW v28"
+    pocHtml.includes(`v${pkgJson.version}`) && pocHtml.includes(`SW ${expectedSwTag17}`),
+    `web-poc/index.html #appVersionBadge fallback must reflect package.json version and SW ${expectedSwTag17}`
+  );
+  assert.strictEqual(
+    versionMod17.APP_VERSION,
+    pkgJson.version,
+    `core/version.js must define APP_VERSION = "${pkgJson.version}"`
+  );
+  assert.strictEqual(
+    versionMod17.SW_CACHE_NAME,
+    swMod17.CACHE_NAME,
+    `core/version.js SW_CACHE_NAME must match web-poc/sw.js CACHE_NAME (${swMod17.CACHE_NAME})`
   );
   assert.ok(
-    whackAppSrc.includes(`APP_VERSION = "${pkgJson.version}"`),
-    `whack-a-mole/app.js must define APP_VERSION = "${pkgJson.version}"`
-  );
-  assert.ok(
-    whackAppSrc.includes('SW_CACHE_NAME = "apps4kids-webpoc-v28"'),
-    'whack-a-mole/app.js must define SW_CACHE_NAME = "apps4kids-webpoc-v28"'
+    whackAppSrc.includes("Apps4KidsVersion"),
+    "whack-a-mole/app.js must consume Apps4KidsVersion"
   );
   assert.ok(
     whackAppSrc.includes("formatVersionBadge"),
