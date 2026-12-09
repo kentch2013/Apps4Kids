@@ -346,7 +346,8 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
 {
   const requiredFiles = [
     "web-poc/index.html",
-    "web-poc/styles.css",
+    "web-poc/core/shell.css",
+    "web-poc/games/whack-a-mole/styles.css",
     "web-poc/sw.js",
     "web-poc/manifest.webmanifest",
     "web-poc/games.manifest.json",
@@ -365,7 +366,8 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
 
   const runtimeFiles = [
     "index.html",
-    "styles.css",
+    "core/shell.css",
+    "games/whack-a-mole/styles.css",
     "sw.js",
     "launcher.js",
     "games/whack-a-mole/engine.js",
@@ -384,7 +386,8 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   const sw = fs.readFileSync(path.join(WEB_POC_DIR, "sw.js"), "utf8");
   for (const asset of [
     "./index.html",
-    "./styles.css",
+    "./core/shell.css",
+    "./games/whack-a-mole/styles.css",
     "./games.manifest.json",
     "./launcher.js",
     "./shared/voice-matcher.js",
@@ -397,7 +400,7 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
 
 // 10. Mobile >=44px touch targets & compact-phone (375x667) collapsible (Soon) skill disclosure
 {
-  const pocCss = fs.readFileSync(path.join(WEB_POC_DIR, "styles.css"), "utf8");
+  const pocCss = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell.css"), "utf8");
   const spikeCss = fs.readFileSync(path.join(WEB_POC_DIR, "spike-voice", "styles.css"), "utf8");
   const pocHtml = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
   const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
@@ -454,7 +457,7 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   );
 
   for (const [rel, text] of [
-    ["web-poc/styles.css", pocCss],
+    ["web-poc/core/shell.css", pocCss],
     ["web-poc/spike-voice/styles.css", spikeCss],
   ]) {
     const ext = text.match(/https?:\/\/[^\s"'`<>)]+/i);
@@ -513,7 +516,7 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
 // 12. Launcher .flow-toggle ARIA tab roles & .soon-summary disclosure indicator (Issue #33)
 {
   const pocHtml = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
-  const pocCss = fs.readFileSync(path.join(WEB_POC_DIR, "styles.css"), "utf8");
+  const pocCss = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell.css"), "utf8");
   const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
 
   // 12a. Initial ARIA role="tab" and aria-selected on #flowSkillBtn / #flowGameBtn
@@ -612,10 +615,10 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   const pocHtml = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
   assert.ok(pocHtml.includes("./games/whack-a-mole/critters.js"), "web-poc/index.html must load critters.js");
 
-  const pocCss = fs.readFileSync(path.join(WEB_POC_DIR, "styles.css"), "utf8");
-  assert.strictEqual(pocCss.includes(".mole-grid.variant-a"), false, "web-poc/styles.css must remove dead .mole-grid.variant-a styling");
-  assert.ok(pocCss.includes(".mole-grid.variant-b"), "web-poc/styles.css must define .mole-grid.variant-b two-beat styling");
-  assert.ok(pocCss.includes(".mole-hole.bopped"), "web-poc/styles.css must define .mole-hole.bopped reaction styling");
+  const pocCss = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "styles.css"), "utf8");
+  assert.strictEqual(pocCss.includes(".mole-grid.variant-a"), false, "web-poc/games/whack-a-mole/styles.css must remove dead .mole-grid.variant-a styling");
+  assert.ok(pocCss.includes(".mole-grid.variant-b"), "web-poc/games/whack-a-mole/styles.css must define .mole-grid.variant-b two-beat styling");
+  assert.ok(pocCss.includes(".mole-hole.bopped"), "web-poc/games/whack-a-mole/styles.css must define .mole-hole.bopped reaction styling");
 
   const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
   assert.ok(whackApp.includes("Apps4KidsCritters"), "whack-a-mole/app.js must use shared Apps4KidsCritters helper");
@@ -717,11 +720,12 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   const gameCrittersIdx = pocHtml.indexOf("./games/whack-a-mole/critters.js");
   assert.ok(sharedIdx !== -1 && gameCrittersIdx !== -1 && sharedIdx < gameCrittersIdx, "web-poc/index.html must load ./shared/critters.js before ./games/whack-a-mole/critters.js");
 
-  const pocCss = fs.readFileSync(path.join(WEB_POC_DIR, "styles.css"), "utf8");
-  assert.ok(pocCss.includes(".critter-belly-slot"), "web-poc/styles.css must define .critter-belly-slot");
-  assert.ok(pocCss.includes(".mole-grid.variant-b .mole-hole.active.peeking"), "web-poc/styles.css must define Variant B Peek-then-Pop peeking state");
-  assert.ok(pocCss.includes("@keyframes bopSquish"), "web-poc/styles.css must define @keyframes bopSquish dizzy wobble");
-  assert.ok(pocCss.includes("@keyframes dizzyOrbit"), "web-poc/styles.css must define @keyframes dizzyOrbit 3-star halo");
+  const shellCss14 = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell.css"), "utf8");
+  const whackCss14 = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "styles.css"), "utf8");
+  assert.ok(shellCss14.includes(".critter-belly-slot"), "web-poc/core/shell.css must define .critter-belly-slot");
+  assert.ok(whackCss14.includes(".mole-grid.variant-b .mole-hole.active.peeking"), "web-poc/games/whack-a-mole/styles.css must define Variant B Peek-then-Pop peeking state");
+  assert.ok(whackCss14.includes("@keyframes bopSquish"), "web-poc/games/whack-a-mole/styles.css must define @keyframes bopSquish dizzy wobble");
+  assert.ok(whackCss14.includes("@keyframes dizzyOrbit"), "web-poc/games/whack-a-mole/styles.css must define @keyframes dizzyOrbit 3-star halo");
 
   const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
   assert.ok(whackApp.includes("preloadCritterSprites"), "whack-a-mole/app.js must preload critter sprites for zero-flicker swaps");
@@ -804,32 +808,33 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   );
 
   // 15c. CSS height-constrained critter box (prevents clipping & ghost elbows), polygon paw overlays & responsive dirt hole
-  const pocCss = fs.readFileSync(path.join(WEB_POC_DIR, "styles.css"), "utf8");
+  const shellCss15 = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell.css"), "utf8");
+  const whackCss15 = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "styles.css"), "utf8");
   assert.ok(
-    /\.critter-figure\s*\{[^}]*height\s*:\s*100%/s.test(pocCss),
-    "web-poc/styles.css .critter-figure must set explicit height: 100% so .critter-sprite and .critter-paw-layer share a 1:1 box"
+    /\.critter-figure\s*\{[^}]*height\s*:\s*100%/s.test(shellCss15),
+    "web-poc/core/shell.css .critter-figure must set explicit height: 100% so .critter-sprite and .critter-paw-layer share a 1:1 box"
   );
   assert.ok(
-    /\.critter-sprite\s*\{[^}]*height\s*:\s*100%/s.test(pocCss),
-    "web-poc/styles.css .critter-sprite must set height: 100% so tall critters normalize to uniform height without clipping"
+    /\.critter-sprite\s*\{[^}]*height\s*:\s*100%/s.test(shellCss15),
+    "web-poc/core/shell.css .critter-sprite must set height: 100% so tall critters normalize to uniform height without clipping"
   );
   assert.ok(
-    /\.critter-belly-slot\s*\{[^}]*height\s*:\s*38%[^}]*width\s*:\s*auto[^}]*aspect-ratio\s*:\s*1\s*\/\s*1/s.test(pocCss),
-    "web-poc/styles.css .critter-belly-slot must use height-based square sizing (height: 38%; width: auto; aspect-ratio: 1 / 1)"
+    /\.critter-belly-slot\s*\{[^}]*height\s*:\s*38%[^}]*width\s*:\s*auto[^}]*aspect-ratio\s*:\s*1\s*\/\s*1/s.test(shellCss15),
+    "web-poc/core/shell.css .critter-belly-slot must use height-based square sizing (height: 38%; width: auto; aspect-ratio: 1 / 1)"
   );
   assert.ok(
-    /\.critter-paw-layer\s*\{[^}]*z-index\s*:\s*3/s.test(pocCss),
-    "web-poc/styles.css must define .critter-paw-layer with z-index: 3"
+    /\.critter-paw-layer\s*\{[^}]*z-index\s*:\s*3/s.test(whackCss15),
+    "web-poc/games/whack-a-mole/styles.css must define .critter-paw-layer with z-index: 3"
   );
   for (const sp of Object.keys(EXPECTED_GEOMETRY)) {
     const leftRe = new RegExp(`\\.critter-figure\\[data-critter="${sp}"\\]\\s+\\.critter-paw-left\\s*\\{[^}]*clip-path\\s*:\\s*polygon\\(`, "s");
     const rightRe = new RegExp(`\\.critter-figure\\[data-critter="${sp}"\\]\\s+\\.critter-paw-right\\s*\\{[^}]*clip-path\\s*:\\s*polygon\\(`, "s");
-    assert.ok(leftRe.test(pocCss), `web-poc/styles.css missing polygon left paw clip-path for ${sp}`);
-    assert.ok(rightRe.test(pocCss), `web-poc/styles.css missing polygon right paw clip-path for ${sp}`);
+    assert.ok(leftRe.test(whackCss15), `web-poc/games/whack-a-mole/styles.css missing polygon left paw clip-path for ${sp}`);
+    assert.ok(rightRe.test(whackCss15), `web-poc/games/whack-a-mole/styles.css missing polygon right paw clip-path for ${sp}`);
   }
-  assert.ok(/\.mole-hole-back\s*\{[^}]*height\s*:\s*19%[^}]*z-index\s*:\s*1/s.test(pocCss), "web-poc/styles.css .mole-hole-back must use responsive height: 19% and z-index: 1");
-  assert.ok(/\.mole-stage\s*\{[^}]*z-index\s*:\s*2/s.test(pocCss), "web-poc/styles.css must define .mole-stage with z-index: 2");
-  assert.ok(/\.mole-hole-front\s*\{[^}]*height\s*:\s*19%[^}]*z-index\s*:\s*4/s.test(pocCss), "web-poc/styles.css .mole-hole-front must use responsive height: 19% and z-index: 4");
+  assert.ok(/\.mole-hole-back\s*\{[^}]*height\s*:\s*19%[^}]*z-index\s*:\s*1/s.test(whackCss15), "web-poc/games/whack-a-mole/styles.css .mole-hole-back must use responsive height: 19% and z-index: 1");
+  assert.ok(/\.mole-stage\s*\{[^}]*z-index\s*:\s*2/s.test(whackCss15), "web-poc/games/whack-a-mole/styles.css must define .mole-stage with z-index: 2");
+  assert.ok(/\.mole-hole-front\s*\{[^}]*height\s*:\s*19%[^}]*z-index\s*:\s*4/s.test(whackCss15), "web-poc/games/whack-a-mole/styles.css .mole-hole-front must use responsive height: 19% and z-index: 4");
 
   // 15d. app.js 3-layer hole rendering & SW cache lockstep
   const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
@@ -1072,7 +1077,7 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
 // 17. Issue #61 — Direct Play CTA, optional Mic Check, visible version badge & SW v13 lockstep
 {
   const pocHtml = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
-  const pocCss = fs.readFileSync(path.join(WEB_POC_DIR, "styles.css"), "utf8");
+  const pocCss = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell.css"), "utf8");
   const whackAppSrc = fs.readFileSync(
     path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"),
     "utf8"
@@ -1272,10 +1277,10 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     "web-poc/index.html must contain zero inline style= attributes"
   );
 
-  const pocCss = fs.readFileSync(path.join(WEB_POC_DIR, "styles.css"), "utf8");
+  const pocCss = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell.css"), "utf8");
   assert.ok(
     /\.setup-steps\s*\{[^}]*display\s*:\s*flex[^}]*flex-direction\s*:\s*column/s.test(pocCss),
-    "web-poc/styles.css must lay out .setup-steps as a flex column"
+    "web-poc/core/shell.css must lay out .setup-steps as a flex column"
   );
   assert.ok(
     /\.setup-steps\.flow-game-first\s+\.setup-step-games\s*\{[^}]*order\s*:\s*1/s.test(pocCss) &&

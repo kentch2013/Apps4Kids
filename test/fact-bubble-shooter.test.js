@@ -415,8 +415,8 @@ test("13. Launcher registration, HTML setup/board markup, script load order, and
     "index.html must load hex-bubble-engine.js -> fact-family-rules.js -> fact-bubble-shooter/app.js -> core/shell/host.js"
   );
 
-  const css = fs.readFileSync(path.join(ROOT, "web-poc/styles.css"), "utf8");
-  assert.ok(css.includes(".bubble-board[hidden]"), "styles.css must guard .bubble-board[hidden]");
+  const css = fs.readFileSync(path.join(ROOT, "web-poc/games/fact-bubble-shooter/styles.css"), "utf8");
+  assert.ok(css.includes(".bubble-board[hidden]"), "fact-bubble-shooter/styles.css must guard .bubble-board[hidden]");
   assert.ok(css.includes(".bubble-circle"), "styles.css must define uniform .bubble-circle styling");
   assert.ok(css.includes(".bubble-trajectory-line"), "styles.css must style dotted .bubble-trajectory-line");
   assert.ok(css.includes("stroke-dasharray"), "styles.css must use stroke-dasharray for dotted trajectory");
@@ -530,20 +530,21 @@ test("15. Service Worker precaches Fact Bubbles modules and keeps SW cache in lo
 
 // 16. Floating Equation Banner, Pop/Cascade Animations & End-of-Round Summaries
 test("16. Floating equation banner, pop/cascade CSS animations, and Clear/Endless round summaries", () => {
-  const css = fs.readFileSync(path.join(ROOT, "web-poc/styles.css"), "utf8");
-  assert.ok(css.includes(".bubble-equation-banner"), "styles.css must style .bubble-equation-banner");
+  const css = fs.readFileSync(path.join(ROOT, "web-poc/games/fact-bubble-shooter/styles.css"), "utf8");
+  const shellCss = fs.readFileSync(path.join(ROOT, "web-poc/core/shell.css"), "utf8");
+  assert.ok(css.includes(".bubble-equation-banner"), "fact-bubble-shooter/styles.css must style .bubble-equation-banner");
   assert.ok(
     /\.bubble-equation-banner\[hidden\]\s*\{[^}]*display\s*:\s*none/s.test(css),
-    "styles.css must hide .bubble-equation-banner[hidden]"
+    "fact-bubble-shooter/styles.css must hide .bubble-equation-banner[hidden]"
   );
-  assert.ok(css.includes(".bubble-cell-popping"), "styles.css must style .bubble-cell-popping");
-  assert.ok(css.includes(".bubble-cell-dropping"), "styles.css must style .bubble-cell-dropping");
-  assert.ok(css.includes("@keyframes bubblePopOut"), "styles.css must define bubblePopOut keyframes");
-  assert.ok(css.includes("@keyframes bubbleCascadeDrop"), "styles.css must define bubbleCascadeDrop keyframes");
-  assert.ok(css.includes(".win-summary"), "styles.css must style .win-summary");
+  assert.ok(css.includes(".bubble-cell-popping"), "fact-bubble-shooter/styles.css must style .bubble-cell-popping");
+  assert.ok(css.includes(".bubble-cell-dropping"), "fact-bubble-shooter/styles.css must style .bubble-cell-dropping");
+  assert.ok(css.includes("@keyframes bubblePopOut"), "fact-bubble-shooter/styles.css must define bubblePopOut keyframes");
+  assert.ok(css.includes("@keyframes bubbleCascadeDrop"), "fact-bubble-shooter/styles.css must define bubbleCascadeDrop keyframes");
+  assert.ok(shellCss.includes(".win-summary"), "core/shell.css must style .win-summary");
   assert.ok(
-    /\.win-summary\[hidden\]\s*\{[^}]*display\s*:\s*none/s.test(css),
-    "styles.css must hide .win-summary[hidden]"
+    /\.win-summary\[hidden\]\s*\{[^}]*display\s*:\s*none/s.test(shellCss),
+    "core/shell.css must hide .win-summary[hidden]"
   );
 
   const html = fs.readFileSync(path.join(ROOT, "web-poc/index.html"), "utf8");
@@ -897,7 +898,7 @@ test("20. Fact Bubbles partial voice debouncing/aliases, dry-run bar mode check,
   );
 
   // 20c. CSS classes for rotating cannon, recoil puff, and flying bubble (zero inline styles)
-  const css = fs.readFileSync(path.join(ROOT, "web-poc/styles.css"), "utf8");
+  const css = fs.readFileSync(path.join(ROOT, "web-poc/games/fact-bubble-shooter/styles.css"), "utf8");
   for (const selector of [
     ".bubble-cannon-barrel-group",
     ".bubble-cannon-barrel",
@@ -906,7 +907,7 @@ test("20. Fact Bubbles partial voice debouncing/aliases, dry-run bar mode check,
     ".bubble-cannon-puff",
     ".bubble-flying",
   ]) {
-    assert.ok(css.includes(selector), `web-poc/styles.css must define ${selector}`);
+    assert.ok(css.includes(selector), `web-poc/games/fact-bubble-shooter/styles.css must define ${selector}`);
   }
   const appSrc = fs.readFileSync(path.join(ROOT, "web-poc/games/fact-bubble-shooter/app.js"), "utf8");
   assert.ok(!/\bstyle\s*=\s*["'`]/i.test(appSrc), "fact-bubble-shooter/app.js must contain zero inline style= attributes");

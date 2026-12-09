@@ -404,7 +404,7 @@ test("11. Launcher registration, HTML shell, setup controls, and script load ord
 
 // 12. Pure CSS 3D Card-Flip, 5-Column Grid & Highlight Classes
 test("12. Pure CSS 3D card-flip, 5-column responsive grid, and highlight classes", () => {
-  const css = fs.readFileSync(path.join(ROOT, "web-poc/styles.css"), "utf8");
+  const css = fs.readFileSync(path.join(ROOT, "web-poc/games/memory-match/styles.css"), "utf8");
   assert.ok(/\.memory-grid\s*\{[^}]*grid-template-columns\s*:\s*repeat\(\s*5\s*,/s.test(css),
     "styles.css .memory-grid must define a 5-column responsive CSS grid");
   assert.ok(/\.memory-card\s*\{[^}]*perspective\s*:/s.test(css),
@@ -508,7 +508,7 @@ test("13. Memory Match controller plugin contract, highlight-then-flip, and tap 
 
 // 14. E-Set Disambiguation Prompt UX, Row-First Tie Detection & CSS Pulse
 test("14. E-set disambiguation prompt UX, row-first tie detection, and CSS pulse", () => {
-  const css = fs.readFileSync(path.join(ROOT, "web-poc/styles.css"), "utf8");
+  const css = fs.readFileSync(path.join(ROOT, "web-poc/games/memory-match/styles.css"), "utf8");
   assert.ok(css.includes(".is-disambiguate"), "styles.css must style .is-disambiguate");
   assert.ok(css.includes("@keyframes memoryDisambiguatePulse"), "styles.css must define memoryDisambiguatePulse keyframes");
   assert.ok(css.includes(".memory-disambiguate-banner"), "styles.css must style .memory-disambiguate-banner");
