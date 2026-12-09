@@ -409,10 +409,10 @@ test("13. Launcher registration, HTML setup/board markup, script load order, and
   const idxHex = html.indexOf('./shared/hex-bubble-engine.js');
   const idxRules = html.indexOf('./shared/fact-family-rules.js');
   const idxApp = html.indexOf('./games/fact-bubble-shooter/app.js');
-  const idxHost = html.indexOf('./games/whack-a-mole/app.js');
+  const idxHost = html.indexOf('./core/shell/host.js');
   assert.ok(
     idxHex > 0 && idxRules > idxHex && idxApp > idxRules && idxHost > idxApp,
-    "index.html must load hex-bubble-engine.js -> fact-family-rules.js -> fact-bubble-shooter/app.js -> whack-a-mole/app.js"
+    "index.html must load hex-bubble-engine.js -> fact-family-rules.js -> fact-bubble-shooter/app.js -> core/shell/host.js"
   );
 
   const css = fs.readFileSync(path.join(ROOT, "web-poc/styles.css"), "utf8");
@@ -520,11 +520,12 @@ test("15. Service Worker precaches Fact Bubbles modules and keeps SW cache in lo
   assert.ok(swMod.PRECACHE_ASSETS.includes("./shared/fact-family-rules.js"));
   assert.ok(swMod.PRECACHE_ASSETS.includes("./games/fact-bubble-shooter/app.js"));
 
-  const hostApp = fs.readFileSync(path.join(ROOT, "web-poc/games/whack-a-mole/app.js"), "utf8");
+  const hostApp = fs.readFileSync(path.join(ROOT, "web-poc/core/shell/host.js"), "utf8");
+  const offlineCacheSrc = fs.readFileSync(path.join(ROOT, "web-poc/core/shell/offline-cache.js"), "utf8");
   assert.ok(hostApp.includes("Apps4KidsVersion"));
-  assert.ok(hostApp.includes("./shared/hex-bubble-engine.js"));
-  assert.ok(hostApp.includes("./shared/fact-family-rules.js"));
-  assert.ok(hostApp.includes("./games/fact-bubble-shooter/app.js"));
+  assert.ok(offlineCacheSrc.includes("./shared/hex-bubble-engine.js"));
+  assert.ok(offlineCacheSrc.includes("./shared/fact-family-rules.js"));
+  assert.ok(offlineCacheSrc.includes("./games/fact-bubble-shooter/app.js"));
 });
 
 // 16. Floating Equation Banner, Pop/Cascade Animations & End-of-Round Summaries
@@ -879,16 +880,20 @@ test("20. Fact Bubbles partial voice debouncing/aliases, dry-run bar mode check,
   }
 
   // 20b. Host app partial-transcript routing and focused grammar when calibration is skipped
-  const hostSrc = fs.readFileSync(path.join(ROOT, "web-poc/games/whack-a-mole/app.js"), "utf8");
+  const hostSrc = fs.readFileSync(path.join(ROOT, "web-poc/core/shell/host.js"), "utf8");
+  const factPluginSrc = fs.readFileSync(path.join(ROOT, "web-poc/games/fact-bubble-shooter/app.js"), "utf8");
   const partialFnStart = hostSrc.indexOf("function handlePartialRecognizedPayload");
-  const partialFnSlice = hostSrc.slice(partialFnStart, partialFnStart + 360);
+  const partialFnSlice = hostSrc.slice(partialFnStart, partialFnStart + 700);
   assert.ok(
-    partialFnSlice.includes("isFactBubbleActive()") && partialFnSlice.includes("factBubbleCtrl.onVoiceResult(payload)"),
-    "handlePartialRecognizedPayload must route partial transcripts to factBubbleCtrl.onVoiceResult(payload)"
+    partialFnSlice.includes("activePlugin.supportsPartialResults") && partialFnSlice.includes("activeController.onVoiceResult(payload)"),
+    "handlePartialRecognizedPayload must route partial transcripts to plugins with supportsPartialResults"
   );
   assert.ok(
-    hostSrc.includes('sessionCfg.gameId === "fact-bubble-shooter"') && hostSrc.includes("skipCalibration"),
-    "whack-a-mole/app.js must keep Fact Bubbles grammar focused when skipCalibration is true"
+    hostSrc.includes("plugin.focusedGrammarOnSkipCalib") &&
+      hostSrc.includes("skipCalibration") &&
+      factPluginSrc.includes("focusedGrammarOnSkipCalib: true") &&
+      factPluginSrc.includes("supportsPartialResults: true"),
+    "core/shell/host.js and fact-bubble-shooter plugin must keep Fact Bubbles grammar focused when skipCalibration is true"
   );
 
   // 20c. CSS classes for rotating cannon, recoil puff, and flying bubble (zero inline styles)

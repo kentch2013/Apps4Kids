@@ -447,9 +447,10 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     pocHtml.includes('class="soon-summary"') && pocHtml.includes('id="soonDomainList"'),
     "web-poc/index.html must include .soon-summary and #soonDomainList inside #soonDomainsDetails"
   );
+  const hostApp10 = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell", "host.js"), "utf8");
   assert.ok(
-    whackApp.includes("soonDomainsDetails") && whackApp.includes("soonDomainList"),
-    "whack-a-mole/app.js must route disabled (Soon) domains into #soonDomainList / #soonDomainsDetails"
+    hostApp10.includes("soonDomainsDetails") && hostApp10.includes("soonDomainList"),
+    "core/shell/host.js must route disabled (Soon) domains into #soonDomainList / #soonDomainsDetails"
   );
 
   for (const [rel, text] of [
@@ -463,7 +464,7 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
 
 // 11. Whack-a-Mole continuous Vosk waveform streaming & audio/mic session lifecycle guards (Issue #31)
 {
-  const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
+  const hostApp11 = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell", "host.js"), "utf8");
 
   // 11a. Continuous waveform forwarding during stageB and playing in core/voice/voice-controller.js (no frameStats.rms >= vadThreshold cutoff; gated on idle and prompt mic-gate)
   const voiceControllerSrc = fs.readFileSync(path.join(WEB_POC_DIR, "core", "voice", "voice-controller.js"), "utf8");
@@ -476,23 +477,23 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     "core/voice/voice-controller.js processAudioFrame must forward waveforms only during active stageB or playing voicePhase (stopping on idle/#screenWin)"
   );
   assert.ok(
-    voiceControllerSrc.includes("!gated") && whackApp.includes("voiceController.isGated()"),
-    "voice-controller.js and whack-a-mole/app.js must gate microphone input while prompt mic-gate is active"
+    voiceControllerSrc.includes("!gated") && hostApp11.includes("voiceController.isGated()"),
+    "voice-controller.js and core/shell/host.js must gate microphone input while prompt mic-gate is active"
   );
 
   // 11b. Monotonic sessionToken cancellation guard across startCalibration, playHintSequence, and beginGameplay
   assert.ok(
-    whackApp.includes("let sessionToken = 0;") && whackApp.includes("sessionToken += 1;"),
-    "whack-a-mole/app.js must maintain a monotonic sessionToken incremented on teardownSession and startCalibration"
+    hostApp11.includes("let sessionToken = 0;") && hostApp11.includes("sessionToken += 1;"),
+    "core/shell/host.js must maintain a monotonic sessionToken incremented on teardownSession and startCalibration"
   );
   assert.ok(
-    whackApp.includes("myToken !== sessionToken"),
+    hostApp11.includes("myToken !== sessionToken"),
     "Async steps in startCalibration, playHintSequence, and beginGameplay must abort when myToken !== sessionToken"
   );
 
   // 11c. Close leaked audioCtx via audioEngine.close() if getUserMedia or predecodeSfxBuffers rejects during startCalibration
   assert.ok(
-    /catch\s*\(_err\)\s*\{[\s\S]*?audioEngine\.close\(\)/m.test(whackApp),
+    /catch\s*\(_err\)\s*\{[\s\S]*?audioEngine\.close\(\)/m.test(hostApp11),
     "startCalibration catch block must call audioEngine.close() when getUserMedia fails"
   );
 
@@ -504,7 +505,7 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     "core/audio/audio-engine.js must invoke activeAudioFinish so pending playAudioRel Promises resolve cleanly on Exit/Back"
   );
   assert.ok(
-    whackApp.includes("audioEngine.close();"),
+    hostApp11.includes("audioEngine.close();"),
     "teardownSession must delegate audio teardown to audioEngine.close()"
   );
 }
@@ -530,10 +531,11 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   );
 
   // 12b. Dynamic aria-selected updates inside renderSetup()
+  const hostApp12 = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell", "host.js"), "utf8");
   assert.ok(
-    whackApp.includes('els.flowSkillBtn.setAttribute("aria-selected"') &&
-      whackApp.includes('els.flowGameBtn.setAttribute("aria-selected"'),
-    'renderSetup() in whack-a-mole/app.js must dynamically update aria-selected on #flowSkillBtn and #flowGameBtn'
+    hostApp12.includes('els.flowSkillBtn.setAttribute("aria-selected"') &&
+      hostApp12.includes('els.flowGameBtn.setAttribute("aria-selected"'),
+    'renderSetup() in core/shell/host.js must dynamically update aria-selected on #flowSkillBtn and #flowGameBtn'
   );
 
   // 12c. Cross-browser .soon-summary disclosure chevron rotating when details[open]
@@ -836,7 +838,8 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   const swMod15 = require(path.join(WEB_POC_DIR, "sw.js"));
   const versionMod15 = require(path.join(WEB_POC_DIR, "core", "version.js"));
   assert.strictEqual(versionMod15.SW_CACHE_NAME, swMod15.CACHE_NAME, "core/version.js SW_CACHE_NAME must match web-poc/sw.js CACHE_NAME");
-  assert.ok(whackApp.includes("Apps4KidsVersion"), "whack-a-mole/app.js must read SW_CACHE_NAME from Apps4KidsVersion");
+  const hostApp15 = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell", "host.js"), "utf8");
+  assert.ok(hostApp15.includes("Apps4KidsVersion"), "core/shell/host.js must read SW_CACHE_NAME from Apps4KidsVersion");
 
   // 15e. v3 refreshed sprites (frog, hedgehog, chipmunk) + v2 retained sprites attribution & no stray README.txt
   assert.strictEqual(
@@ -1120,31 +1123,32 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     swMod17.CACHE_NAME,
     `core/version.js SW_CACHE_NAME must match web-poc/sw.js CACHE_NAME (${swMod17.CACHE_NAME})`
   );
+  const hostAppSrc17 = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell", "host.js"), "utf8");
   assert.ok(
-    whackAppSrc.includes("Apps4KidsVersion"),
-    "whack-a-mole/app.js must consume Apps4KidsVersion"
+    hostAppSrc17.includes("Apps4KidsVersion"),
+    "core/shell/host.js must consume Apps4KidsVersion"
   );
   assert.ok(
-    whackAppSrc.includes("formatVersionBadge"),
-    "whack-a-mole/app.js must derive #appVersionBadge text from APP_VERSION and SW_CACHE_NAME"
+    hostAppSrc17.includes("formatVersionBadge"),
+    "core/shell/host.js must derive #appVersionBadge text from APP_VERSION and SW_CACHE_NAME"
   );
 
   // 17c. Direct Play session initialization bypasses #screenCalib and preserves optional Mic Check
   assert.ok(
-    whackAppSrc.includes("startDirectPlay"),
-    "whack-a-mole/app.js must implement startDirectPlay() for direct #screenSetup -> #screenGame launch"
+    hostAppSrc17.includes("startDirectPlay"),
+    "core/shell/host.js must implement startDirectPlay() for direct #screenSetup -> #screenGame launch"
   );
   assert.ok(
-    whackAppSrc.includes("initializeSessionAndAudio"),
-    "whack-a-mole/app.js must factor shared initializeSessionAndAudio() for direct Play and Mic Check"
+    hostAppSrc17.includes("initializeSessionAndAudio"),
+    "core/shell/host.js must factor shared initializeSessionAndAudio() for direct Play and Mic Check"
   );
   assert.ok(
-    /els\.micCheckBtn\.addEventListener\("click"/.test(whackAppSrc),
-    "whack-a-mole/app.js must wire #micCheckBtn to open optional #screenCalib"
+    /els\.micCheckBtn\.addEventListener\("click"/.test(hostAppSrc17),
+    "core/shell/host.js must wire #micCheckBtn to open optional #screenCalib"
   );
   assert.ok(
-    /els\.calibSkipBtn\.addEventListener\("click"/.test(whackAppSrc),
-    "whack-a-mole/app.js must wire #calibSkipBtn to skip Mic Check and start gameplay"
+    /els\.calibSkipBtn\.addEventListener\("click"/.test(hostAppSrc17),
+    "core/shell/host.js must wire #calibSkipBtn to skip Mic Check and start gameplay"
   );
 
   // 17d. CSS layout & CSP hygiene (zero inline styles, responsive .setup-actions & .version-badge)
@@ -1169,76 +1173,28 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"),
     "utf8"
   );
-
-  function extractFunctionSource(src, fnName) {
-    const marker = "function " + fnName + "(";
-    const start = src.indexOf(marker);
-    assert.ok(start >= 0, `whack-a-mole/app.js must define ${marker}`);
-    const braceStart = src.indexOf("{", start);
-    let depth = 0;
-    let end = -1;
-    for (let i = braceStart; i < src.length; i += 1) {
-      if (src[i] === "{") depth += 1;
-      else if (src[i] === "}") {
-        depth -= 1;
-        if (depth === 0) {
-          end = i + 1;
-          break;
-        }
-      }
-    }
-    assert.ok(end > braceStart, `Unbalanced braces while extracting ${fnName}`);
-    return src.slice(start, end);
-  }
-
-  const renderBoardCode = extractFunctionSource(whackAppSrc, "renderBoard");
+  const hostAppSrc18 = fs.readFileSync(
+    path.join(WEB_POC_DIR, "core", "shell", "host.js"),
+    "utf8"
+  );
 
   // 18a. Static guard checks: never iterate raw state.activeMoles without Array.isArray guard
   assert.strictEqual(
-    /for\s*\(\s*(?:const|let|var)\s+\w+\s+of\s+state\.activeMoles\s*\)/.test(renderBoardCode),
+    /for\s*\(\s*(?:const|let|var)\s+\w+\s+of\s+state\.activeMoles\s*\)/.test(whackAppSrc),
     false,
-    "renderBoard() must not directly iterate raw state.activeMoles without normalizing to an array"
+    "whack-a-mole/app.js renderBoard() must not directly iterate raw state.activeMoles without normalizing to an array"
   );
   assert.ok(
-    whackAppSrc.includes('typeof engine.finishHintPlayback === "function"'),
-    "playHintSequence() must guard engine.finishHintPlayback before calling it"
+    hostAppSrc18.includes('typeof engine.finishHintPlayback === "function"'),
+    "core/shell/host.js playHintSequence() must guard engine.finishHintPlayback before calling it"
   );
   assert.ok(
-    whackAppSrc.includes('engine && typeof engine.getState === "function"'),
-    "finishRoundWin() must guard engine.getState before reading bops/roundTargetBops"
+    hostAppSrc18.includes('engine && typeof engine.getState === "function"'),
+    "core/shell/host.js finishRoundWin() must guard engine.getState before reading bops/roundTargetBops"
   );
 
-  // 18b. Behavioral execution of renderBoard() across plugin games & teardown edge states
-  const makeRenderBoard = new Function(
-    "ctx",
-    `
-    let {
-      isSteppingStonesActive,
-      isMemoryMatchActive,
-      isFactBubbleActive,
-      isSequenceSnakeActive,
-      steppingStonesCtrl,
-      memoryMatchCtrl,
-      factBubbleCtrl,
-      sequenceSnakeCtrl,
-      engine,
-      promptMicGated,
-      renderStars,
-      els,
-      bopTimers,
-      peekTimers,
-      assetsManifest,
-      Critters,
-      CRITTER_SPRITE_PREFIX,
-      PEEK_THEN_POP_MS,
-      recognizer,
-      document
-    } = ctx;
-    ${renderBoardCode}
-    return renderBoard;
-    `
-  );
-
+  // 18b. Behavioral execution of WhackAMoleApp renderBoard() across teardown edge states
+  const WhackAppMod = require(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"));
   function createMockDomEl() {
     return {
       className: "",
@@ -1255,82 +1211,23 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     };
   }
 
-  function buildRenderCtx(overrides) {
-    return Object.assign(
-      {
-        isSteppingStonesActive: () => false,
-        isMemoryMatchActive: () => false,
-        isFactBubbleActive: () => false,
-        isSequenceSnakeActive: () => false,
-        steppingStonesCtrl: { renderBoard() {} },
-        memoryMatchCtrl: { renderBoard() {} },
-        factBubbleCtrl: { renderBoard() {} },
-        sequenceSnakeCtrl: { renderBoard() {} },
-        engine: { getState: () => ({}) },
-        promptMicGated: false,
-        renderStars: () => {},
-        els: {
-          starBar: createMockDomEl(),
-          micIndicator: createMockDomEl(),
-          moleGrid: createMockDomEl(),
-          gameDryRunBar: createMockDomEl(),
-        },
-        bopTimers: new Map(),
-        peekTimers: new Map(),
-        assetsManifest: null,
-        Critters: null,
-        CRITTER_SPRITE_PREFIX: "../",
-        PEEK_THEN_POP_MS: 220,
-        recognizer: { mode: "dry-run", simulateWord() {} },
-        document: { createElement: () => createMockDomEl() },
-      },
-      overrides
-    );
-  }
-
-  // Sequence Snake active during playPromptSequence() must delegate without touching activeMoles
-  let snakeRenderCalls = 0;
-  const renderSnake = makeRenderBoard(
-    buildRenderCtx({
-      isSequenceSnakeActive: () => true,
-      sequenceSnakeCtrl: {
-        renderBoard() {
-          snakeRenderCalls += 1;
-        },
-      },
-      engine: { getState: () => ({ gridSize: 12 }) },
-    })
-  );
-  assert.doesNotThrow(() => renderSnake(), "renderBoard() must not throw when Sequence Snake is active");
-  assert.strictEqual(snakeRenderCalls, 1, "renderBoard() must delegate to sequenceSnakeCtrl.renderBoard()");
-
-  // Fact Bubbles active during playPromptSequence() must delegate without touching activeMoles
-  let bubbleRenderCalls = 0;
-  const renderBubble = makeRenderBoard(
-    buildRenderCtx({
-      isFactBubbleActive: () => true,
-      factBubbleCtrl: {
-        renderBoard() {
-          bubbleRenderCalls += 1;
-        },
-      },
-      engine: { getState: () => ({ grid: [] }) },
-    })
-  );
-  assert.doesNotThrow(() => renderBubble(), "renderBoard() must not throw when Fact Bubbles is active");
-  assert.strictEqual(bubbleRenderCalls, 1, "renderBoard() must delegate to factBubbleCtrl.renderBoard()");
-
-  // Null / undefined / missing / non-iterable activeMoles during teardown or transitions must not throw
   const badStates = [null, undefined, {}, { activeMoles: null }, { activeMoles: 42 }, { activeMoles: [null, {}] }];
   for (const badState of badStates) {
-    const renderBad = makeRenderBoard(
-      buildRenderCtx({
-        engine: { getState: () => badState },
-      })
-    );
+    const ctrl = WhackAppMod.createController({
+      engineMod: {
+        HOLE_COUNT: 6,
+        filterItemsForSession: (items) => items,
+        createWhackAMoleEngine: () => ({ getState: () => badState }),
+      },
+      boardEl: createMockDomEl(),
+      dryRunBarEl: createMockDomEl(),
+      getRecognizer: () => ({ mode: "dry-run", simulateWord() {} }),
+      document: { createElement: () => createMockDomEl() },
+    });
+    ctrl.createEngineForSession([], { domains: [], tier: 1 });
     assert.doesNotThrow(
-      () => renderBad(),
-      `renderBoard() must safely handle state=${JSON.stringify(badState)}`
+      () => ctrl.renderBoard(),
+      `Whack-a-Mole renderBoard() must safely handle state=${JSON.stringify(badState)}`
     );
   }
 }
@@ -1391,18 +1288,18 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     "web-poc/styles.css must pin .setup-actions as a sticky bottom CTA bar"
   );
 
-  const whackAppSrc = fs.readFileSync(
-    path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"),
+  const hostAppSrc20 = fs.readFileSync(
+    path.join(WEB_POC_DIR, "core", "shell", "host.js"),
     "utf8"
   );
   assert.ok(
-    whackAppSrc.includes('classList.toggle("flow-game-first", !isSkillFlow)'),
+    hostAppSrc20.includes('classList.toggle("flow-game-first", !isSkillFlow)'),
     "renderSetup() must toggle .flow-game-first on #setupStepsContainer when Game -> Skills is active"
   );
   assert.ok(
-    whackAppSrc.includes('"1. Pick Game"') &&
-      whackAppSrc.includes('"2. Pick Skill Domains"') &&
-      whackAppSrc.includes('"3. Pick Difficulty Tier"'),
+    hostAppSrc20.includes('"1. Pick Game"') &&
+      hostAppSrc20.includes('"2. Pick Skill Domains"') &&
+      hostAppSrc20.includes('"3. Pick Difficulty Tier"'),
     "renderSetup() must renumber step headings to 1. Pick Game -> 2. Pick Skill Domains -> 3. Pick Difficulty Tier in Game -> Skills mode"
   );
 }

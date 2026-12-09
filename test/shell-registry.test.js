@@ -1,0 +1,391 @@
+"use strict";
+
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+
+const ROOT = path.resolve(__dirname, "..");
+const WEB_POC_DIR = path.join(ROOT, "web-poc");
+
+function runTest(name, fn) {
+  return Promise.resolve()
+    .then(fn)
+    .then(() => {
+      console.log("PASS:", name);
+    });
+}
+
+function createMockElement(id) {
+  const listeners = {};
+  const attrs = {};
+  const classSet = new Set();
+  return {
+    id: id || "",
+    hidden: false,
+    disabled: false,
+    innerHTML: "",
+    textContent: "",
+    className: "",
+    style: {},
+    children: [],
+    classList: {
+      add() {
+        for (const c of arguments) classSet.add(c);
+      },
+      remove() {
+        for (const c of arguments) classSet.delete(c);
+      },
+      toggle(c, force) {
+        if (typeof force === "boolean") {
+          if (force) classSet.add(c);
+          else classSet.delete(c);
+          return force;
+        }
+        if (classSet.has(c)) {
+          classSet.delete(c);
+          return false;
+        }
+        classSet.add(c);
+        return true;
+      },
+      contains(c) {
+        return classSet.has(c);
+      },
+    },
+    setAttribute(k, v) {
+      attrs[k] = String(v);
+    },
+    getAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
+    },
+    removeAttribute(k) {
+      delete attrs[k];
+    },
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    querySelectorAll() {
+      return [];
+    },
+    addEventListener(ev, fn) {
+      if (!listeners[ev]) listeners[ev] = [];
+      listeners[ev].push(fn);
+    },
+    dispatch(ev) {
+      (listeners[ev] || []).forEach((fn) => fn());
+    },
+  };
+}
+
+function createMockDocument(ids) {
+  const byId = new Map();
+  for (const id of ids) {
+    byId.set(id, createMockElement(id));
+  }
+  return {
+    getElementById(id) {
+      return byId.has(id) ? byId.get(id) : null;
+    },
+    createElement(tag) {
+      return createMockElement(tag);
+    },
+    querySelectorAll() {
+      return [];
+    },
+    _elements: byId,
+  };
+}
+
+async function main() {
+  // 1. UMD exports, strict CSP/offline hygiene, line-count & zero-coupling invariants
+  await runTest("1. Shell UMD exports, zero external URLs/inline styles, whack-a-mole <= 400 lines, and zero hardcoded game factories in host.js", () => {
+    const shellFiles = [
+      "web-poc/core/shell/registry.js",
+      "web-poc/core/shell/offline-cache.js",
+      "web-poc/core/shell/host.js",
+      "web-poc/games/whack-a-mole/app.js",
+    ];
+    for (const rel of shellFiles) {
+      const full = path.join(ROOT, rel);
+      assert.ok(fs.existsSync(full), `Missing expected module: ${rel}`);
+      const src = fs.readFileSync(full, "utf8");
+      assert.strictEqual(/<style\b/i.test(src), false, `${rel} must contain zero <style> tags`);
+      assert.strictEqual(/\bstyle\s*=/i.test(src), false, `${rel} must contain zero inline style= attributes`);
+      assert.strictEqual(/https?:\/\/[^\s"'`<>]+/i.test(src), false, `${rel} must contain zero external http/https URLs`);
+    }
+
+    const whackLines = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8").split(/\r?\n/).length;
+    assert.ok(whackLines <= 400, `web-poc/games/whack-a-mole/app.js must be <= 400 lines (got ${whackLines})`);
+
+    const hostSrc = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell", "host.js"), "utf8");
+    assert.strictEqual(/ensure[A-Z]\w*Controller/.test(hostSrc), false, "core/shell/host.js must contain 0 hardcoded ensure*Controller factories");
+    for (const legacyFn of [
+      "isSteppingStonesActive",
+      "isMemoryMatchActive",
+      "isFactBubbleActive",
+      "isSequenceSnakeActive",
+      "isRhythmMatchActive",
+    ]) {
+      assert.strictEqual(hostSrc.includes(legacyFn), false, `core/shell/host.js must not hardcode ${legacyFn}`);
+    }
+  });
+
+  // 2. Apps4KidsGameRegistry validation, lookup, listing & unregister
+  await runTest("2. Apps4KidsGameRegistry validates plugin contract and supports register/get/has/list/unregister", () => {
+    const RegistryMod = require(path.join(WEB_POC_DIR, "core", "shell", "registry.js"));
+    const reg = RegistryMod.createRegistry();
+
+    assert.throws(() => reg.register(null), /plugin object/i);
+    assert.throws(() => reg.register({ id: "", createController() {} }), /non-empty string/i);
+    assert.throws(() => reg.register({ id: "bad-game" }), /createController/i);
+
+    const p1 = { id: "demo-a", createController: () => ({}) };
+    const p2 = { id: "demo-b", createController: () => ({}) };
+    reg.register(p1);
+    reg.register(p2);
+
+    assert.strictEqual(reg.has("demo-a"), true);
+    assert.strictEqual(reg.has("missing"), false);
+    assert.strictEqual(reg.get("demo-a"), p1);
+    assert.strictEqual(reg.get("missing"), null);
+    assert.deepStrictEqual(reg.list().map((p) => p.id), ["demo-a", "demo-b"]);
+
+    reg.unregister("demo-a");
+    assert.strictEqual(reg.has("demo-a"), false);
+    assert.strictEqual(reg.list().length, 1);
+
+    reg.clear();
+    assert.strictEqual(reg.list().length, 0);
+  });
+
+  // 3. All 6 games expose valid plugin descriptors and register cleanly
+  await runTest("3. All 6 playable games export valid Apps4KidsGameRegistry plugins with expected metadata", () => {
+    const RegistryMod = require(path.join(WEB_POC_DIR, "core", "shell", "registry.js"));
+    const reg = RegistryMod.createRegistry();
+
+    const gameMods = [
+      { file: "whack-a-mole", boardId: "moleGrid", frameSize: 4096, inputMode: "voice_only" },
+      { file: "stepping-stones", boardId: "trailBoard", frameSize: 4096, inputMode: "voice_only" },
+      { file: "memory-match", boardId: "memoryBoard", frameSize: 4096, inputMode: "voice_only" },
+      { file: "fact-bubble-shooter", boardId: "bubbleBoard", frameSize: 4096, inputMode: "voice_only" },
+      { file: "sequence-snake", boardId: "snakeBoard", frameSize: 2048, inputMode: "voice_only" },
+      { file: "rhythm-match", boardId: "rhythmBoard", frameSize: 4096, inputMode: "mic_rhythm" },
+    ];
+
+    for (const spec of gameMods) {
+      const mod = require(path.join(WEB_POC_DIR, "games", spec.file, "app.js"));
+      assert.ok(mod && mod.plugin, `web-poc/games/${spec.file}/app.js must export .plugin`);
+      assert.strictEqual(typeof mod.createController, "function", `web-poc/games/${spec.file}/app.js must preserve createController UMD export`);
+      reg.register(mod.plugin);
+      const p = reg.get(spec.file);
+      assert.ok(p, `Registry must resolve ${spec.file}`);
+      assert.strictEqual(p.boardId, spec.boardId, `${spec.file} boardId mismatch`);
+      assert.strictEqual(p.captureFrameSize, spec.frameSize, `${spec.file} captureFrameSize mismatch`);
+      assert.strictEqual(p.inputMode, spec.inputMode, `${spec.file} inputMode mismatch`);
+    }
+
+    assert.strictEqual(reg.list().length, 6, "All 6 games must register cleanly");
+    assert.strictEqual(reg.get("sequence-snake").supportsPartialResults, true);
+    assert.strictEqual(reg.get("sequence-snake").focusedGrammarOnSkipCalib, true);
+    assert.strictEqual(reg.get("fact-bubble-shooter").supportsPartialResults, true);
+    assert.strictEqual(reg.get("fact-bubble-shooter").focusedGrammarOnSkipCalib, true);
+  });
+
+  // 4. Dynamic Apps4KidsShellHost dispatch, voice routing & clean unmount/remount transitions
+  await runTest("4. Apps4KidsShellHost dynamically dispatches plugins, routes voice/partial payloads, and cleans up on unmount/remount", async () => {
+    const RegistryMod = require(path.join(WEB_POC_DIR, "core", "shell", "registry.js"));
+    const HostMod = require(path.join(WEB_POC_DIR, "core", "shell", "host.js"));
+    const reg = RegistryMod.createRegistry();
+    const events = [];
+
+    function makeStubPlugin(id, boardId, extra) {
+      return Object.assign(
+        {
+          id,
+          boardId,
+          inputMode: "voice_only",
+          captureFrameSize: 4096,
+          focusedGrammarOnSkipCalib: false,
+          supportsPartialResults: false,
+          tickIntervalMs: 0,
+          createController() {
+            return {
+              createEngineForSession() {
+                events.push(`${id}:createEngine`);
+                return { getGrammar: () => ["red", "blue"], getState: () => ({ bops: 1, roundTargetBops: 3 }) };
+              },
+              startRound() {
+                events.push(`${id}:startRound`);
+              },
+              renderBoard() {
+                events.push(`${id}:renderBoard`);
+              },
+              onVoiceResult(payload) {
+                events.push(`${id}:voice:${payload.text}`);
+              },
+              onPartialVoiceResult(payload) {
+                events.push(`${id}:partial:${payload.text}`);
+              },
+              unmount() {
+                events.push(`${id}:unmount`);
+              },
+            };
+          },
+        },
+        extra
+      );
+    }
+
+    reg.register(makeStubPlugin("alpha", "alphaBoard", { supportsPartialResults: true, captureFrameSize: 2048 }));
+    reg.register(makeStubPlugin("beta", "betaBoard", { inputMode: "mic_rhythm" }));
+
+    const doc = createMockDocument([
+      "screenSetup", "screenCalib", "screenGame", "screenWin",
+      "alphaBoard", "betaBoard", "starBar", "micIndicator",
+      "startSetupBtn", "micCheckBtn", "calibStartBtn", "calibSkipBtn",
+      "calibError", "calibDryRunBar", "gameDryRunBar", "winStars", "winSummary",
+    ]);
+
+    let voicePhase = "idle";
+    let voiceGated = false;
+    let attachedFrameSize = null;
+    const host = HostMod.createHost({
+      document: doc,
+      registry: reg,
+      launcher: {
+        buildSessionConfig: (_m, cfg) => ({ gameId: cfg.gameId, domains: cfg.domains, tier: cfg.tier }),
+      },
+      audioEngineMod: {
+        createAudioEngine: () => ({
+          ensureContext: async () => ({ state: "running" }),
+          getContext: () => ({ state: "running" }),
+          predecodeSfx: async () => {},
+          playSfx: () => {},
+          playAudioRel: async () => {},
+          playSequence: async () => true,
+          stopPlayback: () => {},
+          close: () => {},
+        }),
+      },
+      voiceControllerMod: {
+        createVoiceController: () => ({
+          getPhase: () => voicePhase,
+          setPhase: (p) => { voicePhase = p; },
+          isGated: () => voiceGated,
+          setGated: (g) => { voiceGated = g; },
+          getStageBSession: () => null,
+          getRecognizer: () => ({ mode: "dry-run" }),
+          getMediaStream: () => ({ id: "stream-1" }),
+          setMediaStream: () => {},
+          unlockMic: async () => ({ id: "stream-1", getTracks: () => [] }),
+          attachCapture: async (_ctx, _stream, frameSize) => { attachedFrameSize = frameSize; },
+          disconnectCapture: () => {},
+          initRecognizer: async () => ({ mode: "dry-run" }),
+          teardown: () => { voicePhase = "idle"; },
+        }),
+      },
+    });
+
+    host.setSelectedGameId("alpha");
+    await host.initializeSessionAndAudio({ skipCalibration: true });
+    assert.strictEqual(attachedFrameSize, 2048, "Host must pass plugin.captureFrameSize to voiceController.attachCapture");
+    assert.strictEqual(doc.getElementById("alphaBoard").hidden, false);
+    assert.strictEqual(doc.getElementById("betaBoard").hidden, true);
+
+    host.handleRecognizedPayload({ text: "red" });
+    host.handlePartialRecognizedPayload({ text: "up" });
+    host.teardownSession();
+    assert.strictEqual(doc.getElementById("alphaBoard").hidden, true);
+
+    host.setSelectedGameId("beta");
+    await host.initializeSessionAndAudio({ skipCalibration: true });
+    assert.strictEqual(doc.getElementById("betaBoard").hidden, false);
+    assert.strictEqual(doc.getElementById("alphaBoard").hidden, true);
+    host.teardownSession();
+
+    assert.deepStrictEqual(events, [
+      "alpha:createEngine",
+      "alpha:startRound",
+      "alpha:voice:red",
+      "alpha:partial:up",
+      "alpha:unmount",
+      "beta:createEngine",
+      "beta:startRound",
+      "alpha:unmount",
+      "beta:unmount",
+    ]);
+  });
+
+  // 5. OfflineCache verification, index.html script load order & SW v31 lockstep
+  await runTest("5. Apps4KidsOfflineCache verifies cache state, index.html loads host.js last, and SW v31 stays in lockstep", async () => {
+    const VersionMod = require(path.join(WEB_POC_DIR, "core", "version.js"));
+    const OfflineCacheMod = require(path.join(WEB_POC_DIR, "core", "shell", "offline-cache.js"));
+    const swMod = require(path.join(WEB_POC_DIR, "sw.js"));
+
+    assert.strictEqual(VersionMod.SW_CACHE_NAME, swMod.CACHE_NAME, "core/version.js must match sw.js CACHE_NAME");
+    for (const rel of [
+      "./core/shell/registry.js",
+      "./core/shell/offline-cache.js",
+      "./core/shell/host.js",
+    ]) {
+      assert.ok(swMod.PRECACHE_ASSETS.includes(rel), `sw.js must precache ${rel}`);
+      assert.ok(OfflineCacheMod.REQUIRED_SHELL_URLS.includes(rel), `offline-cache.js REQUIRED_SHELL_URLS must include ${rel}`);
+    }
+
+    const html = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
+    const idxReg = html.indexOf("./core/shell/registry.js");
+    const idxCache = html.indexOf("./core/shell/offline-cache.js");
+    const idxWhack = html.indexOf("./games/whack-a-mole/app.js");
+    const idxHost = html.indexOf("./core/shell/host.js");
+    assert.ok(idxReg > 0 && idxCache > idxReg && idxWhack > idxCache && idxHost > idxWhack, "index.html must load registry.js -> offline-cache.js -> games -> core/shell/host.js last");
+
+    const baseHref = "file:///app/web-poc/index.html";
+    const mockManifest = { sfx: { bop: { path: "assets/audio/sfx/bop.wav" } } };
+    const baseUrls = new Set(
+      OfflineCacheMod.REQUIRED_SHELL_URLS.map((u) => new URL(u, baseHref).href)
+    );
+    baseUrls.add(new URL("../assets/manifest.json", baseHref).href);
+    baseUrls.add(new URL("../assets/audio/sfx/bop.wav", baseHref).href);
+
+    function makeCaches(urlSet) {
+      return {
+        async open() {
+          return {
+            async match(url) {
+              return urlSet.has(url) ? { async json() { return mockManifest; } } : null;
+            },
+            async keys() {
+              return Array.from(urlSet).map((u) => ({ url: u }));
+            },
+          };
+        },
+      };
+    }
+
+    const dryRunRes = await OfflineCacheMod.verifyOfflineCacheReady({
+      cachesObj: makeCaches(baseUrls),
+      baseHref,
+      cacheName: VersionMod.SW_CACHE_NAME,
+    });
+    assert.deepStrictEqual(dryRunRes, { shellReady: true, voskCached: false });
+
+    const voskUrls = new Set(baseUrls);
+    for (const v of OfflineCacheMod.OPTIONAL_VOSK_URLS) {
+      voskUrls.add(new URL(v, baseHref).href);
+    }
+    const fullRes = await OfflineCacheMod.verifyOfflineCacheReady({
+      cachesObj: makeCaches(voskUrls),
+      baseHref,
+      cacheName: VersionMod.SW_CACHE_NAME,
+    });
+    assert.deepStrictEqual(fullRes, { shellReady: true, voskCached: true });
+  });
+
+  console.log("ALL 5 SHELL REGISTRY TESTS PASSED.");
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -397,9 +397,9 @@ test("11. Launcher registration, HTML shell, setup controls, and script load ord
   const idxGrid = html.indexOf('./shared/coordinate-grid.js');
   const idxEngine = html.indexOf('./games/memory-match/engine.js');
   const idxMemApp = html.indexOf('./games/memory-match/app.js');
-  const idxHostApp = html.indexOf('./games/whack-a-mole/app.js');
+  const idxHostApp = html.indexOf('./core/shell/host.js');
   assert.ok(idxConcept > 0 && idxGrid > idxConcept && idxEngine > idxGrid && idxMemApp > idxEngine && idxHostApp > idxMemApp,
-    "index.html must load concept-key.js -> coordinate-grid.js -> memory-match/engine.js -> memory-match/app.js before whack-a-mole/app.js");
+    "index.html must load concept-key.js -> coordinate-grid.js -> memory-match/engine.js -> memory-match/app.js before core/shell/host.js");
 });
 
 // 12. Pure CSS 3D Card-Flip, 5-Column Grid & Highlight Classes
@@ -602,15 +602,16 @@ test("15. Offline Memory Match SFX assets, attribution, and curriculum item audi
     assert.strictEqual(attr.commercial_terms_verified, true);
   }
 
-  // Host app.js passes playPromptSequence to MemoryMatchApp.createController
-  const hostAppSrc = fs.readFileSync(path.join(ROOT, "web-poc/games/whack-a-mole/app.js"), "utf8");
-  const memCtrlBlock = hostAppSrc.slice(
-    hostAppSrc.indexOf("function ensureMemoryMatchController"),
-    hostAppSrc.indexOf("function ensureSteppingStonesController")
+  // Host buildHostContext and memory-match plugin wire playPromptSequence to MemoryMatchApp.createController
+  const hostAppSrc = fs.readFileSync(path.join(ROOT, "web-poc/core/shell/host.js"), "utf8");
+  const memPluginSrc = fs.readFileSync(path.join(ROOT, "web-poc/games/memory-match/app.js"), "utf8");
+  assert.ok(
+    hostAppSrc.includes("playPromptSequence: playPromptSequence"),
+    "core/shell/host.js must expose playPromptSequence in buildHostContext"
   );
   assert.ok(
-    memCtrlBlock.includes("playPromptSequence: playPromptSequence"),
-    "ensureMemoryMatchController must pass playPromptSequence to MemoryMatchApp.createController"
+    memPluginSrc.includes("playPromptSequence: hostContext.playPromptSequence"),
+    "memory-match/app.js plugin must pass playPromptSequence to MemoryMatchApp.createController"
   );
 
   // Verify dedicated SFX & revealed item curriculum audio announcement
