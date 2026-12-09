@@ -65,8 +65,9 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
   assert.ok(spikeApp.includes("reusableBuf16"), "spike-voice/app.js must reuse 16 kHz AudioBuffer");
 
   const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
+  const audioEngineSrc = fs.readFileSync(path.join(WEB_POC_DIR, "core", "audio", "audio-engine.js"), "utf8");
   assert.ok(whackApp.includes("AudioWorkletNode"), "whack-a-mole/app.js must use AudioWorkletNode");
-  assert.ok(whackApp.includes("decodeAudioData"), "whack-a-mole/app.js must pre-decode SFX into AudioBuffer");
+  assert.ok(audioEngineSrc.includes("decodeAudioData"), "core/audio/audio-engine.js must pre-decode SFX into AudioBuffer");
   assert.ok(whackApp.includes("reusableBuf16"), "whack-a-mole/app.js must reuse 16 kHz AudioBuffer");
 
   const voskAdapter = fs.readFileSync(path.join(SPIKE_DIR, "vosk-adapter.js"), "utf8");
@@ -260,8 +261,11 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
     const pocSwMod = require(path.join(WEB_POC_DIR, "sw.js"));
     const spikeSwMod = require(path.join(SPIKE_DIR, "sw.js"));
 
+    const versionMod = require(path.join(WEB_POC_DIR, "core", "version.js"));
+    const EXPECTED_POC_CACHE = pocSwMod.CACHE_NAME;
     assert.strictEqual(pocSwMod.CACHE_PREFIX, "apps4kids-webpoc-");
-    assert.strictEqual(pocSwMod.CACHE_NAME, "apps4kids-webpoc-v28");
+    assert.ok(/^apps4kids-webpoc-v\d+$/.test(EXPECTED_POC_CACHE), "web-poc/sw.js CACHE_NAME must follow apps4kids-webpoc-v<N>");
+    assert.strictEqual(versionMod.SW_CACHE_NAME, EXPECTED_POC_CACHE, "core/version.js SW_CACHE_NAME must match web-poc/sw.js CACHE_NAME");
     assert.ok(
       pocSwMod.PRECACHE_ASSETS.includes("./shared/critters.js"),
       "web-poc/sw.js PRECACHE_ASSETS must include ./shared/critters.js"
@@ -455,11 +459,11 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
     // 8a. web-poc/sw.js CI-safe install (vendor/vosk absent -> 404)
     const ciPocCaches = createMockCacheStorage();
     const ciPocRes = await pocSwMod.precacheAll(ciPocCaches, createMockFetch(false));
-    assert.strictEqual(ciPocRes.cacheName, "apps4kids-webpoc-v28");
+    assert.strictEqual(ciPocRes.cacheName, EXPECTED_POC_CACHE);
     assert.strictEqual(ciPocRes.manifestCount, extracted.length);
     assert.strictEqual(ciPocRes.voskCached.length, 0, "Unstaged Vosk files must be skipped gracefully in CI");
     assert.strictEqual(ciPocRes.voskSkipped.length, 2);
-    const ciPocBucket = ciPocCaches.store.get("apps4kids-webpoc-v28");
+    const ciPocBucket = ciPocCaches.store.get(EXPECTED_POC_CACHE);
     assert.ok(ciPocBucket.has("../assets/audio/sfx/bop.wav"), "SFX WAV must be cached");
     assert.ok(ciPocBucket.has("../assets/audio/sfx/mem_col_lock.wav"), "Memory Match col_lock SFX WAV must be cached");
     assert.ok(ciPocBucket.has("../assets/audio/sfx/mem_row_lock.wav"), "Memory Match row_lock SFX WAV must be cached");
@@ -513,7 +517,7 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
     const stagedPocRes = await pocSwMod.precacheAll(stagedPocCaches, createMockFetch(true));
     assert.strictEqual(stagedPocRes.voskCached.length, 2, "Staged Vosk assets must be cached when present");
     assert.strictEqual(stagedPocRes.voskSkipped.length, 0);
-    const stagedPocBucket = stagedPocCaches.store.get("apps4kids-webpoc-v28");
+    const stagedPocBucket = stagedPocCaches.store.get(EXPECTED_POC_CACHE);
     assert.ok(stagedPocBucket.has("./spike-voice/vendor/vosk/vosk.js"));
     assert.ok(stagedPocBucket.has("./spike-voice/vendor/vosk/vosk-model-small-en-us-0.15.tar.gz"));
 
@@ -555,7 +559,7 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
       "apps4kids-webpoc-v20",
       "apps4kids-webpoc-v21",
       "apps4kids-webpoc-v22",
-      "apps4kids-webpoc-v28",
+      EXPECTED_POC_CACHE,
       "apps4kids-gate0-voice-v2",
       "apps4kids-gate0-voice-v3",
     ]);
@@ -564,13 +568,13 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
       pocDeleted.sort(),
       ["apps4kids-webpoc-v1", "apps4kids-webpoc-v10", "apps4kids-webpoc-v11", "apps4kids-webpoc-v12", "apps4kids-webpoc-v13", "apps4kids-webpoc-v14", "apps4kids-webpoc-v15", "apps4kids-webpoc-v16", "apps4kids-webpoc-v17", "apps4kids-webpoc-v18", "apps4kids-webpoc-v19", "apps4kids-webpoc-v2", "apps4kids-webpoc-v20", "apps4kids-webpoc-v21", "apps4kids-webpoc-v22", "apps4kids-webpoc-v3", "apps4kids-webpoc-v4", "apps4kids-webpoc-v5", "apps4kids-webpoc-v6", "apps4kids-webpoc-v7", "apps4kids-webpoc-v8", "apps4kids-webpoc-v9"]
     );
-    assert.ok(sharedCaches.store.has("apps4kids-webpoc-v28"), "Active web-poc cache must be retained");
+    assert.ok(sharedCaches.store.has(EXPECTED_POC_CACHE), "Active web-poc cache must be retained");
     assert.ok(sharedCaches.store.has("apps4kids-gate0-voice-v3"), "Sibling spike-voice cache must not be deleted by web-poc SW");
 
     const spikeDeleted = await spikeSwMod.cleanupStaleCaches(sharedCaches);
     assert.deepStrictEqual(spikeDeleted, ["apps4kids-gate0-voice-v2"]);
     assert.ok(sharedCaches.store.has("apps4kids-gate0-voice-v3"), "Active spike-voice cache must be retained");
-    assert.ok(sharedCaches.store.has("apps4kids-webpoc-v28"), "Sibling web-poc cache must not be deleted by spike-voice SW");
+    assert.ok(sharedCaches.store.has(EXPECTED_POC_CACHE), "Sibling web-poc cache must not be deleted by spike-voice SW");
 
     // 8e. Honest offline-ready status UI in both app.js files
     const pocAppSrc = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
@@ -923,9 +927,15 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
 
     // 11d. whack-a-mole/app.js distinguishes Vosk-cached vs. dry-run-only in #swStatus while keeping SW_CACHE_NAME in lockstep
     const whackAppSrc = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
+    const versionMod11d = require(path.join(WEB_POC_DIR, "core", "version.js"));
+    assert.strictEqual(
+      versionMod11d.SW_CACHE_NAME,
+      pocSwMod.CACHE_NAME,
+      "core/version.js SW_CACHE_NAME must stay in lockstep with web-poc/sw.js CACHE_NAME"
+    );
     assert.ok(
-      whackAppSrc.includes(`SW_CACHE_NAME = "${pocSwMod.CACHE_NAME}"`),
-      "whack-a-mole/app.js SW_CACHE_NAME must stay in lockstep with web-poc/sw.js CACHE_NAME"
+      whackAppSrc.includes("Apps4KidsVersion"),
+      "whack-a-mole/app.js must consume Apps4KidsVersion"
     );
     assert.ok(
       whackAppSrc.includes("Ready for Airplane Mode (Vosk cached)"),
