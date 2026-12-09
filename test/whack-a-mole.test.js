@@ -383,7 +383,7 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     );
   }
 
-  const sw = fs.readFileSync(path.join(WEB_POC_DIR, "sw.js"), "utf8");
+  const swMod9 = require(path.join(WEB_POC_DIR, "sw.js"));
   for (const asset of [
     "./index.html",
     "./core/shell.css",
@@ -394,7 +394,7 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     "./games/whack-a-mole/engine.js",
     "./games/whack-a-mole/app.js",
   ]) {
-    assert.ok(sw.includes(asset), `Service Worker must precache ${asset}`);
+    assert.ok(swMod9.PRECACHE_ASSETS.includes(asset), `Service Worker must precache ${asset}`);
   }
 }
 
@@ -626,8 +626,8 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   assert.ok(whackApp.includes("variant-"), "whack-a-mole/app.js must apply variant class to #moleGrid");
   assert.strictEqual(whackApp.includes('if (variant === "b")'), false, "whack-a-mole/app.js must remove dead Variant A branching");
 
-  const swSrc = fs.readFileSync(path.join(WEB_POC_DIR, "sw.js"), "utf8");
-  assert.ok(swSrc.includes("./games/whack-a-mole/critters.js"), "web-poc/sw.js must precache ./games/whack-a-mole/critters.js");
+  const swMod13 = require(path.join(WEB_POC_DIR, "sw.js"));
+  assert.ok(swMod13.PRECACHE_ASSETS.includes("./games/whack-a-mole/critters.js"), "web-poc/sw.js must precache ./games/whack-a-mole/critters.js");
 }
 
 // 14. Issue #53 — Shared 10-critter WebP library, belly symbols, Peek-then-Pop Variant B, dizzy bop wobble & orbiting stars
