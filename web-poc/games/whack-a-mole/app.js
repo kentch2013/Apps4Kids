@@ -144,7 +144,7 @@
   }
 
   const APP_VERSION = "0.1.0";
-  const SW_CACHE_NAME = "apps4kids-webpoc-v27";
+  const SW_CACHE_NAME = "apps4kids-webpoc-v28";
 
   function formatVersionBadge(appVersion, cacheName) {
     const match = String(cacheName || "").match(/-(v\d+)$/);
@@ -1426,6 +1426,9 @@
     }
     if (rhythmMatchCtrl) {
       rhythmMatchCtrl.unmount();
+    }
+    if (els.rhythmBoard) {
+      els.rhythmBoard.hidden = true;
     }
     engine = null;
     els.calibDryRunBar.hidden = true;

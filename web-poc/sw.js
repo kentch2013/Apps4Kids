@@ -1,7 +1,7 @@
 "use strict";
 
 const CACHE_PREFIX = "apps4kids-webpoc-";
-const CACHE_NAME = "apps4kids-webpoc-v27";
+const CACHE_NAME = "apps4kids-webpoc-v28";
 const MANIFEST_URL = "../assets/manifest.json";
 const PRECACHE_ASSETS = [
   "./index.html",
@@ -209,8 +209,14 @@ if (typeof self !== "undefined" && typeof self.addEventListener === "function") 
     if (reqUrl.origin !== self.location.origin) {
       return;
     }
+    const localConfigReq = isLocalConfigPath(reqUrl.pathname);
     event.respondWith(
       caches.open(CACHE_NAME).then(function (cache) {
+        if (localConfigReq) {
+          return fetch(event.request).catch(function () {
+            return createOfflineConfigLocalResponse();
+          });
+        }
         return cache.match(event.request).then(function (cached) {
           if (cached) return cached;
           return fetch(event.request)
@@ -235,6 +241,23 @@ if (typeof self !== "undefined" && typeof self.addEventListener === "function") 
   });
 }
 
+function isLocalConfigPath(pathname) {
+  return String(pathname || "").endsWith("/config.local.js");
+}
+
+function createOfflineConfigLocalResponse(ResponseCtor) {
+  const Ctor = ResponseCtor || (typeof Response === "function" ? Response : null);
+  const body = "window.APPS4KIDS_LOCAL_CONFIG = {};\n";
+  const init = {
+    status: 200,
+    headers: { "Content-Type": "application/javascript; charset=utf-8" },
+  };
+  if (Ctor) {
+    return new Ctor(body, init);
+  }
+  return { status: 200, headers: init.headers, body };
+}
+
 if (typeof module === "object" && module.exports) {
   module.exports = {
     CACHE_PREFIX,
@@ -243,6 +266,8 @@ if (typeof module === "object" && module.exports) {
     PRECACHE_ASSETS,
     OPTIONAL_VOSK_ASSETS,
     resolveNavigateFallbackUrl,
+    isLocalConfigPath,
+    createOfflineConfigLocalResponse,
     extractManifestAssetUrls,
     cacheUrlsInBatches,
     cacheOptionalAssets,
