@@ -1139,6 +1139,106 @@
     };
   }
 
+  const gRoot = typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : null;
+
+  let selectedBubbleMode = "clear";
+  let selectedBubbleRange = "1-10";
+
+  function renderBubbleSetupOptions(isSelected, doc) {
+    const d = doc || (typeof document !== "undefined" ? document : null);
+    if (!d) return;
+    const card = d.getElementById("bubbleSetupCard");
+    if (!card) return;
+    card.hidden = !isSelected;
+    if (!isSelected) return;
+
+    const modeList = d.getElementById("bubbleModeList");
+    if (modeList) {
+      modeList.innerHTML = "";
+      const modes = [
+        { id: "clear", label: "Clear the Board" },
+        { id: "endless", label: "Endless" },
+      ];
+      for (const m of modes) {
+        const btn = d.createElement("button");
+        btn.type = "button";
+        btn.className = "chip" + (selectedBubbleMode === m.id ? " selected" : "");
+        btn.textContent = m.label;
+        btn.addEventListener("click", function () {
+          selectedBubbleMode = m.id;
+          renderBubbleSetupOptions(true, d);
+        });
+        modeList.appendChild(btn);
+      }
+    }
+
+    const rangeList = d.getElementById("bubbleRangeList");
+    if (rangeList) {
+      rangeList.innerHTML = "";
+      const rulesMod = gRoot && gRoot.Apps4KidsFactFamilyRules;
+      const presets =
+        rulesMod && Array.isArray(rulesMod.RANGE_PRESETS)
+          ? rulesMod.RANGE_PRESETS
+          : [
+              { id: "1-5", label: "1–5" },
+              { id: "1-8", label: "1–8" },
+              { id: "1-10", label: "1–10" },
+              { id: "1-11", label: "1–11" },
+            ];
+      for (const p of presets) {
+        const btn = d.createElement("button");
+        btn.type = "button";
+        btn.className = "chip" + (selectedBubbleRange === p.id ? " selected" : "");
+        btn.textContent = p.label;
+        btn.addEventListener("click", function () {
+          selectedBubbleRange = p.id;
+          renderBubbleSetupOptions(true, d);
+        });
+        rangeList.appendChild(btn);
+      }
+    }
+  }
+
+  const plugin = {
+    id: id,
+    boardId: "bubbleBoard",
+    inputMode: "voice_only",
+    captureFrameSize: 4096,
+    focusedGrammarOnSkipCalib: true,
+    supportsPartialResults: true,
+    tickIntervalMs: 0,
+    renderSetupOptions: renderBubbleSetupOptions,
+    prepareSessionInput: function (sessionItems, sessionCfg) {
+      return {
+        items: sessionItems,
+        config: Object.assign({}, sessionCfg, {
+          bubbleOptions: {
+            mode: selectedBubbleMode,
+            rangePreset: selectedBubbleRange,
+          },
+        }),
+      };
+    },
+    createController: function (hostContext) {
+      return createController({
+        hexEngine: gRoot && gRoot.Apps4KidsHexBubbleEngine,
+        rulesMod: gRoot && gRoot.Apps4KidsFactFamilyRules,
+        crittersMod: hostContext.crittersMod,
+        boardEl: hostContext.boardEl,
+        dryRunBarEl: hostContext.dryRunBarEl,
+        getRecognizer: hostContext.getRecognizer,
+        renderStars: hostContext.renderStars,
+        playSfx: hostContext.playSfx,
+        onRoundWin: hostContext.onRoundWin,
+        onStopCommand: hostContext.onStopCommand,
+      });
+    },
+  };
+
+  if (gRoot && gRoot.Apps4KidsGameRegistry && typeof gRoot.Apps4KidsGameRegistry.register === "function") {
+    gRoot.Apps4KidsGameRegistry.register(plugin);
+  }
+
   return {
     id: id,
     VOICE_GRAMMAR: VOICE_GRAMMAR,
@@ -1152,5 +1252,6 @@
     formatEquationBanner: formatEquationBanner,
     buildRoundSummary: buildRoundSummary,
     createController: createController,
+    plugin: plugin,
   };
 });

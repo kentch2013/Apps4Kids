@@ -1073,6 +1073,100 @@
     };
   }
 
+  const gRoot = typeof globalThis !== "undefined" ? globalThis : typeof window !== "undefined" ? window : null;
+
+  let selectedSnakeMode = "numbers_1_5";
+  let selectedSnakeAvatar = "green";
+
+  function renderSnakeSetupOptions(isSelected, doc) {
+    const d = doc || (typeof document !== "undefined" ? document : null);
+    if (!d) return;
+    const card = d.getElementById("snakeSetupCard");
+    if (!card) return;
+    card.hidden = !isSelected;
+    if (!isSelected) return;
+
+    const modeList = d.getElementById("snakeModeList");
+    if (modeList) {
+      modeList.innerHTML = "";
+      for (const m of SEQUENCE_MODE_OPTIONS) {
+        const btn = d.createElement("button");
+        btn.type = "button";
+        btn.className = "chip" + (selectedSnakeMode === m.id ? " selected" : "");
+        btn.textContent = m.label;
+        btn.addEventListener("click", function () {
+          selectedSnakeMode = m.id;
+          renderSnakeSetupOptions(true, d);
+        });
+        modeList.appendChild(btn);
+      }
+    }
+
+    const avatarList = d.getElementById("snakeAvatarList");
+    if (avatarList) {
+      avatarList.innerHTML = "";
+      for (const av of AVATAR_OPTIONS) {
+        const btn = d.createElement("button");
+        btn.type = "button";
+        btn.className = "snake-avatar-btn" + (selectedSnakeAvatar === av.id ? " selected" : "");
+        btn.setAttribute("data-avatar-id", av.id);
+        btn.setAttribute("aria-pressed", selectedSnakeAvatar === av.id ? "true" : "false");
+        const swatch = d.createElement("span");
+        swatch.className = "snake-avatar-swatch avatar-" + av.id;
+        swatch.setAttribute("aria-hidden", "true");
+        const txt = d.createElement("span");
+        txt.textContent = av.label;
+        btn.appendChild(swatch);
+        btn.appendChild(txt);
+        btn.addEventListener("click", function () {
+          selectedSnakeAvatar = av.id;
+          renderSnakeSetupOptions(true, d);
+        });
+        avatarList.appendChild(btn);
+      }
+    }
+  }
+
+  const plugin = {
+    id: id,
+    boardId: "snakeBoard",
+    inputMode: "voice_only",
+    captureFrameSize: 2048,
+    focusedGrammarOnSkipCalib: true,
+    supportsPartialResults: true,
+    tickIntervalMs: 0,
+    renderSetupOptions: renderSnakeSetupOptions,
+    prepareSessionInput: function (sessionItems, sessionCfg) {
+      return {
+        items: sessionItems,
+        config: Object.assign({}, sessionCfg, {
+          snakeOptions: {
+            mode: selectedSnakeMode,
+            avatarId: selectedSnakeAvatar,
+          },
+        }),
+      };
+    },
+    createController: function (hostContext) {
+      return createController({
+        engineMod: gRoot && gRoot.Apps4KidsSequenceSnakeEngine,
+        voiceMod: gRoot && gRoot.Apps4KidsDirectionalVoice,
+        crittersMod: hostContext.crittersMod,
+        boardEl: hostContext.boardEl,
+        dryRunBarEl: hostContext.dryRunBarEl,
+        renderStars: hostContext.renderStars,
+        playSfx: hostContext.playSfx,
+        playPromptSequence: hostContext.playPromptSequence,
+        onRoundWin: hostContext.onRoundWin,
+        onStopCommand: hostContext.onStopCommand,
+      });
+    },
+  };
+
+  if (gRoot && gRoot.Apps4KidsGameRegistry && typeof gRoot.Apps4KidsGameRegistry.register === "function") {
+    gRoot.Apps4KidsGameRegistry.register(plugin);
+  }
+
   return {
     id: id,
     CELL_PX: CELL_PX,
@@ -1089,5 +1183,6 @@
     getWordCueSpec: getWordCueSpec,
     buildRoundSummary: buildRoundSummary,
     createController: createController,
+    plugin: plugin,
   };
 });

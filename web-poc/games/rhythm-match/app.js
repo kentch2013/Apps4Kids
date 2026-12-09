@@ -707,8 +707,97 @@
     };
   }
 
+  function renderRhythmSetupOptions(isSelected, doc) {
+    const d = doc || (typeof document !== "undefined" ? document : null);
+    if (!d) return;
+    const card = d.getElementById("rhythmSetupCard");
+    if (!card) return;
+    card.hidden = !isSelected;
+    if (!isSelected) return;
+    const apiKeyStore = root && root.Apps4KidsApiKeyStore;
+    const keyStatus = d.getElementById("rhythmKeyStatus");
+    if (keyStatus && apiKeyStore) {
+      keyStatus.textContent = apiKeyStore.hasApiKey()
+        ? "API key saved locally (Lyria RealTime live music ready)"
+        : "Offline click-track mode (no key saved)";
+    }
+    const sensInput = d.getElementById("rhythmSensitivityInput");
+    const sensValue = d.getElementById("rhythmSensitivityValue");
+    if (sensInput && apiKeyStore) {
+      const sens = apiKeyStore.getMicSensitivity();
+      sensInput.value = String(sens);
+      if (sensValue) {
+        sensValue.textContent = Math.round(sens * 100) + "%";
+      }
+    }
+  }
+
+  function initRhythmSetupUI(doc) {
+    const d = doc || (typeof document !== "undefined" ? document : null);
+    const apiKeyStore = root && root.Apps4KidsApiKeyStore;
+    if (!d || !apiKeyStore) return;
+    const saveBtn = d.getElementById("rhythmSaveKeyBtn");
+    const clearBtn = d.getElementById("rhythmClearKeyBtn");
+    const keyInput = d.getElementById("rhythmApiKeyInput");
+    const sensInput = d.getElementById("rhythmSensitivityInput");
+    const sensValue = d.getElementById("rhythmSensitivityValue");
+    if (saveBtn && keyInput) {
+      saveBtn.addEventListener("click", function () {
+        apiKeyStore.setApiKey(keyInput.value);
+        keyInput.value = "";
+        renderRhythmSetupOptions(true, d);
+      });
+    }
+    if (clearBtn) {
+      clearBtn.addEventListener("click", function () {
+        apiKeyStore.clearApiKey();
+        if (keyInput) keyInput.value = "";
+        renderRhythmSetupOptions(true, d);
+      });
+    }
+    if (sensInput) {
+      sensInput.addEventListener("input", function () {
+        const clamped = apiKeyStore.setMicSensitivity(parseFloat(sensInput.value));
+        if (sensValue) {
+          sensValue.textContent = Math.round(clamped * 100) + "%";
+        }
+      });
+    }
+  }
+
+  const plugin = {
+    id: GAME_ID,
+    boardId: "rhythmBoard",
+    inputMode: "mic_rhythm",
+    captureFrameSize: 4096,
+    focusedGrammarOnSkipCalib: false,
+    supportsPartialResults: false,
+    tickIntervalMs: 250,
+    initSetupUI: initRhythmSetupUI,
+    renderSetupOptions: renderRhythmSetupOptions,
+    createController: function (hostContext) {
+      return createController({
+        engineMod: root && root.Apps4KidsRhythmEngine,
+        apiKeyStoreMod: root && root.Apps4KidsApiKeyStore,
+        micRhythmMod: root && root.Apps4KidsMicRhythm,
+        lyriaRealtimeMod: root && root.Apps4KidsLyriaRealtime,
+        crittersMod: hostContext.crittersMod,
+        boardEl: hostContext.boardEl,
+        getAudioContext: hostContext.getAudioContext,
+        renderStars: hostContext.renderStars,
+        onRoundWin: hostContext.onRoundWin,
+        onStopCommand: hostContext.onStopCommand,
+      });
+    },
+  };
+
+  if (root && root.Apps4KidsGameRegistry && typeof root.Apps4KidsGameRegistry.register === "function") {
+    root.Apps4KidsGameRegistry.register(plugin);
+  }
+
   return {
     id: GAME_ID,
     createController: createController,
+    plugin: plugin,
   };
 });
