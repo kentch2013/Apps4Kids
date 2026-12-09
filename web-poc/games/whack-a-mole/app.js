@@ -1,6 +1,8 @@
 (function () {
   "use strict";
 
+  const VersionMod = window.Apps4KidsVersion;
+  const AudioEngineMod = window.Apps4KidsAudioEngine;
   const Launcher = window.Apps4KidsLauncher;
   const EngineMod = window.Apps4KidsWhackAMoleEngine;
   const Critters = window.Apps4KidsCritters;
@@ -120,20 +122,18 @@
   const CRITTER_SPRITE_PREFIX = "../assets/visuals/critters/";
   const PEEK_THEN_POP_MS = 460;
   const BOP_REACTION_MS = 820;
+  const audioEngine = AudioEngineMod.createAudioEngine();
   let audioCtx = null;
   let mediaStream = null;
   let captureNode = null;
   let silentGain = null;
   let reusableBuf16 = null;
-  let sfxBuffers = {};
   let recognizer = null;
   let voicePhase = "idle"; // idle | stageA | stageB | playing
   let stageAFrames = [];
   let stageAStart = 0;
   let vadThreshold = 0.02;
   let stageBSession = null;
-  let activeAudioEl = null;
-  let activeAudioFinish = null;
   let sessionToken = 0;
   let promptMicGated = false;
 
@@ -143,10 +143,13 @@
     });
   }
 
-  const APP_VERSION = "0.1.0";
-  const SW_CACHE_NAME = "apps4kids-webpoc-v28";
+  const APP_VERSION = (VersionMod && VersionMod.APP_VERSION) || "0.1.0";
+  const SW_CACHE_NAME = (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v29";
 
   function formatVersionBadge(appVersion, cacheName) {
+    if (VersionMod && typeof VersionMod.formatVersionBadge === "function") {
+      return VersionMod.formatVersionBadge(appVersion, cacheName);
+    }
     const match = String(cacheName || "").match(/-(v\d+)$/);
     const swTag = match ? match[1] : String(cacheName || "sw");
     return "v" + appVersion + " \u00b7 SW " + swTag;
@@ -154,6 +157,8 @@
   const REQUIRED_SHELL_URLS = [
     "./index.html",
     "./styles.css",
+    "./core/version.js",
+    "./core/audio/audio-engine.js",
     "./launcher.js",
     "./shared/critters.js",
     "./shared/concept-key.js",
@@ -297,118 +302,38 @@
   }
 
   async function predecodeSfxBuffers() {
-    sfxBuffers = {};
-    if (!audioCtx || typeof audioCtx.decodeAudioData !== "function") return;
-    if (!assetsManifest || !assetsManifest.sfx) return;
-
-    const entries = Object.keys(assetsManifest.sfx);
-    await Promise.all(
-      entries.map(async function (key) {
-        const meta = assetsManifest.sfx[key];
-        if (!meta || !meta.path) return;
-        try {
-          const res = await fetch("../" + meta.path);
-          if (!res.ok) return;
-          const arrayBuf = await res.arrayBuffer();
-          const decoded = await audioCtx.decodeAudioData(arrayBuf.slice(0));
-          sfxBuffers[key] = decoded;
-        } catch (_err) {
-          // Graceful fallback to HTMLAudioElement in playSfx
-        }
-      })
-    );
+    return audioEngine.predecodeSfx(assetsManifest);
   }
 
   function playAudioRel(relPath) {
-    return new Promise(function (resolve) {
-      if (!relPath) {
-        resolve();
-        return;
-      }
-      if (activeAudioFinish) {
-        const prevFinish = activeAudioFinish;
-        activeAudioFinish = null;
-        prevFinish();
-      }
-      const audio = new Audio("../" + relPath);
-      activeAudioEl = audio;
-      let done = false;
-      function finish() {
-        if (done) return;
-        done = true;
-        if (activeAudioEl === audio) {
-          activeAudioEl = null;
-          activeAudioFinish = null;
-        }
-        resolve();
-      }
-      activeAudioFinish = finish;
-      audio.addEventListener("ended", finish, { once: true });
-      audio.addEventListener("error", finish, { once: true });
-      const p = audio.play();
-      if (p && typeof p.catch === "function") {
-        p.catch(finish);
-      }
-    });
+    return audioEngine.playAudioRel(relPath);
   }
 
   function playSfx(key) {
-    if (audioCtx && sfxBuffers[key]) {
-      try {
-        const src = audioCtx.createBufferSource();
-        src.buffer = sfxBuffers[key];
-        src.connect(audioCtx.destination);
-        src.start(0);
-        return;
-      } catch (_err) {
-        // Fallback below
-      }
-    }
-    if (!assetsManifest || !assetsManifest.sfx || !assetsManifest.sfx[key]) return;
-    const audio = new Audio("../" + assetsManifest.sfx[key].path);
-    const p = audio.play();
-    if (p && typeof p.catch === "function") {
-      p.catch(function () {});
-    }
+    return audioEngine.playSfx(key, assetsManifest);
   }
 
   async function playPromptSequence(audioSequence) {
-    if (!Array.isArray(audioSequence) || audioSequence.length === 0) return;
     const myToken = sessionToken;
-    promptMicGated = true;
-    renderBoard();
-    for (const token of audioSequence) {
-      if (myToken !== sessionToken || voicePhase !== "playing") return;
-      if (token.startsWith("prompt:")) {
-        const key = token.slice("prompt:".length);
-        const entry = assetsManifest && assetsManifest.prompts && assetsManifest.prompts[key];
-        if (entry) await playAudioRel(entry.path);
-      } else if (token.startsWith("item:")) {
-        const id = token.slice("item:".length);
-        const entry = assetsManifest && assetsManifest.items && assetsManifest.items[id];
-        if (entry) await playAudioRel(entry.audio);
-      }
-    }
-    if (myToken !== sessionToken || voicePhase !== "playing") return;
-    promptMicGated = false;
-    renderBoard();
+    await audioEngine.playSequence(audioSequence, assetsManifest, {
+      isCancelled: function () {
+        return myToken !== sessionToken || voicePhase !== "playing";
+      },
+      onGateChange: function (gated) {
+        promptMicGated = gated;
+        renderBoard();
+      },
+    });
   }
 
   async function playHintSequence(audioSequence) {
     const myToken = sessionToken;
-    for (const token of audioSequence) {
-      if (myToken !== sessionToken || voicePhase !== "playing") return;
-      if (token.startsWith("prompt:")) {
-        const key = token.slice("prompt:".length);
-        const entry = assetsManifest && assetsManifest.prompts && assetsManifest.prompts[key];
-        if (entry) await playAudioRel(entry.path);
-      } else if (token.startsWith("item:")) {
-        const id = token.slice("item:".length);
-        const entry = assetsManifest && assetsManifest.items && assetsManifest.items[id];
-        if (entry) await playAudioRel(entry.audio);
-      }
-    }
-    if (myToken !== sessionToken || voicePhase !== "playing") return;
+    const completed = await audioEngine.playSequence(audioSequence, assetsManifest, {
+      isCancelled: function () {
+        return myToken !== sessionToken || voicePhase !== "playing";
+      },
+    });
+    if (!completed || myToken !== sessionToken || voicePhase !== "playing") return;
     if (engine && typeof engine.finishHintPlayback === "function") {
       engine.finishHintPlayback(Date.now());
       renderBoard();
@@ -789,7 +714,7 @@
       crittersMod: Critters,
       boardEl: els.rhythmBoard,
       getAudioContext: function () {
-        return audioCtx;
+        return audioEngine.getContext() || audioCtx;
       },
       renderStars: function (filled, total) {
         renderStars(els.starBar, filled, total);
@@ -1371,15 +1296,6 @@
       clearInterval(tickTimer);
       tickTimer = null;
     }
-    if (activeAudioEl) {
-      activeAudioEl.pause();
-      activeAudioEl = null;
-    }
-    if (activeAudioFinish) {
-      const finishFn = activeAudioFinish;
-      activeAudioFinish = null;
-      finishFn();
-    }
     if (captureNode) {
       captureNode.disconnect();
       captureNode = null;
@@ -1389,17 +1305,14 @@
       silentGain = null;
     }
     reusableBuf16 = null;
-    sfxBuffers = {};
     if (mediaStream) {
       mediaStream.getTracks().forEach(function (t) {
         t.stop();
       });
       mediaStream = null;
     }
-    if (audioCtx) {
-      audioCtx.close();
-      audioCtx = null;
-    }
+    audioEngine.close();
+    audioCtx = null;
     if (recognizer) {
       recognizer.terminate();
       recognizer = null;
@@ -1584,16 +1497,15 @@
     // Bypass Vosk STT & host getUserMedia for Rhythm Match so mic clap detector owns the mic cleanly.
     if (sessionCfg.gameId === "rhythm-match") {
       try {
-        const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
-        if (AudioContextCtor) {
-          audioCtx = new AudioContextCtor();
-          if (audioCtx.state === "suspended") {
-            await audioCtx.resume();
-          }
-          if (myToken !== sessionToken) return;
-          await predecodeSfxBuffers();
+        audioCtx = await audioEngine.ensureContext();
+        if (myToken !== sessionToken) {
+          audioEngine.close();
+          audioCtx = null;
+          return;
         }
+        await predecodeSfxBuffers();
       } catch (_err) {
+        audioEngine.close();
         audioCtx = null;
       }
       if (myToken !== sessionToken) return;
@@ -1606,26 +1518,18 @@
         ? engine.getGrammar()
         : Array.from(new Set(engine.getGrammar().concat(Cal.STAGE_B_WORDS)));
 
-    let localCtx = null;
     let localStream = null;
     try {
-      const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
-      localCtx = new AudioContextCtor();
-      audioCtx = localCtx;
-      if (localCtx.state === "suspended") {
-        await localCtx.resume();
-      }
+      audioCtx = await audioEngine.ensureContext();
       if (myToken !== sessionToken) {
-        try {
-          localCtx.close();
-        } catch (_e) {}
+        audioEngine.close();
+        audioCtx = null;
         return;
       }
       await predecodeSfxBuffers();
       if (myToken !== sessionToken) {
-        try {
-          localCtx.close();
-        } catch (_e) {}
+        audioEngine.close();
+        audioCtx = null;
         return;
       }
       localStream = await navigator.mediaDevices.getUserMedia({
@@ -1640,9 +1544,8 @@
         localStream.getTracks().forEach(function (t) {
           t.stop();
         });
-        try {
-          localCtx.close();
-        } catch (_e) {}
+        audioEngine.close();
+        audioCtx = null;
         return;
       }
       mediaStream = localStream;
@@ -1652,11 +1555,7 @@
           t.stop();
         });
       }
-      if (audioCtx) {
-        try {
-          audioCtx.close();
-        } catch (_closeErr) {}
-      }
+      audioEngine.close();
       audioCtx = null;
       mediaStream = null;
     }

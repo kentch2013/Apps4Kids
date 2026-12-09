@@ -79,15 +79,27 @@
       return CRITTER_SPRITE_PREFIX + DEFAULT_CRITTER_SPECIES + "_" + m + ".webp";
     }
 
+    function resumeIfSuspended(ctx) {
+      if (ctx && ctx.state === "suspended" && typeof ctx.resume === "function") {
+        try {
+          const p = ctx.resume();
+          if (p && typeof p.catch === "function") {
+            p.catch(function () {});
+          }
+        } catch (_err) {}
+      }
+      return ctx;
+    }
+
     function ensureAudioContext() {
       const sharedCtx = getAudioContext();
-      if (sharedCtx) return sharedCtx;
-      if (localAudioCtx) return localAudioCtx;
+      if (sharedCtx) return resumeIfSuspended(sharedCtx);
+      if (localAudioCtx) return resumeIfSuspended(localAudioCtx);
       const AudioCtxCtor = root && (root.AudioContext || root.webkitAudioContext);
       if (!AudioCtxCtor) return null;
       try {
         localAudioCtx = new AudioCtxCtor();
-        return localAudioCtx;
+        return resumeIfSuspended(localAudioCtx);
       } catch (_err) {
         return null;
       }

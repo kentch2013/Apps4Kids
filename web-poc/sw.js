@@ -1,13 +1,15 @@
 "use strict";
 
 const CACHE_PREFIX = "apps4kids-webpoc-";
-const CACHE_NAME = "apps4kids-webpoc-v28";
+const CACHE_NAME = "apps4kids-webpoc-v29";
 const MANIFEST_URL = "../assets/manifest.json";
 const PRECACHE_ASSETS = [
   "./index.html",
   "./styles.css",
   "./manifest.webmanifest",
   "./games.manifest.json",
+  "./core/version.js",
+  "./core/audio/audio-engine.js",
   "./launcher.js",
   "./shared/voice-matcher.js",
   "./shared/critters.js",
