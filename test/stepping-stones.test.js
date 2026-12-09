@@ -423,10 +423,10 @@ assert.strictEqual(/\bwindow\./.test(engineSrc), false, "engine.js must not refe
   assert.ok(html.includes("./games/stepping-stones/engine.js"));
   assert.ok(html.includes("./games/stepping-stones/app.js"));
 
-  const css = fs.readFileSync(path.join(WEB_POC_DIR, "styles.css"), "utf8");
+  const css = fs.readFileSync(path.join(WEB_POC_DIR, "games", "stepping-stones", "styles.css"), "utf8");
   assert.ok(css.includes(".trail-board"));
-  assert.ok(css.includes(".trail-progress"), "styles.css must define compact .trail-progress bar");
-  assert.ok(css.includes(".trail-mascot"), "styles.css must define shared critter .trail-mascot styling");
+  assert.ok(css.includes(".trail-progress"), "stepping-stones/styles.css must define compact .trail-progress bar");
+  assert.ok(css.includes(".trail-mascot"), "stepping-stones/styles.css must define shared critter .trail-mascot styling");
   assert.ok(css.includes(".trail-row"));
   assert.ok(css.includes(".trail-stone"));
 

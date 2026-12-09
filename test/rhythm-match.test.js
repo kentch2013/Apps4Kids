@@ -276,9 +276,13 @@ test("6. Manifest, index.html, sw.js (dynamic SW without config.local.js + offli
     "./shared/lyria-realtime.js",
     "./games/rhythm-match/engine.js",
     "./games/rhythm-match/app.js",
+    "./games/rhythm-match/styles.css",
   ]) {
     assert.ok(swMod.PRECACHE_ASSETS.includes(asset), `sw.js must precache ${asset}`);
   }
+  const rhythmCss = fs.readFileSync(path.join(WEB_POC_DIR, "games", "rhythm-match", "styles.css"), "utf8");
+  assert.ok(rhythmCss.includes(".rhythm-board"), "rhythm-match/styles.css must define .rhythm-board");
+  assert.ok(rhythmCss.includes(".rhythm-status-banner[hidden]"), "rhythm-match/styles.css must guard .rhythm-status-banner[hidden]");
   assert.strictEqual(
     swMod.PRECACHE_ASSETS.includes("./config.local.js"),
     false,

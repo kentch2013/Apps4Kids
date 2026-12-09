@@ -199,20 +199,20 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
 
   // 7. CSS [hidden] attribute enforcement over dry-run simulator bars (.sim-bar / .dry-run)
   {
-    const webPocCss = fs.readFileSync(path.join(WEB_POC_DIR, "styles.css"), "utf8");
+    const webPocCss = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell.css"), "utf8");
     const spikeCss = fs.readFileSync(path.join(SPIKE_DIR, "styles.css"), "utf8");
 
     assert.ok(
       /\[hidden\][^{]*\{[^}]*display\s*:\s*none\s*!important\s*;/s.test(webPocCss),
-      "web-poc/styles.css must enforce [hidden] { display: none !important; }"
+      "web-poc/core/shell.css must enforce [hidden] { display: none !important; }"
     );
     assert.ok(
       /\.sim-bar:not\(\[hidden\]\)\s*\{[^}]*display\s*:\s*flex\s*;/s.test(webPocCss),
-      "web-poc/styles.css must scope .sim-bar flex display with :not([hidden])"
+      "web-poc/core/shell.css must scope .sim-bar flex display with :not([hidden])"
     );
     assert.ok(
       !/(^|\n)\s*\.sim-bar\s*\{/m.test(webPocCss),
-      "web-poc/styles.css must not define an unscoped .sim-bar rule that overrides [hidden]"
+      "web-poc/core/shell.css must not define an unscoped .sim-bar rule that overrides [hidden]"
     );
 
     assert.ok(
@@ -229,7 +229,7 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
     );
 
     for (const [rel, css] of [
-      ["web-poc/styles.css", webPocCss],
+      ["web-poc/core/shell.css", webPocCss],
       ["web-poc/spike-voice/styles.css", spikeCss],
     ]) {
       const externalUrlMatch = css.match(/https?:\/\/[^\s"'`<>)]+/i);

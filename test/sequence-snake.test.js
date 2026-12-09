@@ -367,11 +367,11 @@ test("11. Launcher registers sequence-snake with setup controls, #snakeBoard, an
   const hostIdx = html.indexOf("./core/shell/host.js");
   assert.ok(engIdx > 0 && voiceIdx > engIdx && appIdx > voiceIdx && hostIdx > appIdx, "Script load order must load sequence-snake shared modules and plugin before host app.js");
 
-  const css = fs.readFileSync(path.join(ROOT, "web-poc/styles.css"), "utf8");
-  assert.ok(/\.snake-setup-card\[hidden\]\s*\{[^}]*display\s*:\s*none/s.test(css), "styles.css must hide .snake-setup-card[hidden]");
-  assert.ok(/\.snake-board\[hidden\]\s*\{[^}]*display\s*:\s*none/s.test(css), "styles.css must hide .snake-board[hidden]");
-  assert.ok(/\.snake-hint-banner\[hidden\]\s*\{[^}]*display\s*:\s*none/s.test(css), "styles.css must hide .snake-hint-banner[hidden]");
-  assert.ok(/\.snake-avatar-btn\s*\{[^}]*min-height\s*:\s*44px/s.test(css), "styles.css .snake-avatar-btn must enforce >= 44px touch target");
+  const css = fs.readFileSync(path.join(ROOT, "web-poc/games/sequence-snake/styles.css"), "utf8");
+  assert.ok(/\.snake-setup-card\[hidden\]\s*\{[^}]*display\s*:\s*none/s.test(css), "sequence-snake/styles.css must hide .snake-setup-card[hidden]");
+  assert.ok(/\.snake-board\[hidden\]\s*\{[^}]*display\s*:\s*none/s.test(css), "sequence-snake/styles.css must hide .snake-board[hidden]");
+  assert.ok(/\.snake-hint-banner\[hidden\]\s*\{[^}]*display\s*:\s*none/s.test(css), "sequence-snake/styles.css must hide .snake-hint-banner[hidden]");
+  assert.ok(/\.snake-avatar-btn\s*\{[^}]*min-height\s*:\s*44px/s.test(css), "sequence-snake/styles.css .snake-avatar-btn must enforce >= 44px touch target");
 });
 
 // 12. Swappable Plugin Contract, 7 Selectable Avatars & Strictly Voice-Only Controls

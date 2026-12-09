@@ -1,11 +1,17 @@
 "use strict";
 
 const CACHE_PREFIX = "apps4kids-webpoc-";
-const CACHE_NAME = "apps4kids-webpoc-v31";
+const CACHE_NAME = "apps4kids-webpoc-v32";
 const MANIFEST_URL = "../assets/manifest.json";
 const PRECACHE_ASSETS = [
   "./index.html",
-  "./styles.css",
+  "./core/shell.css",
+  "./games/whack-a-mole/styles.css",
+  "./games/stepping-stones/styles.css",
+  "./games/memory-match/styles.css",
+  "./games/fact-bubble-shooter/styles.css",
+  "./games/sequence-snake/styles.css",
+  "./games/rhythm-match/styles.css",
   "./manifest.webmanifest",
   "./games.manifest.json",
   "./core/version.js",
