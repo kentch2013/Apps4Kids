@@ -521,11 +521,11 @@ test("15. Service Worker precaches Fact Bubbles modules and keeps SW cache in lo
   assert.ok(swMod.PRECACHE_ASSETS.includes("./games/fact-bubble-shooter/app.js"));
 
   const hostApp = fs.readFileSync(path.join(ROOT, "web-poc/core/shell/host.js"), "utf8");
-  const offlineCacheSrc = fs.readFileSync(path.join(ROOT, "web-poc/core/shell/offline-cache.js"), "utf8");
+  const offlineCacheMod = require(path.join(ROOT, "web-poc/core/shell/offline-cache.js"));
   assert.ok(hostApp.includes("Apps4KidsVersion"));
-  assert.ok(offlineCacheSrc.includes("./shared/hex-bubble-engine.js"));
-  assert.ok(offlineCacheSrc.includes("./shared/fact-family-rules.js"));
-  assert.ok(offlineCacheSrc.includes("./games/fact-bubble-shooter/app.js"));
+  assert.ok(offlineCacheMod.REQUIRED_SHELL_URLS.includes("./shared/hex-bubble-engine.js"));
+  assert.ok(offlineCacheMod.REQUIRED_SHELL_URLS.includes("./shared/fact-family-rules.js"));
+  assert.ok(offlineCacheMod.REQUIRED_SHELL_URLS.includes("./games/fact-bubble-shooter/app.js"));
 });
 
 // 16. Floating Equation Banner, Pop/Cascade Animations & End-of-Round Summaries

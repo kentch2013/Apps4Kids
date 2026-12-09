@@ -301,10 +301,10 @@ test("6. Manifest, index.html, sw.js (dynamic SW without config.local.js + offli
   assert.ok(swSrc.includes("createOfflineConfigLocalResponse()"), "sw.js fetch handler must return createOfflineConfigLocalResponse() on offline config.local.js failure");
 
   const hostSrc = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell", "host.js"), "utf8");
-  const offlineCacheSrc = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell", "offline-cache.js"), "utf8");
+  const offlineCacheMod = require(path.join(WEB_POC_DIR, "core", "shell", "offline-cache.js"));
   const rhythmPluginSrc = fs.readFileSync(path.join(WEB_POC_DIR, "games", "rhythm-match", "app.js"), "utf8");
   assert.ok(hostSrc.includes("Apps4KidsVersion"), "core/shell/host.js must consume Apps4KidsVersion");
-  assert.ok(offlineCacheSrc.includes("./shared/lyria-realtime.js"), "core/shell/offline-cache.js must list ./shared/lyria-realtime.js in REQUIRED_SHELL_URLS");
+  assert.ok(offlineCacheMod.REQUIRED_SHELL_URLS.includes("./shared/lyria-realtime.js"), "core/shell/offline-cache.js must include ./shared/lyria-realtime.js in REQUIRED_SHELL_URLS");
   assert.ok(hostSrc.includes('plugin.inputMode === "mic_rhythm"') && rhythmPluginSrc.includes('inputMode: "mic_rhythm"'), "core/shell/host.js must route and bypass Vosk for mic_rhythm plugins");
   assert.ok(hostSrc.includes("hideAllGameBoards(null)"), "core/shell/host.js teardownSession must hide all game boards including #rhythmBoard");
 });

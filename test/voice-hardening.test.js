@@ -76,8 +76,8 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
   const spikeSw = fs.readFileSync(path.join(SPIKE_DIR, "sw.js"), "utf8");
   assert.ok(spikeSw.includes("./pcm-worklet.js"), "spike-voice/sw.js must precache pcm-worklet.js");
 
-  const pocSw = fs.readFileSync(path.join(WEB_POC_DIR, "sw.js"), "utf8");
-  assert.ok(pocSw.includes("./spike-voice/pcm-worklet.js"), "web-poc/sw.js must precache pcm-worklet.js");
+  const pocSwMod4 = require(path.join(WEB_POC_DIR, "sw.js"));
+  assert.ok(pocSwMod4.PRECACHE_ASSETS.includes("./spike-voice/pcm-worklet.js"), "web-poc/sw.js must precache pcm-worklet.js");
 
   const runtimeFiles = [
     "web-poc/spike-voice/pcm-worklet.js",

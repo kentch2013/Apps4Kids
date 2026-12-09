@@ -1,62 +1,22 @@
 "use strict";
 
+if (typeof importScripts === "function") {
+  importScripts("./precache-manifest.js");
+}
+
+const PRECACHE_MANIFEST =
+  typeof module === "object" && module.exports && typeof require === "function"
+    ? require("./precache-manifest.js")
+    : typeof self !== "undefined" && self.Apps4KidsPrecacheManifest
+      ? self.Apps4KidsPrecacheManifest
+      : { PRECACHE_ASSETS: (typeof self !== "undefined" && self.APPS4KIDS_PRECACHE_ASSETS) || [] };
+
 const CACHE_PREFIX = "apps4kids-webpoc-";
-const CACHE_NAME = "apps4kids-webpoc-v32";
+const CACHE_NAME = "apps4kids-webpoc-v33";
 const MANIFEST_URL = "../assets/manifest.json";
-const PRECACHE_ASSETS = [
-  "./index.html",
-  "./core/shell.css",
-  "./games/whack-a-mole/styles.css",
-  "./games/stepping-stones/styles.css",
-  "./games/memory-match/styles.css",
-  "./games/fact-bubble-shooter/styles.css",
-  "./games/sequence-snake/styles.css",
-  "./games/rhythm-match/styles.css",
-  "./manifest.webmanifest",
-  "./games.manifest.json",
-  "./core/version.js",
-  "./core/audio/audio-engine.js",
-  "./core/voice/voice-controller.js",
-  "./core/shell/registry.js",
-  "./core/shell/offline-cache.js",
-  "./core/shell/host.js",
-  "./launcher.js",
-  "./shared/voice-matcher.js",
-  "./shared/critters.js",
-  "./shared/concept-key.js",
-  "./shared/coordinate-grid.js",
-  "./shared/hex-bubble-engine.js",
-  "./shared/fact-family-rules.js",
-  "./shared/sequence-snake-engine.js",
-  "./shared/directional-voice.js",
-  "./shared/api-key-store.js",
-  "./shared/mic-rhythm.js",
-  "./shared/lyria-realtime.js",
-  "./spike-voice/index.html",
-  "./spike-voice/styles.css",
-  "./spike-voice/manifest.webmanifest",
-  "./spike-voice/calibration.js",
-  "./spike-voice/resampler.js",
-  "./spike-voice/vocab-matcher.js",
-  "./spike-voice/vosk-adapter.js",
-  "./spike-voice/pcm-worklet.js",
-  "./spike-voice/app.js",
-  "./games/whack-a-mole/engine.js",
-  "./games/whack-a-mole/critters.js",
-  "./games/whack-a-mole/app.js",
-  "./games/stepping-stones/engine.js",
-  "./games/stepping-stones/app.js",
-  "./games/memory-match/engine.js",
-  "./games/memory-match/app.js",
-  "./games/fact-bubble-shooter/app.js",
-  "./games/sequence-snake/app.js",
-  "./games/rhythm-match/engine.js",
-  "./games/rhythm-match/app.js",
-  "../assets/manifest.json",
-  "../preschool-curriculum/core/02_numbers_quantities.json",
-  "../preschool-curriculum/core/04_shapes_spatial.json",
-  "../preschool-curriculum/core/05_colors_measurement.json",
-];
+const PRECACHE_ASSETS = Array.isArray(PRECACHE_MANIFEST.PRECACHE_ASSETS)
+  ? PRECACHE_MANIFEST.PRECACHE_ASSETS
+  : [];
 const OPTIONAL_VOSK_ASSETS = [
   "./spike-voice/vendor/vosk/vosk.js",
   "./spike-voice/vendor/vosk/vosk-model-small-en-us-0.15.tar.gz",

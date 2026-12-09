@@ -11,45 +11,14 @@
     (root && root.Apps4KidsVersion) ||
     (typeof require === "function" ? require("../version.js") : null);
 
-  const REQUIRED_SHELL_URLS = [
-    "./index.html",
-    "./core/shell.css",
-    "./games/whack-a-mole/styles.css",
-    "./games/stepping-stones/styles.css",
-    "./games/memory-match/styles.css",
-    "./games/fact-bubble-shooter/styles.css",
-    "./games/sequence-snake/styles.css",
-    "./games/rhythm-match/styles.css",
-    "./core/version.js",
-    "./core/audio/audio-engine.js",
-    "./core/voice/voice-controller.js",
-    "./core/shell/registry.js",
-    "./core/shell/offline-cache.js",
-    "./core/shell/host.js",
-    "./launcher.js",
-    "./shared/critters.js",
-    "./shared/concept-key.js",
-    "./shared/coordinate-grid.js",
-    "./shared/hex-bubble-engine.js",
-    "./shared/fact-family-rules.js",
-    "./shared/sequence-snake-engine.js",
-    "./shared/directional-voice.js",
-    "./shared/api-key-store.js",
-    "./shared/mic-rhythm.js",
-    "./shared/lyria-realtime.js",
-    "./games/whack-a-mole/engine.js",
-    "./games/whack-a-mole/critters.js",
-    "./games/whack-a-mole/app.js",
-    "./games/stepping-stones/engine.js",
-    "./games/stepping-stones/app.js",
-    "./games/memory-match/engine.js",
-    "./games/memory-match/app.js",
-    "./games/fact-bubble-shooter/app.js",
-    "./games/sequence-snake/app.js",
-    "./games/rhythm-match/engine.js",
-    "./games/rhythm-match/app.js",
-    "./spike-voice/index.html",
-  ];
+  const PrecacheManifestMod =
+    (root && root.Apps4KidsPrecacheManifest) ||
+    (typeof require === "function" ? require("../../precache-manifest.js") : null);
+
+  const REQUIRED_SHELL_URLS =
+    PrecacheManifestMod && Array.isArray(PrecacheManifestMod.REQUIRED_SHELL_URLS)
+      ? PrecacheManifestMod.REQUIRED_SHELL_URLS
+      : [];
 
   const OPTIONAL_VOSK_URLS = [
     "./spike-voice/vendor/vosk/vosk.js",
@@ -117,7 +86,7 @@
       return { shellReady: false, voskCached: false };
     }
     const cacheName =
-      opts.cacheName || (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v32";
+      opts.cacheName || (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v33";
     const baseHref = opts.baseHref;
     const requiredShell = opts.requiredShellUrls || REQUIRED_SHELL_URLS;
     const optionalVosk = opts.optionalVoskUrls || OPTIONAL_VOSK_URLS;
