@@ -123,7 +123,9 @@
     let active = false;
     let rafId = null;
     let stream = null;
+    let ownsStream = false;
     let audioCtx = null;
+    let ownsAudioCtx = false;
     let sourceNode = null;
     let analyserNode = null;
     let freqData = null;
@@ -172,29 +174,43 @@
       }
     }
 
-    async function start() {
+    async function start(startOptions) {
       if (active) return { started: true };
+      const sOpts = startOptions || {};
+      const externalCtx = sOpts.audioCtx || null;
+      const externalStream = sOpts.mediaStream || null;
       const nav = root && root.navigator;
       const AudioCtxCtor = root && (root.AudioContext || root.webkitAudioContext);
-      if (
-        !nav ||
-        !nav.mediaDevices ||
-        typeof nav.mediaDevices.getUserMedia !== "function" ||
-        !AudioCtxCtor
-      ) {
+      const canAcquireMic =
+        Boolean(externalStream) ||
+        Boolean(nav && nav.mediaDevices && typeof nav.mediaDevices.getUserMedia === "function");
+      const canCreateCtx = Boolean(externalCtx) || Boolean(AudioCtxCtor);
+      if (!canAcquireMic || !canCreateCtx) {
         onError(new Error("Microphone unavailable in this environment"));
         return { started: false, reason: "unavailable" };
       }
 
       try {
-        stream = await nav.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: false,
-            autoGainControl: false,
-          },
-        });
-        audioCtx = new AudioCtxCtor();
+        if (externalStream) {
+          stream = externalStream;
+          ownsStream = false;
+        } else {
+          stream = await nav.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: false,
+              autoGainControl: false,
+            },
+          });
+          ownsStream = true;
+        }
+        if (externalCtx) {
+          audioCtx = externalCtx;
+          ownsAudioCtx = false;
+        } else {
+          audioCtx = new AudioCtxCtor();
+          ownsAudioCtx = true;
+        }
         if (audioCtx.state === "suspended" && typeof audioCtx.resume === "function") {
           await audioCtx.resume();
         }
@@ -236,18 +252,24 @@
         analyserNode = null;
       }
       if (stream) {
-        try {
-          stream.getTracks().forEach(function (track) {
-            track.stop();
-          });
-        } catch (_e) {}
+        if (ownsStream) {
+          try {
+            stream.getTracks().forEach(function (track) {
+              track.stop();
+            });
+          } catch (_e) {}
+        }
         stream = null;
+        ownsStream = false;
       }
       if (audioCtx) {
-        try {
-          audioCtx.close();
-        } catch (_e) {}
+        if (ownsAudioCtx) {
+          try {
+            audioCtx.close();
+          } catch (_e) {}
+        }
         audioCtx = null;
+        ownsAudioCtx = false;
       }
       freqData = null;
     }

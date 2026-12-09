@@ -481,6 +481,7 @@ test("14. Vosk adapter supports onPartialResult, host uses 2048 frameSize for sn
   const hostSrc = fs.readFileSync(path.join(ROOT, "web-poc/games/whack-a-mole/app.js"), "utf8");
   assert.ok(hostSrc.includes("handlePartialRecognizedPayload"), "whack-a-mole/app.js must wire onPartialResult handler");
   assert.ok(hostSrc.includes("isSequenceSnakeActive() ? 2048 : 4096"), "whack-a-mole/app.js must use 2048-sample low-latency capture chunks for Sequence Snake");
+  assert.ok(hostSrc.includes("Apps4KidsVoiceController"), "whack-a-mole/app.js must delegate voice capture to Apps4KidsVoiceController");
   assert.ok(hostSrc.includes("Apps4KidsVersion"), "whack-a-mole/app.js must consume Apps4KidsVersion");
 
   const swMod = require(path.join(ROOT, "web-poc/sw.js"));

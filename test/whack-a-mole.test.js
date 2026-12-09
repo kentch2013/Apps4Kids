@@ -465,18 +465,19 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
 {
   const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
 
-  // 11a. Continuous waveform forwarding during stageB and playing (no frameStats.rms >= vadThreshold cutoff; gated on idle and promptMicGated)
+  // 11a. Continuous waveform forwarding during stageB and playing in core/voice/voice-controller.js (no frameStats.rms >= vadThreshold cutoff; gated on idle and prompt mic-gate)
+  const voiceControllerSrc = fs.readFileSync(path.join(WEB_POC_DIR, "core", "voice", "voice-controller.js"), "utf8");
   assert.ok(
-    !whackApp.includes("frameStats.rms >= vadThreshold"),
-    "processAudioFrame must not gate recognizer.acceptWaveform on frameStats.rms >= vadThreshold (cuts off Vosk trailing silence)"
+    !voiceControllerSrc.includes("frameStats.rms >= vadThreshold"),
+    "core/voice/voice-controller.js processAudioFrame must not gate recognizer.acceptWaveform on frameStats.rms >= vadThreshold (cuts off Vosk trailing silence)"
   );
   assert.ok(
-    whackApp.includes('(voicePhase === "stageB" || voicePhase === "playing")'),
-    "processAudioFrame must forward waveforms only during active stageB or playing voicePhase (stopping on idle/#screenWin)"
+    voiceControllerSrc.includes('(voicePhase === "stageB" || voicePhase === "playing")'),
+    "core/voice/voice-controller.js processAudioFrame must forward waveforms only during active stageB or playing voicePhase (stopping on idle/#screenWin)"
   );
   assert.ok(
-    whackApp.includes("!promptMicGated"),
-    "processAudioFrame and handleRecognizedPayload must gate microphone input while promptMicGated is true"
+    voiceControllerSrc.includes("!gated") && whackApp.includes("voiceController.isGated()"),
+    "voice-controller.js and whack-a-mole/app.js must gate microphone input while prompt mic-gate is active"
   );
 
   // 11b. Monotonic sessionToken cancellation guard across startCalibration, playHintSequence, and beginGameplay
