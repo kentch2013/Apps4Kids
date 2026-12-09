@@ -64,11 +64,11 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
   assert.ok(spikeApp.includes("isQuietWindowFalsePositive"), "spike-voice/app.js must use isQuietWindowFalsePositive");
   assert.ok(spikeApp.includes("reusableBuf16"), "spike-voice/app.js must reuse 16 kHz AudioBuffer");
 
-  const whackApp = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
+  const voiceControllerSrc = fs.readFileSync(path.join(WEB_POC_DIR, "core", "voice", "voice-controller.js"), "utf8");
   const audioEngineSrc = fs.readFileSync(path.join(WEB_POC_DIR, "core", "audio", "audio-engine.js"), "utf8");
-  assert.ok(whackApp.includes("AudioWorkletNode"), "whack-a-mole/app.js must use AudioWorkletNode");
+  assert.ok(voiceControllerSrc.includes("AudioWorkletNode"), "core/voice/voice-controller.js must use AudioWorkletNode");
   assert.ok(audioEngineSrc.includes("decodeAudioData"), "core/audio/audio-engine.js must pre-decode SFX into AudioBuffer");
-  assert.ok(whackApp.includes("reusableBuf16"), "whack-a-mole/app.js must reuse 16 kHz AudioBuffer");
+  assert.ok(voiceControllerSrc.includes("reusableBuf16"), "core/voice/voice-controller.js must reuse 16 kHz AudioBuffer");
 
   const voskAdapter = fs.readFileSync(path.join(SPIKE_DIR, "vosk-adapter.js"), "utf8");
   assert.ok(voskAdapter.includes("tryLoadLocalVoskScript"), "vosk-adapter.js must auto-load local vendor/vosk/vosk.js when staged");
@@ -85,6 +85,7 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
     "web-poc/spike-voice/vosk-adapter.js",
     "web-poc/spike-voice/app.js",
     "web-poc/spike-voice/sw.js",
+    "web-poc/core/voice/voice-controller.js",
     "web-poc/games/whack-a-mole/app.js",
     "web-poc/sw.js",
   ];
