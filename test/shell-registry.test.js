@@ -382,7 +382,117 @@ async function main() {
     assert.deepStrictEqual(fullRes, { shellReady: true, voskCached: true });
   });
 
-  console.log("ALL 5 SHELL REGISTRY TESTS PASSED.");
+  // 6. Mic-denied fallback forces dry-run mode while preserving AudioContext until teardownSession()
+  await runTest("6. Apps4KidsShellHost forces dry-run on unlockMic() rejection, keeps AudioContext alive, and closes on teardown", async () => {
+    const RegistryMod = require(path.join(WEB_POC_DIR, "core", "shell", "registry.js"));
+    const HostMod = require(path.join(WEB_POC_DIR, "core", "shell", "host.js"));
+    const VoiceControllerMod = require(path.join(WEB_POC_DIR, "core", "voice", "voice-controller.js"));
+    const reg = RegistryMod.createRegistry();
+
+    let voskCreateCalls = 0;
+    let audioCloseCount = 0;
+    let activeMediaStream = null;
+    const initCalls = [];
+
+    reg.register({
+      id: "alpha",
+      boardId: "alphaBoard",
+      inputMode: "voice_only",
+      captureFrameSize: 4096,
+      focusedGrammarOnSkipCalib: false,
+      supportsPartialResults: true,
+      tickIntervalMs: 0,
+      createController() {
+        return {
+          createEngineForSession() {
+            return { getGrammar: () => ["red", "blue"], getState: () => ({ bops: 0, roundTargetBops: 3 }) };
+          },
+          startRound() {},
+          renderBoard() {},
+          onVoiceResult() {},
+          unmount() {},
+        };
+      },
+    });
+
+    const doc = createMockDocument([
+      "screenSetup", "screenCalib", "screenGame", "screenWin",
+      "alphaBoard", "starBar", "micIndicator",
+      "startSetupBtn", "micCheckBtn", "calibStartBtn", "calibSkipBtn",
+      "calibError", "calibDryRunBar", "gameDryRunBar", "winStars", "winSummary",
+    ]);
+
+    const realVoice = VoiceControllerMod.createVoiceController({
+      getUserMediaFn: async () => {
+        throw new Error("NotAllowedError: Permission denied");
+      },
+      voskAdapterMod: {
+        async createOfflineRecognizer() {
+          voskCreateCalls += 1;
+          return { mode: "vosk", acceptWaveform() {}, terminate() {} };
+        },
+      },
+    });
+
+    const origInitRecognizer = realVoice.initRecognizer.bind(realVoice);
+    const wrappedVoice = Object.assign({}, realVoice, {
+      setMediaStream(s) {
+        activeMediaStream = s;
+        return realVoice.setMediaStream(s);
+      },
+      getMediaStream() {
+        return activeMediaStream;
+      },
+      async initRecognizer(grammar, cbs) {
+        initCalls.push({ grammar, cbs });
+        return origInitRecognizer(grammar, cbs);
+      },
+    });
+
+    const host = HostMod.createHost({
+      document: doc,
+      registry: reg,
+      launcher: {
+        buildSessionConfig: (_m, cfg) => ({ gameId: cfg.gameId, domains: cfg.domains, tier: cfg.tier }),
+      },
+      audioEngineMod: {
+        createAudioEngine: () => ({
+          ensureContext: async () => ({ state: "running" }),
+          getContext: () => ({ state: "running" }),
+          predecodeSfx: async () => {},
+          playSfx: () => {},
+          playAudioRel: async () => {},
+          playSequence: async () => true,
+          stopPlayback: () => {},
+          close: () => {
+            audioCloseCount += 1;
+          },
+        }),
+      },
+      voiceControllerMod: {
+        createVoiceController: () => wrappedVoice,
+      },
+    });
+
+    host.setSelectedGameId("alpha");
+    await host.initializeSessionAndAudio({ skipCalibration: true });
+
+    assert.strictEqual(audioCloseCount, 0, "Mic-only failure must NOT close audioEngine during session init");
+    assert.strictEqual(voskCreateCalls, 0, "Host must force dry-run and skip loading Vosk when mic permission is denied");
+    assert.strictEqual(initCalls.length, 1, "Host must call voiceController.initRecognizer once");
+    assert.strictEqual(initCalls[0].cbs.forceDryRun, true, "Host must pass forceDryRun: true when getMediaStream() is null");
+    assert.strictEqual(
+      initCalls[0].cbs.fallbackReason,
+      "NotAllowedError: Permission denied",
+      "Host must propagate mic rejection message as fallbackReason"
+    );
+    assert.strictEqual(realVoice.getRecognizer().mode, "dry-run", "Active recognizer must be in dry-run mode");
+
+    host.teardownSession();
+    assert.strictEqual(audioCloseCount, 1, "teardownSession() must still close audioEngine cleanly");
+  });
+
+  console.log("ALL 6 SHELL REGISTRY TESTS PASSED.");
 }
 
 main().catch((err) => {

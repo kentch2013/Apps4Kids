@@ -272,18 +272,47 @@
     }
 
     async function initRecognizer(grammarWords, callbacks) {
+      const cbs = callbacks || {};
+      const onResultFn = typeof cbs.onResult === "function" ? cbs.onResult : function () {};
+      const hasOnPartial = typeof cbs.onPartialResult === "function";
+      const onPartialFn = hasOnPartial ? cbs.onPartialResult : function () {};
+      const onStatusFn = typeof cbs.onStatus === "function" ? cbs.onStatus : function () {};
+
+      if (cbs.forceDryRun === true) {
+        const reason = cbs.fallbackReason || "Microphone permission denied or unavailable";
+        onStatusFn("Microphone unavailable (" + reason + ") — switched to Dry-Run mode.");
+        const forcedDryRun = {
+          mode: "dry-run",
+          loadTimeMs: 0,
+          modelBytes: 0,
+          fallbackReason: reason,
+          acceptWaveform: function () {},
+          simulateWord: function (word) {
+            onResultFn({ text: word, timestampMs: nowFn() });
+          },
+          simulatePartial: function (partialText) {
+            if (hasOnPartial) {
+              onPartialFn({ text: partialText, isPartial: true, timestampMs: nowFn() });
+            } else {
+              onResultFn({ text: partialText, isPartial: true, timestampMs: nowFn() });
+            }
+          },
+          terminate: function () {},
+        };
+        recognizer = forcedDryRun;
+        return forcedDryRun;
+      }
+
       if (!voskAdapterMod || typeof voskAdapterMod.createOfflineRecognizer !== "function") {
         throw new Error("Apps4KidsVoskAdapter unavailable");
       }
-      const cbs = callbacks || {};
       const created = await voskAdapterMod.createOfflineRecognizer({
         grammar: grammarWords,
         modelUrl: cbs.modelUrl || modelUrl,
         scriptUrl: cbs.scriptUrl || scriptUrl,
-        onResult: typeof cbs.onResult === "function" ? cbs.onResult : function () {},
-        onPartialResult:
-          typeof cbs.onPartialResult === "function" ? cbs.onPartialResult : function () {},
-        onStatus: typeof cbs.onStatus === "function" ? cbs.onStatus : function () {},
+        onResult: onResultFn,
+        onPartialResult: onPartialFn,
+        onStatus: onStatusFn,
       });
       recognizer = created;
       return created;
