@@ -16,10 +16,18 @@
     4: { bpmRange: [95, 120], greatWindowMs: 140, goodWindowMs: 220 },
   };
 
+  const MIN_BPM = 70;
+  const MAX_BPM = 120;
   const COOLDOWN_MS = 180;
   const DEFAULT_DURATION_SEC = 60;
   const MAX_STARS = 5;
   const VALID_STATUSES = ["idle", "buffering", "countdown", "playing", "complete"];
+
+  function clampBpm(bpm) {
+    const n = Number(bpm);
+    if (!Number.isFinite(n)) return 90;
+    return Math.max(MIN_BPM, Math.min(MAX_BPM, Math.round(n)));
+  }
 
   function createSeededRng(seed) {
     let a = (Number.isFinite(seed) ? Math.floor(seed) : 1337) >>> 0;
@@ -63,6 +71,8 @@
       bpm: chosenBpm,
       beatIntervalMs: 60000 / chosenBpm,
       phaseOffsetMs: 0,
+      anchorElapsedMs: 0,
+      anchorBeatFloat: 0,
       durationMs: Math.round(durationSec * 1000),
       elapsedMs: 0,
       currentBeatIndex: 0,
@@ -82,7 +92,7 @@
     function getBeatPhase(elapsedMs) {
       const raw = Number.isFinite(elapsedMs) ? elapsedMs : state.elapsedMs;
       const shiftedMs = Math.max(0, raw - state.phaseOffsetMs);
-      const beatFloat = shiftedMs / state.beatIntervalMs;
+      const beatFloat = state.anchorBeatFloat + (shiftedMs - state.anchorElapsedMs) / state.beatIntervalMs;
       const beatNumber = Math.floor(beatFloat);
       const beatIndex = ((beatNumber % 4) + 4) % 4;
       const beatInBar = beatIndex + 1;
@@ -102,6 +112,8 @@
     function start() {
       state.status = "playing";
       state.elapsedMs = 0;
+      state.anchorElapsedMs = 0;
+      state.anchorBeatFloat = 0;
       state.currentBeatIndex = 0;
       state.hits = 0;
       state.greatHits = 0;
@@ -129,6 +141,19 @@
       return state.phaseOffsetMs;
     }
 
+    function setBpm(nextBpm, atElapsedMs) {
+      const clamped = clampBpm(nextBpm);
+      const refMs = Number.isFinite(atElapsedMs) ? atElapsedMs : state.elapsedMs;
+      const shiftedMs = Math.max(0, refMs - state.phaseOffsetMs);
+      const currentBeatFloat =
+        state.anchorBeatFloat + (shiftedMs - state.anchorElapsedMs) / state.beatIntervalMs;
+      state.anchorElapsedMs = shiftedMs;
+      state.anchorBeatFloat = currentBeatFloat;
+      state.bpm = clamped;
+      state.beatIntervalMs = 60000 / clamped;
+      return state.bpm;
+    }
+
     function registerClap(clapTimeMs) {
       const t = Number.isFinite(clapTimeMs) ? clapTimeMs : state.elapsedMs;
       if (t - state.lastClapMs < COOLDOWN_MS) {
@@ -137,8 +162,9 @@
       state.lastClapMs = t;
 
       const shiftedMs = Math.max(0, t - state.phaseOffsetMs);
-      const nearestBeat = Math.round(shiftedMs / state.beatIntervalMs);
-      const deltaMs = shiftedMs - nearestBeat * state.beatIntervalMs;
+      const beatFloat = state.anchorBeatFloat + (shiftedMs - state.anchorElapsedMs) / state.beatIntervalMs;
+      const nearestBeat = Math.round(beatFloat);
+      const deltaMs = (beatFloat - nearestBeat) * state.beatIntervalMs;
       const absDelta = Math.abs(deltaMs);
 
       let grade;
@@ -205,6 +231,7 @@
       start: start,
       setStatus: setStatus,
       setPhaseOffsetMs: setPhaseOffsetMs,
+      setBpm: setBpm,
       getBeatPhase: getBeatPhase,
       registerClap: registerClap,
       tick: tick,
@@ -214,10 +241,13 @@
   }
 
   return {
+    MIN_BPM: MIN_BPM,
+    MAX_BPM: MAX_BPM,
     TIER_CONFIG: TIER_CONFIG,
     COOLDOWN_MS: COOLDOWN_MS,
     DEFAULT_DURATION_SEC: DEFAULT_DURATION_SEC,
     MAX_STARS: MAX_STARS,
+    clampBpm: clampBpm,
     createSeededRng: createSeededRng,
     createRhythmEngine: createRhythmEngine,
   };

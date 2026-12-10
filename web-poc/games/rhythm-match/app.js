@@ -13,7 +13,9 @@
   const DEFAULT_CRITTER_SPECIES = "bunny";
   const CRITTER_SPRITE_PREFIX = "../assets/visuals/critters/";
   const BOP_FLASH_MS = 280;
-  const LOOKAHEAD_SEC = 0.14;
+
+  let selectedTempoMode = "surprise";
+  let selectedGrooveId = "sunny-marimba";
 
   function escapeAttr(val) {
     return String(val == null ? "" : val)
@@ -23,23 +25,33 @@
       .replace(/>/g, "&gt;");
   }
 
+  function resolveTierInfo(bpm, sequencerMod) {
+    if (sequencerMod && typeof sequencerMod.getTempoTierForBpm === "function") {
+      return sequencerMod.getTempoTierForBpm(bpm);
+    }
+    if (bpm <= 82) return { id: "slow", label: "Slow", critter: "Turtle", bpm: 75 };
+    if (bpm >= 102) return { id: "fast", label: "Fast", critter: "Fox", bpm: 110 };
+    return { id: "steady", label: "Steady", critter: "Bunny", bpm: 90 };
+  }
+
+  function getAvailableGrooves(sequencerMod) {
+    if (sequencerMod && typeof sequencerMod.listGrooves === "function") {
+      return sequencerMod.listGrooves();
+    }
+    return [{ id: "sunny-marimba", name: "Sunny Marimba", defaultBpm: 90, stepsPerBar: 8 }];
+  }
+
   function createController(deps) {
     const cfg = deps || {};
     const engineMod = cfg.engineMod || (root && root.Apps4KidsRhythmEngine);
+    const sequencerMod = cfg.sequencerMod || (root && root.Apps4KidsRhythmSequencer);
     const apiKeyStoreMod = cfg.apiKeyStoreMod || (root && root.Apps4KidsApiKeyStore);
     const micRhythmMod = cfg.micRhythmMod || (root && root.Apps4KidsMicRhythm);
-    const lyriaRealtimeMod = cfg.lyriaRealtimeMod || (root && root.Apps4KidsLyriaRealtime);
     const crittersMod = cfg.crittersMod || (root && root.Apps4KidsCritters);
-    const isOnlineFn = typeof cfg.isOnlineFn === "function"
-      ? cfg.isOnlineFn
-      : function () {
-          return typeof navigator !== "undefined" && typeof navigator.onLine === "boolean"
-            ? navigator.onLine
-            : true;
-        };
     const renderStars = typeof cfg.renderStars === "function" ? cfg.renderStars : function () {};
     const onRoundWin = typeof cfg.onRoundWin === "function" ? cfg.onRoundWin : function () {};
     const getAudioContext = typeof cfg.getAudioContext === "function" ? cfg.getAudioContext : function () { return null; };
+    const getAudioDestination = typeof cfg.getAudioDestination === "function" ? cfg.getAudioDestination : function () { return null; };
     const setTimeoutFn = typeof cfg.setTimeoutFn === "function" ? cfg.setTimeoutFn : setTimeout;
     const clearTimeoutFn = typeof cfg.clearTimeoutFn === "function" ? cfg.clearTimeoutFn : clearTimeout;
     const nowFn = typeof cfg.nowFn === "function" ? cfg.nowFn : function () { return Date.now(); };
@@ -52,24 +64,24 @@
 
     let boardEl = cfg.boardEl || null;
     let engine = null;
+    let sequencer = null;
     let lastSessionCfg = null;
     let roundStartMs = 0;
     let rafId = null;
     let micListener = null;
     let bopTimer = null;
     let isCritterBopped = false;
+    let isBeatOneActive = true;
+    let activeBeatInBar = 1;
+    let activeTempoMode = selectedTempoMode;
+    let activeGrooveId = selectedGrooveId;
     let feedbackText = "Clap!";
     let feedbackTone = "neutral";
     let settingsOpen = false;
     let winNotified = false;
-    let nextClickBeat = 0;
-    let clickTrackOriginSec = null;
     let localAudioCtx = null;
-    let lyriaSession = null;
-    let audioMode = "click-track";
     let bannerText = "";
     let bannerTone = "info";
-    let showRetryBtn = false;
 
     function getCritterUrl(mood) {
       if (crittersMod && typeof crittersMod.getCritterSpritePath === "function") {
@@ -105,57 +117,15 @@
       }
     }
 
-    function scheduleWoodblockClick(ctx, whenSec, isDownbeat) {
-      if (!ctx || typeof ctx.createOscillator !== "function" || typeof ctx.createGain !== "function") {
-        return;
-      }
-      try {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(isDownbeat ? 960 : 640, whenSec);
-        osc.frequency.exponentialRampToValueAtTime(isDownbeat ? 540 : 380, whenSec + 0.055);
-        gain.gain.setValueAtTime(0.001, whenSec);
-        gain.gain.linearRampToValueAtTime(isDownbeat ? 0.28 : 0.18, whenSec + 0.005);
-        gain.gain.exponentialRampToValueAtTime(0.0008, whenSec + 0.07);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(whenSec);
-        osc.stop(whenSec + 0.075);
-      } catch (_err) {
-        // Ignore Web Audio scheduling errors in mock/headless contexts.
-      }
-    }
-
-    function pumpClickTrack(state) {
-      if (!state || state.status !== "playing" || audioMode === "lyria") return;
-      const ctx = ensureAudioContext();
-      if (!ctx || !Number.isFinite(ctx.currentTime)) return;
-      if (ctx.state === "suspended" && typeof ctx.resume === "function") {
-        try {
-          ctx.resume();
-        } catch (_err) {}
-      }
-      const beatSec = state.beatIntervalMs / 1000;
-      const totalBeats = Math.ceil(state.durationMs / state.beatIntervalMs);
-      if (clickTrackOriginSec === null) {
-        clickTrackOriginSec = ctx.currentTime + 0.04;
-      }
-      while (nextClickBeat < totalBeats) {
-        const beatTimeSec = clickTrackOriginSec + nextClickBeat * beatSec;
-        if (beatTimeSec > ctx.currentTime + LOOKAHEAD_SEC) {
-          break;
-        }
-        if (beatTimeSec >= ctx.currentTime - 0.02) {
-          scheduleWoodblockClick(ctx, Math.max(ctx.currentTime, beatTimeSec), nextClickBeat % 4 === 0);
-        }
-        nextClickBeat += 1;
-      }
-    }
-
     function createEngineForSession(_items, sessionCfg) {
       lastSessionCfg = sessionCfg || {};
       const opts = lastSessionCfg.rhythmOptions || {};
+      activeTempoMode = opts.tempoMode === "steady" || opts.tempoMode === "surprise"
+        ? opts.tempoMode
+        : selectedTempoMode;
+      activeGrooveId = typeof opts.grooveId === "string" && opts.grooveId
+        ? opts.grooveId
+        : selectedGrooveId;
       engine = engineMod.createRhythmEngine({
         tier: lastSessionCfg.tier || 1,
         bpm: opts.bpm,
@@ -182,10 +152,10 @@
         clearTimeoutFn(bopTimer);
         bopTimer = null;
       }
-      if (lyriaSession && typeof lyriaSession.stop === "function") {
-        lyriaSession.stop("round_stopped");
+      if (sequencer && typeof sequencer.stop === "function") {
+        sequencer.stop();
       }
-      lyriaSession = null;
+      sequencer = null;
       if (micListener && typeof micListener.stop === "function") {
         micListener.stop();
       }
@@ -196,45 +166,61 @@
         } catch (_err) {}
         localAudioCtx = null;
       }
-      clickTrackOriginSec = null;
-      nextClickBeat = 0;
     }
 
     function buildBoardHtml(state) {
       const phase = engine ? engine.getBeatPhase(state.elapsedMs) : { beatInBar: 1, pendulumAngleDeg: 0 };
+      const shownBeat = sequencer ? activeBeatInBar : phase.beatInBar;
+      const beatOneNow = sequencer ? isBeatOneActive : shownBeat === 1;
       const angle = Math.round(phase.pendulumAngleDeg * 10) / 10;
       const critterSrc = getCritterUrl(isCritterBopped ? "bopped" : "normal");
       const progressPct = state.durationMs > 0
         ? Math.min(100, Math.round((state.elapsedMs / state.durationMs) * 100))
         : 0;
       const secsLeft = Math.max(0, Math.ceil((state.durationMs - state.elapsedMs) / 1000));
-      const hasKey = apiKeyStoreMod ? apiKeyStoreMod.hasApiKey() : false;
       const sens = apiKeyStoreMod ? apiKeyStoreMod.getMicSensitivity() : 0.6;
       const sensPct = Math.round(sens * 100);
+      const tierInfo = resolveTierInfo(state.bpm, sequencerMod);
+      const grooves = getAvailableGrooves(sequencerMod);
 
       const beatDotsHtml = [1, 2, 3, 4].map(function (beatNum) {
-        const activeClass = phase.beatInBar === beatNum ? " is-active" : "";
+        const isActive = shownBeat === beatNum;
+        const beatOneClass = beatNum === 1 && beatOneNow ? " is-beat-one" : "";
         return (
-          '<span class="rhythm-beat-dot' + activeClass + '" data-beat="' + beatNum + '">' +
+          '<span class="rhythm-beat-dot' + (isActive ? " is-active" : "") + beatOneClass + '" data-beat="' + beatNum + '">' +
           beatNum +
           "</span>"
         );
       }).join("");
 
+      const grooveButtonsHtml = grooves.map(function (g) {
+        const activeClass = g.id === activeGrooveId ? " active" : "";
+        return (
+          '<button type="button" class="chip rhythm-groove-btn' + activeClass + '" data-groove-id="' + escapeAttr(g.id) + '">' +
+          escapeAttr(g.name) +
+          "</button>"
+        );
+      }).join("");
+
+      const critterClasses =
+        "rhythm-critter-img" +
+        (isCritterBopped ? " is-bopped" : "") +
+        (beatOneNow ? " is-hop" : "");
+      const clapCueClasses = "rhythm-clap-cue" + (beatOneNow ? " is-active is-clap-cue" : "");
       const drawerHiddenAttr = settingsOpen ? "" : " hidden";
       const bannerHiddenAttr = bannerText ? "" : " hidden";
-      const retryHiddenAttr = showRetryBtn ? "" : " hidden";
 
       return (
         '<div class="rhythm-stage-shell">' +
           '<div class="rhythm-top-bar">' +
-            '<span id="rhythmBpmBadge" class="rhythm-bpm-badge">' + state.bpm + " BPM</span>" +
+            '<span id="rhythmBpmBadge" class="rhythm-bpm-badge tier-' + escapeAttr(tierInfo.id) + '" data-tempo-tier="' + escapeAttr(tierInfo.id) + '">' +
+              escapeAttr(tierInfo.label) + " &middot; " + state.bpm + " BPM" +
+            "</span>" +
             '<span id="rhythmFeedbackBadge" class="rhythm-feedback-badge tone-' + escapeAttr(feedbackTone) + '">' + escapeAttr(feedbackText) + "</span>" +
             '<button id="rhythmSettingsBtn" type="button" class="rhythm-settings-btn" aria-label="Rhythm Match Settings" aria-expanded="' + (settingsOpen ? "true" : "false") + '">Settings</button>' +
           "</div>" +
           '<div id="rhythmStatusBanner" class="rhythm-status-banner is-' + escapeAttr(bannerTone) + '" role="status"' + bannerHiddenAttr + ">" +
             '<span id="rhythmStatusText" class="rhythm-status-text">' + escapeAttr(bannerText) + "</span>" +
-            '<button id="rhythmRetryBtn" type="button" class="chip rhythm-retry-btn"' + retryHiddenAttr + ">Retry</button>" +
           "</div>" +
           '<div class="rhythm-timer-wrap">' +
             '<progress id="rhythmTimerBar" class="rhythm-timer-bar" max="100" value="' + progressPct + '"></progress>' +
@@ -242,15 +228,15 @@
           "</div>" +
           '<div id="rhythmSettingsDrawer" class="rhythm-settings-drawer"' + drawerHiddenAttr + ">" +
             '<div class="rhythm-drawer-row">' +
-              '<label class="rhythm-drawer-label" for="rhythmDrawerApiKey">Gemini API Key</label>' +
-              '<div class="rhythm-key-row">' +
-                '<input id="rhythmDrawerApiKey" type="password" class="rhythm-text-input" placeholder="Paste Gemini API key" autocomplete="off" />' +
-                '<button id="rhythmDrawerSaveKey" type="button" class="chip rhythm-action-btn">Save</button>' +
-                '<button id="rhythmDrawerClearKey" type="button" class="chip rhythm-action-btn">Clear</button>' +
+              '<span class="rhythm-drawer-label">Tempo Mode</span>' +
+              '<div class="rhythm-mode-row">' +
+                '<button type="button" class="chip rhythm-mode-btn' + (activeTempoMode === "surprise" ? " active" : "") + '" data-tempo-mode="surprise">Surprise Speed</button>' +
+                '<button type="button" class="chip rhythm-mode-btn' + (activeTempoMode === "steady" ? " active" : "") + '" data-tempo-mode="steady">Steady</button>' +
               "</div>" +
-              '<p id="rhythmDrawerKeyStatus" class="rhythm-key-status">' +
-                (hasKey ? "API key saved locally (Lyria RealTime live music ready)" : "Offline click-track mode (no key saved)") +
-              "</p>" +
+            "</div>" +
+            '<div class="rhythm-drawer-row">' +
+              '<span class="rhythm-drawer-label">Groove</span>' +
+              '<div class="rhythm-chip-row">' + grooveButtonsHtml + "</div>" +
             "</div>" +
             '<div class="rhythm-drawer-row">' +
               '<label class="rhythm-drawer-label" for="rhythmDrawerSensitivity">Mic Sensitivity: <span id="rhythmDrawerSensVal">' + sensPct + "%</span></label>" +
@@ -271,7 +257,8 @@
               '<rect class="rhythm-metronome-base" x="62" y="190" width="176" height="18" rx="9" />' +
             "</svg>" +
             '<div class="rhythm-critter-wrap">' +
-              '<img id="rhythmCritterImg" class="rhythm-critter-img' + (isCritterBopped ? " is-bopped" : "") + '" src="' + escapeAttr(critterSrc) + '" alt="Rhythm Match bunny mascot" />' +
+              '<span id="rhythmClapCue" class="' + clapCueClasses + '">' + (beatOneNow ? "CLAP!" : "Beat " + shownBeat) + "</span>" +
+              '<img id="rhythmCritterImg" class="' + critterClasses + '" src="' + escapeAttr(critterSrc) + '" alt="Rhythm Match bunny mascot" />' +
             "</div>" +
           "</div>" +
           '<div class="rhythm-beat-dots" aria-label="Beat count 1 to 4">' +
@@ -285,19 +272,9 @@
       if (!boardEl || typeof boardEl.querySelector !== "function") return;
       const settingsBtn = boardEl.querySelector("#rhythmSettingsBtn");
       const drawer = boardEl.querySelector("#rhythmSettingsDrawer");
-      const keyInput = boardEl.querySelector("#rhythmDrawerApiKey");
-      const saveBtn = boardEl.querySelector("#rhythmDrawerSaveKey");
-      const clearBtn = boardEl.querySelector("#rhythmDrawerClearKey");
-      const keyStatus = boardEl.querySelector("#rhythmDrawerKeyStatus");
       const sensInput = boardEl.querySelector("#rhythmDrawerSensitivity");
       const sensVal = boardEl.querySelector("#rhythmDrawerSensVal");
-      const retryBtn = boardEl.querySelector("#rhythmRetryBtn");
 
-      if (retryBtn) {
-        retryBtn.addEventListener("click", function () {
-          startRound(nowFn());
-        });
-      }
       if (settingsBtn && drawer) {
         settingsBtn.addEventListener("click", function () {
           settingsOpen = !settingsOpen;
@@ -305,25 +282,29 @@
           settingsBtn.setAttribute("aria-expanded", settingsOpen ? "true" : "false");
         });
       }
-      if (saveBtn && keyInput && apiKeyStoreMod) {
-        saveBtn.addEventListener("click", function () {
-          const saved = apiKeyStoreMod.setApiKey(keyInput.value);
-          keyInput.value = "";
-          if (keyStatus) {
-            keyStatus.textContent = saved
-              ? "API key saved locally (Lyria RealTime live music ready)"
-              : "Offline click-track mode (no key saved)";
-          }
-        });
-      }
-      if (clearBtn && apiKeyStoreMod) {
-        clearBtn.addEventListener("click", function () {
-          apiKeyStoreMod.clearApiKey();
-          if (keyInput) keyInput.value = "";
-          if (keyStatus) {
-            keyStatus.textContent = "Offline click-track mode (no key saved)";
-          }
-        });
+      if (typeof boardEl.querySelectorAll === "function") {
+        const modeBtns = boardEl.querySelectorAll(".rhythm-mode-btn");
+        for (let i = 0; i < modeBtns.length; i++) {
+          modeBtns[i].addEventListener("click", function () {
+            const nextMode = this.getAttribute("data-tempo-mode");
+            if (nextMode === "steady" || nextMode === "surprise") {
+              activeTempoMode = nextMode;
+              selectedTempoMode = nextMode;
+              startRound(nowFn());
+            }
+          });
+        }
+        const grooveBtns = boardEl.querySelectorAll(".rhythm-groove-btn");
+        for (let i = 0; i < grooveBtns.length; i++) {
+          grooveBtns[i].addEventListener("click", function () {
+            const nextGroove = this.getAttribute("data-groove-id");
+            if (nextGroove) {
+              activeGrooveId = nextGroove;
+              selectedGrooveId = nextGroove;
+              startRound(nowFn());
+            }
+          });
+        }
       }
       if (sensInput && apiKeyStoreMod) {
         sensInput.addEventListener("input", function () {
@@ -352,6 +333,8 @@
       }
 
       const phase = engine.getBeatPhase(state.elapsedMs);
+      const shownBeat = sequencer ? activeBeatInBar : phase.beatInBar;
+      const beatOneNow = sequencer ? isBeatOneActive : shownBeat === 1;
       const angle = Math.round(phase.pendulumAngleDeg * 10) / 10;
       const pendulum = boardEl.querySelector("#rhythmPendulum");
       if (pendulum && typeof pendulum.setAttribute === "function") {
@@ -364,12 +347,20 @@
       for (let i = 0; i < dots.length; i++) {
         const dot = dots[i];
         const beatAttr = Number(dot.getAttribute ? dot.getAttribute("data-beat") : i + 1);
-        const isActive = beatAttr === phase.beatInBar;
+        const isActive = beatAttr === shownBeat;
+        const isBeatOne = beatAttr === 1 && beatOneNow;
         if (dot.classList) {
           dot.classList.toggle("is-active", isActive);
+          dot.classList.toggle("is-beat-one", isBeatOne);
         } else {
-          dot.className = "rhythm-beat-dot" + (isActive ? " is-active" : "");
+          dot.className = "rhythm-beat-dot" + (isActive ? " is-active" : "") + (isBeatOne ? " is-beat-one" : "");
         }
+      }
+
+      const clapCue = boardEl.querySelector("#rhythmClapCue");
+      if (clapCue) {
+        clapCue.textContent = beatOneNow ? "CLAP!" : "Beat " + shownBeat;
+        clapCue.className = "rhythm-clap-cue" + (beatOneNow ? " is-active is-clap-cue" : "");
       }
 
       const critterImg = boardEl.querySelector("#rhythmCritterImg");
@@ -380,6 +371,7 @@
         }
         if (critterImg.classList) {
           critterImg.classList.toggle("is-bopped", isCritterBopped);
+          critterImg.classList.toggle("is-hop", beatOneNow);
         }
       }
 
@@ -401,7 +393,12 @@
 
       const bpmBadge = boardEl.querySelector("#rhythmBpmBadge");
       if (bpmBadge) {
-        bpmBadge.textContent = state.bpm + " BPM";
+        const tierInfo = resolveTierInfo(state.bpm, sequencerMod);
+        bpmBadge.textContent = tierInfo.label + " \u00b7 " + state.bpm + " BPM";
+        bpmBadge.className = "rhythm-bpm-badge tier-" + tierInfo.id;
+        if (typeof bpmBadge.setAttribute === "function") {
+          bpmBadge.setAttribute("data-tempo-tier", tierInfo.id);
+        }
       }
 
       const fbBadge = boardEl.querySelector("#rhythmFeedbackBadge");
@@ -412,16 +409,12 @@
 
       const statusBanner = boardEl.querySelector("#rhythmStatusBanner");
       const statusTextEl = boardEl.querySelector("#rhythmStatusText");
-      const retryBtn = boardEl.querySelector("#rhythmRetryBtn");
       if (statusBanner) {
         statusBanner.hidden = !bannerText;
         statusBanner.className = "rhythm-status-banner is-" + bannerTone;
       }
       if (statusTextEl) {
         statusTextEl.textContent = bannerText;
-      }
-      if (retryBtn) {
-        retryBtn.hidden = !showRetryBtn;
       }
     }
 
@@ -468,7 +461,10 @@
       const elapsedMs = Math.max(0, currentMs - roundStartMs);
       const tickRes = engine.tick(elapsedMs);
       const state = engine.getState();
-      pumpClickTrack(state);
+      if (!sequencer) {
+        activeBeatInBar = tickRes.phase.beatInBar;
+        isBeatOneActive = tickRes.phase.beatInBar === 1;
+      }
       renderBoard();
 
       if (tickRes.completed && !winNotified) {
@@ -516,110 +512,17 @@
       }
       winNotified = false;
       isCritterBopped = false;
+      isBeatOneActive = true;
+      activeBeatInBar = 1;
       settingsOpen = false;
       roundStartMs = Number.isFinite(startTimeMs) ? startTimeMs : nowFn();
-
-      const apiKey = apiKeyStoreMod ? apiKeyStoreMod.getApiKey() : "";
-      const hasKey = apiKeyStoreMod ? apiKeyStoreMod.hasApiKey() : Boolean(apiKey);
-
-      if (hasKey && lyriaRealtimeMod && typeof lyriaRealtimeMod.createLyriaSession === "function") {
-        if (!isOnlineFn()) {
-          audioMode = "lyria";
-          engine.setStatus("idle");
-          feedbackText = "Offline";
-          feedbackTone = "neutral";
-          bannerText = "Could not connect to Lyria RealTime — check internet or API key";
-          bannerTone = "error";
-          showRetryBtn = true;
-          if (boardEl) {
-            boardEl.innerHTML = buildBoardHtml(engine.getState());
-            wireDrawerEvents();
-          }
-          renderStars(0, 5);
-          return engine.getState();
-        }
-
-        audioMode = "lyria";
-        engine.setStatus("buffering");
-        feedbackText = "Tuning up...";
-        feedbackTone = "neutral";
-        bannerText = "Tuning up the band...";
-        bannerTone = "buffering";
-        showRetryBtn = false;
-
-        const ctx = ensureAudioContext();
-        if (ctx && ctx.state === "suspended" && typeof ctx.resume === "function") {
-          try {
-            Promise.resolve(ctx.resume()).catch(function () {});
-          } catch (_err) {}
-        }
-
-        if (boardEl) {
-          boardEl.innerHTML = buildBoardHtml(engine.getState());
-          wireDrawerEvents();
-        }
-        renderStars(0, 5);
-
-        const st = engine.getState();
-        lyriaSession = lyriaRealtimeMod.createLyriaSession({
-          apiKey: apiKey,
-          bpm: st.bpm,
-          durationSec: Math.round(st.durationMs / 1000),
-          audioCtx: ctx,
-          WebSocketCtor: cfg.WebSocketCtor,
-          setTimeoutFn: setTimeoutFn,
-          clearTimeoutFn: clearTimeoutFn,
-          onBeatLock: function (info) {
-            if (!engine) return;
-            engine.setPhaseOffsetMs(info && Number.isFinite(info.phaseOffsetMs) ? info.phaseOffsetMs : 0);
-            roundStartMs = nowFn();
-            engine.start();
-            feedbackText = "Clap!";
-            feedbackTone = "neutral";
-            bannerText = "";
-            bannerTone = "info";
-            showRetryBtn = false;
-            renderBoard();
-            startMicDetector();
-            if (rafFn) {
-              rafId = rafFn(animationLoop);
-            }
-          },
-          onError: function (msg) {
-            if (micListener && typeof micListener.stop === "function") {
-              micListener.stop();
-              micListener = null;
-            }
-            if (engine) {
-              engine.setStatus("idle");
-            }
-            feedbackText = "Offline";
-            feedbackTone = "neutral";
-            bannerText = msg || "Could not connect to Lyria RealTime — check internet or API key";
-            bannerTone = "error";
-            showRetryBtn = true;
-            if (boardEl && engine) {
-              boardEl.innerHTML = buildBoardHtml(engine.getState());
-              wireDrawerEvents();
-            }
-          },
-          onComplete: function () {
-            if (engine && !winNotified) {
-              handleTick(roundStartMs + engine.getState().durationMs);
-            }
-          },
-        });
-        lyriaSession.start();
-        return engine.getState();
-      }
-
-      // Default 100% offline click-track mode (zero WebSocket / external network calls)
-      audioMode = "click-track";
       feedbackText = "Clap!";
       feedbackTone = "neutral";
-      bannerText = "Add your Gemini API Key in Settings to stream live Lyria music";
+      bannerText = activeTempoMode === "surprise"
+        ? "Surprise Speed active — listen for tempo changes!"
+        : "";
       bannerTone = "info";
-      showRetryBtn = false;
+
       engine.start();
 
       if (boardEl) {
@@ -627,7 +530,38 @@
         wireDrawerEvents();
       }
       renderStars(0, 5);
-      pumpClickTrack(engine.getState());
+
+      const ctx = ensureAudioContext();
+      const dest = getAudioDestination() || (ctx && ctx.destination) || null;
+      if (sequencerMod && typeof sequencerMod.createSequencer === "function") {
+        sequencer = sequencerMod.createSequencer({});
+        const st = engine.getState();
+        sequencer.start({
+          audioCtx: ctx,
+          destination: dest,
+          grooveId: activeGrooveId,
+          bpm: st.bpm,
+          tempoMode: activeTempoMode,
+          onBeat: function (info) {
+            if (!engine) return;
+            activeBeatInBar = info.beatInBar;
+            isBeatOneActive = Boolean(info.isBeatOne);
+            renderBoard();
+          },
+          onTempoChange: function (evt) {
+            if (!engine) return;
+            const elapsedMs = Math.max(0, nowFn() - roundStartMs);
+            if (typeof engine.setBpm === "function") {
+              engine.setBpm(evt.toBpm, elapsedMs);
+            }
+            const arrow = evt.direction === "up" ? "Faster!" : "Slower!";
+            bannerText = arrow + " " + evt.label + " (" + evt.toBpm + " BPM)";
+            bannerTone = "info";
+            renderBoard();
+          },
+        });
+      }
+
       startMicDetector();
 
       if (rafFn) {
@@ -664,13 +598,13 @@
       stopTimersAndMic();
       winNotified = false;
       isCritterBopped = false;
+      isBeatOneActive = true;
+      activeBeatInBar = 1;
       settingsOpen = false;
-      audioMode = "click-track";
       feedbackText = "Clap!";
       feedbackTone = "neutral";
       bannerText = "";
       bannerTone = "info";
-      showRetryBtn = false;
     }
 
     function unmount() {
@@ -714,13 +648,53 @@
     if (!card) return;
     card.hidden = !isSelected;
     if (!isSelected) return;
-    const apiKeyStore = root && root.Apps4KidsApiKeyStore;
-    const keyStatus = d.getElementById("rhythmKeyStatus");
-    if (keyStatus && apiKeyStore) {
-      keyStatus.textContent = apiKeyStore.hasApiKey()
-        ? "API key saved locally (Lyria RealTime live music ready)"
-        : "Offline click-track mode (no key saved)";
+
+    const modeList = d.getElementById("rhythmTempoModeList");
+    if (modeList) {
+      const modes = [
+        { id: "surprise", label: "Surprise Speed" },
+        { id: "steady", label: "Steady" },
+      ];
+      modeList.innerHTML = modes.map(function (m) {
+        return (
+          '<button type="button" class="chip' + (selectedTempoMode === m.id ? " active" : "") + '" data-rhythm-mode="' + m.id + '">' +
+          m.label +
+          "</button>"
+        );
+      }).join("");
+      if (typeof modeList.querySelectorAll === "function") {
+        const btns = modeList.querySelectorAll("[data-rhythm-mode]");
+        for (let i = 0; i < btns.length; i++) {
+          btns[i].addEventListener("click", function () {
+            selectedTempoMode = this.getAttribute("data-rhythm-mode") || "surprise";
+            renderRhythmSetupOptions(true, d);
+          });
+        }
+      }
     }
+
+    const grooveList = d.getElementById("rhythmGrooveList");
+    if (grooveList) {
+      const grooves = getAvailableGrooves(root && root.Apps4KidsRhythmSequencer);
+      grooveList.innerHTML = grooves.map(function (g) {
+        return (
+          '<button type="button" class="chip' + (selectedGrooveId === g.id ? " active" : "") + '" data-rhythm-groove="' + escapeAttr(g.id) + '">' +
+          escapeAttr(g.name) +
+          "</button>"
+        );
+      }).join("");
+      if (typeof grooveList.querySelectorAll === "function") {
+        const btns = grooveList.querySelectorAll("[data-rhythm-groove]");
+        for (let i = 0; i < btns.length; i++) {
+          btns[i].addEventListener("click", function () {
+            selectedGrooveId = this.getAttribute("data-rhythm-groove") || "sunny-marimba";
+            renderRhythmSetupOptions(true, d);
+          });
+        }
+      }
+    }
+
+    const apiKeyStore = root && root.Apps4KidsApiKeyStore;
     const sensInput = d.getElementById("rhythmSensitivityInput");
     const sensValue = d.getElementById("rhythmSensitivityValue");
     if (sensInput && apiKeyStore) {
@@ -735,27 +709,10 @@
   function initRhythmSetupUI(doc) {
     const d = doc || (typeof document !== "undefined" ? document : null);
     const apiKeyStore = root && root.Apps4KidsApiKeyStore;
-    if (!d || !apiKeyStore) return;
-    const saveBtn = d.getElementById("rhythmSaveKeyBtn");
-    const clearBtn = d.getElementById("rhythmClearKeyBtn");
-    const keyInput = d.getElementById("rhythmApiKeyInput");
+    if (!d) return;
     const sensInput = d.getElementById("rhythmSensitivityInput");
     const sensValue = d.getElementById("rhythmSensitivityValue");
-    if (saveBtn && keyInput) {
-      saveBtn.addEventListener("click", function () {
-        apiKeyStore.setApiKey(keyInput.value);
-        keyInput.value = "";
-        renderRhythmSetupOptions(true, d);
-      });
-    }
-    if (clearBtn) {
-      clearBtn.addEventListener("click", function () {
-        apiKeyStore.clearApiKey();
-        if (keyInput) keyInput.value = "";
-        renderRhythmSetupOptions(true, d);
-      });
-    }
-    if (sensInput) {
+    if (sensInput && apiKeyStore) {
       sensInput.addEventListener("input", function () {
         const clamped = apiKeyStore.setMicSensitivity(parseFloat(sensInput.value));
         if (sensValue) {
@@ -778,12 +735,13 @@
     createController: function (hostContext) {
       return createController({
         engineMod: root && root.Apps4KidsRhythmEngine,
+        sequencerMod: root && root.Apps4KidsRhythmSequencer,
         apiKeyStoreMod: root && root.Apps4KidsApiKeyStore,
         micRhythmMod: root && root.Apps4KidsMicRhythm,
-        lyriaRealtimeMod: root && root.Apps4KidsLyriaRealtime,
         crittersMod: hostContext.crittersMod,
         boardEl: hostContext.boardEl,
         getAudioContext: hostContext.getAudioContext,
+        getAudioDestination: hostContext.getAudioDestination,
         renderStars: hostContext.renderStars,
         onRoundWin: hostContext.onRoundWin,
         onStopCommand: hostContext.onStopCommand,
