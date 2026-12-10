@@ -1008,10 +1008,306 @@ async function testIssue125MicIsolationAndChipSelection() {
   console.log("PASS: 13. Issue #125 mic AudioContext isolation, muted sink, non-Bluetooth auto-selection, and .selected/aria-pressed chips");
 }
 
+// 14. Issue #127: Pre-start acoustic kit loading (zero mid-song swap) and post-grant Bluetooth HFP auto-escape
+async function testIssue127PreStartKitLoadAndBtAutoEscape() {
+  // 14a. startPreviewGroove() and startRound() await loadSampleBank() BEFORE scheduling Beat 1
+  const fakeKit = { kick: { _decodedKey: "kick" }, marimbaC4: { _decodedKey: "marimbaC4" } };
+  const fakeCtx = {
+    currentTime: 0,
+    state: "running",
+    destination: { id: "dest-127" },
+    resume() { return Promise.resolve(); },
+    close() {},
+  };
+
+  let resolvePreviewLoad = null;
+  let previewCreateOpts = null;
+  let previewStartCalls = 0;
+  let previewSetBankOrder = [];
+
+  const deferredPreviewSeqMod = {
+    listGrooves: RhythmSequencer.listGrooves,
+    getGroove: RhythmSequencer.getGroove,
+    getTempoTierForBpm: RhythmSequencer.getTempoTierForBpm,
+    loadSampleBank() {
+      return new Promise((resolve) => {
+        resolvePreviewLoad = resolve;
+      });
+    },
+    createSequencer(opts) {
+      previewCreateOpts = opts;
+      return {
+        setSampleBank(bank) {
+          if (bank === fakeKit) previewSetBankOrder.push("setSampleBank");
+        },
+        start() {
+          previewStartCalls++;
+          previewSetBankOrder.push("start");
+          return true;
+        },
+        stop() {},
+      };
+    },
+  };
+
+  const mockDoc = { getElementById: () => null };
+  const previewStarted = RhythmApp.startPreviewGroove({
+    doc: mockDoc,
+    audioCtx: fakeCtx,
+    sequencerMod: deferredPreviewSeqMod,
+    grooveId: "sunny-marimba",
+  });
+  assert.strictEqual(previewStarted, true, "startPreviewGroove must return true immediately");
+  assert.strictEqual(
+    previewStartCalls,
+    0,
+    "startPreviewGroove must NOT call sequencer.start() before loadSampleBank() resolves"
+  );
+
+  resolvePreviewLoad({ sampleBank: fakeKit, loadedCount: 14, fallbackCount: 0, totalCount: 14 });
+  await Promise.resolve();
+  await Promise.resolve();
+
+  assert.strictEqual(previewStartCalls, 1, "startPreviewGroove must start sequencer once loadSampleBank() resolves");
+  assert.strictEqual(
+    previewCreateOpts && previewCreateOpts.sampleBank,
+    fakeKit,
+    "startPreviewGroove must pass loaded acoustic sampleBank into createSequencer()"
+  );
+  assert.strictEqual(
+    previewSetBankOrder.indexOf("setSampleBank") < previewSetBankOrder.indexOf("start"),
+    true,
+    "Acoustic sampleBank must be installed before Beat 1 start()"
+  );
+  RhythmApp.stopPreviewGroove(mockDoc);
+
+  // Same pre-start check for startRound()
+  let resolveRoundLoad = null;
+  let roundCreateOpts = null;
+  let roundStartCalls = 0;
+  let roundOrder = [];
+  const deferredRoundSeqMod = {
+    listGrooves: RhythmSequencer.listGrooves,
+    getGroove: RhythmSequencer.getGroove,
+    getTempoTierForBpm: RhythmSequencer.getTempoTierForBpm,
+    loadSampleBank() {
+      return new Promise((resolve) => {
+        resolveRoundLoad = resolve;
+      });
+    },
+    createSequencer(opts) {
+      roundCreateOpts = opts;
+      return {
+        setSampleBank(bank) {
+          if (bank === fakeKit) roundOrder.push("setSampleBank");
+        },
+        start() {
+          roundStartCalls++;
+          roundOrder.push("start");
+          return true;
+        },
+        stop() {},
+      };
+    },
+  };
+
+  const ctrl = RhythmApp.createController({
+    engineMod: RhythmEngine,
+    sequencerMod: deferredRoundSeqMod,
+    apiKeyStoreMod: ApiKeyStore,
+    micRhythmMod: null,
+    crittersMod: Critters,
+    boardEl: { innerHTML: "" },
+    getAudioContext: () => fakeCtx,
+    getAudioDestination: () => fakeCtx.destination,
+    requestAnimationFrameFn: () => 1,
+    cancelAnimationFrameFn: () => {},
+    setTimeoutFn: () => 1,
+    clearTimeoutFn: () => {},
+  });
+  ctrl.createEngineForSession([], { tier: 1, rhythmOptions: { bpm: 90, durationSec: 60 } });
+  ctrl.startRound(1000);
+  assert.strictEqual(
+    roundStartCalls,
+    0,
+    "startRound() must NOT call sequencer.start() before loadSampleBank() resolves"
+  );
+
+  resolveRoundLoad({ sampleBank: fakeKit, loadedCount: 14, fallbackCount: 0, totalCount: 14 });
+  await Promise.resolve();
+  await Promise.resolve();
+
+  assert.strictEqual(roundStartCalls, 1, "startRound() must start sequencer once loadSampleBank() resolves");
+  assert.strictEqual(
+    roundCreateOpts && roundCreateOpts.sampleBank,
+    fakeKit,
+    "startRound() must pass loaded acoustic sampleBank into createSequencer()"
+  );
+  assert.strictEqual(
+    roundOrder.indexOf("setSampleBank") < roundOrder.indexOf("start"),
+    true,
+    "startRound() must install acoustic sampleBank before Beat 1 start()"
+  );
+  ctrl.unmount();
+
+  // Fallback check: rejected loadSampleBank() still starts sequencer cleanly with procedural bank
+  let fallbackStarts = 0;
+  const rejectingSeqMod = {
+    listGrooves: RhythmSequencer.listGrooves,
+    getGroove: RhythmSequencer.getGroove,
+    getTempoTierForBpm: RhythmSequencer.getTempoTierForBpm,
+    loadSampleBank() {
+      return Promise.reject(new Error("offline decode failure"));
+    },
+    createSequencer() {
+      return {
+        start() {
+          fallbackStarts++;
+          return true;
+        },
+        stop() {},
+      };
+    },
+  };
+  const fallbackCtrl = RhythmApp.createController({
+    engineMod: RhythmEngine,
+    sequencerMod: rejectingSeqMod,
+    apiKeyStoreMod: ApiKeyStore,
+    micRhythmMod: null,
+    crittersMod: Critters,
+    boardEl: { innerHTML: "" },
+    getAudioContext: () => fakeCtx,
+    getAudioDestination: () => fakeCtx.destination,
+    requestAnimationFrameFn: () => 1,
+    cancelAnimationFrameFn: () => {},
+    setTimeoutFn: () => 1,
+    clearTimeoutFn: () => {},
+  });
+  fallbackCtrl.createEngineForSession([], { tier: 1, rhythmOptions: { bpm: 90, durationSec: 60 } });
+  fallbackCtrl.startRound(1000);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.strictEqual(fallbackStarts, 1, "startRound() must fall back to procedural sequencer if loadSampleBank() rejects");
+  fallbackCtrl.unmount();
+
+  // 14b. Post-permission Bluetooth HFP auto-escape when enumerateDevices() labels are blank before first grant
+  let enumCallCount = 0;
+  const gumCalls = [];
+  let btTrackStopped = false;
+  let localTrackStopped = false;
+
+  const btStream = {
+    getAudioTracks() {
+      return [{ label: "Headset (AirPods Pro Hands-Free AG Audio)", stop() { btTrackStopped = true; } }];
+    },
+    getTracks() {
+      return [{ label: "Headset (AirPods Pro Hands-Free AG Audio)", stop() { btTrackStopped = true; } }];
+    },
+  };
+  const localStream = {
+    getAudioTracks() {
+      return [{ label: "Microphone Array (Realtek High Definition Audio)", stop() { localTrackStopped = true; } }];
+    },
+    getTracks() {
+      return [{ label: "Microphone Array (Realtek High Definition Audio)", stop() { localTrackStopped = true; } }];
+    },
+  };
+
+  const prevNav = globalThis.navigator;
+  const prevAudioCtx = globalThis.AudioContext;
+  try {
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: {
+        mediaDevices: {
+          async enumerateDevices() {
+            enumCallCount++;
+            if (enumCallCount === 1) {
+              // Pre-permission: blank labels
+              return [
+                { kind: "audioinput", deviceId: "default", label: "" },
+                { kind: "audioinput", deviceId: "bt-hfp-1", label: "" },
+                { kind: "audioinput", deviceId: "usb-mic-1", label: "" },
+              ];
+            }
+            // Post-permission: real labels populated
+            return [
+              { kind: "audioinput", deviceId: "default", label: "Default - AirPods Pro Hands-Free AG Audio" },
+              { kind: "audioinput", deviceId: "bt-hfp-1", label: "Headset (AirPods Pro Hands-Free AG Audio)" },
+              { kind: "audioinput", deviceId: "usb-mic-1", label: "Microphone Array (Realtek High Definition Audio)" },
+            ];
+          },
+          async getUserMedia(constraints) {
+            gumCalls.push(constraints);
+            if (constraints && constraints.audio && constraints.audio.deviceId && constraints.audio.deviceId.ideal === "usb-mic-1") {
+              return localStream;
+            }
+            return btStream;
+          },
+        },
+      },
+    });
+    globalThis.AudioContext = function () {
+      return {
+        state: "running",
+        sampleRate: 48000,
+        destination: { id: "mic-dest" },
+        createMediaStreamSource() { return { connect() {}, disconnect() {} }; },
+        createAnalyser() {
+          return {
+            fftSize: 512,
+            frequencyBinCount: 256,
+            smoothingTimeConstant: 0.2,
+            connect() {},
+            disconnect() {},
+            getByteFrequencyData() {},
+          };
+        },
+        createGain() {
+          return { gain: { value: 1 }, connect() {}, disconnect() {} };
+        },
+        close() {},
+      };
+    };
+
+    const listener = MicRhythm.createMicRhythmListener({ sensitivity: 0.6 });
+    const res = await listener.start({ preferNonBluetooth: true });
+    assert.strictEqual(res.started, true, "Post-grant BT auto-escape must start cleanly");
+    assert.strictEqual(btTrackStopped, true, "Initial Bluetooth HFP stream tracks must be stopped during auto-escape");
+    assert.strictEqual(gumCalls.length, 2, "Must re-acquire non-Bluetooth mic after detecting Bluetooth HFP track post-grant");
+    assert.deepStrictEqual(
+      gumCalls[1].audio.deviceId,
+      { ideal: "usb-mic-1" },
+      "Re-acquired getUserMedia must target non-Bluetooth built-in/USB mic"
+    );
+    assert.strictEqual(res.deviceId, "usb-mic-1", "start() result must report escaped non-Bluetooth deviceId");
+
+    listener.stop();
+    assert.strictEqual(localTrackStopped, true, "stop() must release re-acquired non-Bluetooth stream");
+
+    // Explicit deviceId selection must NOT be overridden by BT auto-escape
+    gumCalls.length = 0;
+    btTrackStopped = false;
+    const explicitListener = MicRhythm.createMicRhythmListener({ sensitivity: 0.6 });
+    const explicitRes = await explicitListener.start({ deviceId: "bt-hfp-1", preferNonBluetooth: true });
+    assert.strictEqual(explicitRes.started, true);
+    assert.strictEqual(gumCalls.length, 1, "Explicitly chosen deviceId must NOT trigger Bluetooth auto-escape");
+    assert.strictEqual(btTrackStopped, false, "Explicitly chosen Bluetooth stream must remain active");
+    explicitListener.stop();
+  } finally {
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: prevNav });
+    globalThis.AudioContext = prevAudioCtx;
+  }
+
+  passed++;
+  console.log("PASS: 14. Issue #127 pre-start acoustic kit loading and post-grant Bluetooth HFP auto-escape");
+}
+
 testServeConfigLocal()
   .then(() => testMicRhythmConstraints())
   .then(() => testAcousticKitWiringInApp())
   .then(() => testIssue125MicIsolationAndChipSelection())
+  .then(() => testIssue127PreStartKitLoadAndBtAutoEscape())
   .then(() => {
     console.log(`ALL ${passed} RHYTHM MATCH TESTS PASSED.`);
   })
