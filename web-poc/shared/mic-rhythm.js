@@ -197,7 +197,7 @@
         } else {
           stream = await nav.mediaDevices.getUserMedia({
             audio: {
-              echoCancellation: true,
+              echoCancellation: false,
               noiseSuppression: false,
               autoGainControl: false,
             },

@@ -14,6 +14,8 @@
   const DEFAULT_BPM = 90;
   const LOOKAHEAD_MS = 25;
   const SCHEDULE_AHEAD_SEC = 0.12;
+  const MASTER_GAIN = 0.85;
+  const MAX_LAG_SEC = 0.25;
   const STEPS_PER_BEAT = 2;
   const BEATS_PER_BAR = 4;
   const STEPS_PER_BAR = STEPS_PER_BEAT * BEATS_PER_BAR;
@@ -141,6 +143,12 @@
     },
   ];
 
+  function computeStepGainScale(voiceCount) {
+    const n = Number(voiceCount);
+    if (!Number.isFinite(n) || n <= 1) return 1;
+    return 1 / Math.sqrt(n);
+  }
+
   function clampBpm(bpm) {
     const n = Number(bpm);
     if (!Number.isFinite(n)) return DEFAULT_BPM;
@@ -264,6 +272,8 @@
     let timerId = null;
     let audioCtx = null;
     let destination = null;
+    let busGain = null;
+    let limiterNode = null;
     let sampleBank = null;
     let groove = GROOVES[0];
     let currentBpm = DEFAULT_BPM;
@@ -300,7 +310,7 @@
       try {
         const src = audioCtx.createBufferSource();
         src.buffer = sampleBank[key];
-        const target = destination || audioCtx.destination;
+        const target = busGain || destination || audioCtx.destination;
         if (typeof audioCtx.createGain === "function" && Number.isFinite(gainScale) && gainScale !== 1) {
           const g = audioCtx.createGain();
           if (g.gain) g.gain.value = gainScale;
@@ -325,7 +335,7 @@
         ? ["marimbaC4", "marimbaE4", "marimbaG4"]
         : ["marimbaG4", "marimbaE4", "marimbaC4"];
       for (let i = 0; i < notes.length; i++) {
-        playSample(notes[i], whenSec + i * 0.06, 0.85);
+        playSample(notes[i], whenSec + i * 0.06, 0.45);
       }
     }
 
@@ -370,8 +380,9 @@
       }
 
       const instruments = (groove && groove.steps && groove.steps[stepInBar]) || [];
+      const stepGain = computeStepGainScale(instruments.length);
       for (let i = 0; i < instruments.length; i++) {
-        playSample(instruments[i], whenSec, 1);
+        playSample(instruments[i], whenSec, stepGain);
       }
 
       if (stepInBar % STEPS_PER_BEAT === 0 && onBeatCb) {
@@ -398,6 +409,12 @@
           if (p && typeof p.catch === "function") p.catch(function () {});
         } catch (_err) {}
       }
+      if (audioCtx.state === "suspended") return;
+      if (audioCtx.currentTime - nextStepTimeSec > MAX_LAG_SEC) {
+        nextStepTimeSec = audioCtx.currentTime + 0.04;
+        currentStep = 0;
+        barIndex += 1;
+      }
       const horizonSec = audioCtx.currentTime + scheduleAheadSec;
       let guard = 0;
       while (nextStepTimeSec <= horizonSec && guard < 64) {
@@ -418,6 +435,27 @@
       const opts = startOpts || {};
       audioCtx = opts.audioCtx || null;
       destination = opts.destination || (audioCtx && audioCtx.destination) || null;
+      if (audioCtx && typeof audioCtx.createGain === "function") {
+        try {
+          busGain = audioCtx.createGain();
+          if (busGain.gain) busGain.gain.value = MASTER_GAIN;
+          if (typeof audioCtx.createDynamicsCompressor === "function") {
+            limiterNode = audioCtx.createDynamicsCompressor();
+            if (limiterNode.threshold) limiterNode.threshold.value = -2;
+            if (limiterNode.knee) limiterNode.knee.value = 6;
+            if (limiterNode.ratio) limiterNode.ratio.value = 12;
+            if (limiterNode.attack) limiterNode.attack.value = 0.003;
+            if (limiterNode.release) limiterNode.release.value = 0.08;
+            busGain.connect(limiterNode);
+            if (destination) limiterNode.connect(destination);
+          } else if (destination) {
+            busGain.connect(destination);
+          }
+        } catch (_err) {
+          busGain = null;
+          limiterNode = null;
+        }
+      }
       groove = getGroove(opts.grooveId);
       currentBpm = clampBpm(opts.bpm !== undefined ? opts.bpm : groove.defaultBpm);
       pendingBpm = null;
@@ -467,6 +505,18 @@
         } catch (_err) {}
       }
       activeSources = [];
+      if (busGain) {
+        try {
+          if (typeof busGain.disconnect === "function") busGain.disconnect();
+        } catch (_err) {}
+        busGain = null;
+      }
+      if (limiterNode) {
+        try {
+          if (typeof limiterNode.disconnect === "function") limiterNode.disconnect();
+        } catch (_err) {}
+        limiterNode = null;
+      }
       pendingBpm = null;
       // Intentionally do NOT close the shared audioCtx.
     }
@@ -499,9 +549,12 @@
     MIN_BPM: MIN_BPM,
     MAX_BPM: MAX_BPM,
     DEFAULT_BPM: DEFAULT_BPM,
+    MASTER_GAIN: MASTER_GAIN,
+    MAX_LAG_SEC: MAX_LAG_SEC,
     TEMPO_TIERS: TEMPO_TIERS,
     INSTRUMENT_KEYS: INSTRUMENT_KEYS,
     GROOVES: GROOVES,
+    computeStepGainScale: computeStepGainScale,
     clampBpm: clampBpm,
     getTempoTierForBpm: getTempoTierForBpm,
     listGrooves: listGrooves,
