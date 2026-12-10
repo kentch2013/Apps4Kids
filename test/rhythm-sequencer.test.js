@@ -409,4 +409,133 @@ test("9. tickScheduler re-anchors nextStepTimeSec cleanly after suspend/resume o
   seq.stop();
 });
 
-console.log(`ALL ${passed} RHYTHM SEQUENCER TESTS PASSED.`);
+// 10. On-disk acoustic rhythm-kit WAV assets, manifest.rhythm_kit, ATTRIBUTION.json, and SW precache wiring
+test("10. Bundled assets/audio/rhythm-kit/*.wav (14 files) are valid, attributed, and precached by SW and OfflineCache", () => {
+  const manifestPath = path.join(ROOT, "assets", "manifest.json");
+  const attrPath = path.join(ROOT, "assets", "ATTRIBUTION.json");
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  const attr = JSON.parse(fs.readFileSync(attrPath, "utf8"));
+
+  assert.ok(
+    manifest.rhythm_kit && typeof manifest.rhythm_kit === "object",
+    "assets/manifest.json must declare rhythm_kit"
+  );
+
+  const attrPaths = new Set((attr.assets || []).map((a) => a.path));
+  let totalBytes = 0;
+
+  for (const key of Sequencer.INSTRUMENT_KEYS) {
+    const entry = manifest.rhythm_kit[key];
+    assert.ok(entry, `manifest.rhythm_kit must include "${key}"`);
+    assert.strictEqual(entry.non_verbal, true, `rhythm_kit.${key} must declare non_verbal: true`);
+    assert.strictEqual(entry.path, `assets/audio/rhythm-kit/${key}.wav`, `rhythm_kit.${key} path mismatch`);
+    const abs = path.join(ROOT, entry.path);
+    assert.ok(fs.existsSync(abs), `Missing bundled rhythm-kit sample: ${entry.path}`);
+    const stat = fs.statSync(abs);
+    assert.ok(stat.size > 44 && stat.size <= 128 * 1024, `${entry.path} size ${stat.size} must be in (44, 131072]`);
+    totalBytes += stat.size;
+    const hdr = fs.readFileSync(abs).slice(0, 12);
+    assert.strictEqual(hdr.slice(0, 4).toString("ascii"), "RIFF", `${entry.path} must have RIFF header`);
+    assert.strictEqual(hdr.slice(8, 12).toString("ascii"), "WAVE", `${entry.path} must have WAVE header`);
+    assert.ok(attrPaths.has(entry.path), `assets/ATTRIBUTION.json must include ${entry.path}`);
+  }
+
+  assert.ok(totalBytes <= 650 * 1024, `Total rhythm-kit size (${totalBytes} bytes) must stay <= 650 KB`);
+
+  const swMod = require(path.join(WEB_POC_DIR, "sw.js"));
+  const offlineCacheMod = require(path.join(WEB_POC_DIR, "core", "shell", "offline-cache.js"));
+  const swUrls = swMod.extractManifestAssetUrls(manifest, "../");
+  const cacheUrls = offlineCacheMod.collectExpectedAssetUrls(manifest, "http://127.0.0.1:8444/web-poc/index.html");
+
+  for (const key of Sequencer.INSTRUMENT_KEYS) {
+    const relUrl = `../assets/audio/rhythm-kit/${key}.wav`;
+    const absUrl = `http://127.0.0.1:8444/assets/audio/rhythm-kit/${key}.wav`;
+    assert.ok(swUrls.includes(relUrl), `sw.js extractManifestAssetUrls must include ${relUrl}`);
+    assert.ok(cacheUrls.includes(absUrl), `offline-cache.js collectExpectedAssetUrls must include ${absUrl}`);
+  }
+});
+
+// 11. Async loadSampleBank(), per-AudioContext caching, per-key fallback, and live setSampleBank() hot-swap
+async function testLoadSampleBankAndHotSwap() {
+  assert.strictEqual(typeof Sequencer.getRhythmKitUrls, "function", "Must export getRhythmKitUrls");
+  assert.strictEqual(typeof Sequencer.loadSampleBank, "function", "Must export loadSampleBank");
+
+  const urls = Sequencer.getRhythmKitUrls();
+  for (const key of Sequencer.INSTRUMENT_KEYS) {
+    assert.strictEqual(urls[key], `../assets/audio/rhythm-kit/${key}.wav`);
+  }
+
+  const ctx = createMockAudioContext();
+  let fetchCalls = 0;
+  let decodeCalls = 0;
+  ctx.decodeAudioData = async function (arrBuf) {
+    decodeCalls++;
+    const tag = arrBuf && arrBuf._key ? arrBuf._key : "decoded";
+    const buf = ctx.createBuffer(1, 512, 22050);
+    buf._decodedKey = tag;
+    return buf;
+  };
+
+  const mockFetch = async function (url) {
+    fetchCalls++;
+    const key = path.basename(url, ".wav");
+    if (key === "shaker") {
+      return { ok: false, status: 404 };
+    }
+    return {
+      ok: true,
+      status: 200,
+      async arrayBuffer() {
+        return { byteLength: 64, _key: key };
+      },
+    };
+  };
+
+  const res1 = await Sequencer.loadSampleBank(ctx, { fetchFn: mockFetch });
+  assert.strictEqual(res1.totalCount, Sequencer.INSTRUMENT_KEYS.length);
+  assert.strictEqual(res1.loadedCount, Sequencer.INSTRUMENT_KEYS.length - 1, "13/14 samples should decode cleanly");
+  assert.strictEqual(res1.fallbackCount, 1, "Failed shaker fetch must gracefully fall back to procedural buffer");
+  assert.strictEqual(res1.sampleBank.kick._decodedKey, "kick");
+  assert.ok(res1.sampleBank.shaker && !res1.sampleBank.shaker._decodedKey, "shaker must fall back to procedural buffer");
+  assert.strictEqual(fetchCalls, Sequencer.INSTRUMENT_KEYS.length);
+  assert.strictEqual(decodeCalls, Sequencer.INSTRUMENT_KEYS.length - 1);
+
+  // Second call on same AudioContext must return cached result without re-fetching
+  const res2 = await Sequencer.loadSampleBank(ctx, { fetchFn: mockFetch });
+  assert.strictEqual(fetchCalls, Sequencer.INSTRUMENT_KEYS.length, "Cached AudioContext must not re-fetch");
+  assert.strictEqual(res2.sampleBank.kick, res1.sampleBank.kick);
+
+  // Live hot-swap via seq.setSampleBank()
+  const seq = Sequencer.createSequencer({
+    setIntervalFn: () => 1,
+    clearIntervalFn: () => {},
+  });
+  assert.strictEqual(typeof seq.setSampleBank, "function", "Sequencer instance must expose setSampleBank()");
+  seq.start({
+    audioCtx: ctx,
+    grooveId: "sunny-marimba",
+    bpm: 90,
+    tempoMode: "steady",
+  });
+  const countBefore = ctx._scheduledSources.length;
+  seq.setSampleBank(res1.sampleBank);
+  ctx.currentTime = 0.4;
+  seq.tickScheduler();
+  const afterSources = ctx._scheduledSources.slice(countBefore);
+  assert.ok(afterSources.length > 0, "Hot-swapped sequencer must continue scheduling steps");
+  const usedDecoded = afterSources.some((s) => s.buffer && s.buffer._decodedKey);
+  assert.strictEqual(usedDecoded, true, "Subsequent steps after setSampleBank() must use decoded AudioBuffers");
+  seq.stop();
+
+  passed++;
+  console.log("PASS: 11. loadSampleBank() decodes 14-sample kit with caching, per-key fallback, and setSampleBank() hot-swap");
+}
+
+testLoadSampleBankAndHotSwap()
+  .then(() => {
+    console.log(`ALL ${passed} RHYTHM SEQUENCER TESTS PASSED.`);
+  })
+  .catch((err) => {
+    console.error("FAIL:", err);
+    process.exit(1);
+  });

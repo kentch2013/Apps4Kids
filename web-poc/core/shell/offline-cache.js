@@ -75,6 +75,12 @@
         if (entry.bopped) addRel(entry.bopped);
       });
     }
+    if (manifest.rhythm_kit && typeof manifest.rhythm_kit === "object") {
+      Object.keys(manifest.rhythm_kit).forEach(function (key) {
+        const entry = manifest.rhythm_kit[key];
+        if (entry && entry.path) addRel(entry.path);
+      });
+    }
     return urls;
   }
 
@@ -86,7 +92,7 @@
       return { shellReady: false, voskCached: false };
     }
     const cacheName =
-      opts.cacheName || (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v36";
+      opts.cacheName || (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v37";
     const baseHref = opts.baseHref;
     const requiredShell = opts.requiredShellUrls || REQUIRED_SHELL_URLS;
     const optionalVosk = opts.optionalVoskUrls || OPTIONAL_VOSK_URLS;

@@ -654,8 +654,85 @@ test("11. Preview Groove plays/stops cleanly on #rhythmSetupCard and auto-stops 
   }
 });
 
+// 12. Preview Groove and live startRound() asynchronously load and hot-swap the acoustic sample kit
+async function testAcousticKitWiringInApp() {
+  let loadCalls = 0;
+  let hotSwapCalls = 0;
+  const fakeKit = { kick: { _decodedKey: "kick" } };
+  const fakeCtx = {
+    currentTime: 0,
+    state: "running",
+    destination: { id: "dest" },
+    resume() { return Promise.resolve(); },
+    close() {},
+  };
+  const fakeSeqMod = {
+    listGrooves: RhythmSequencer.listGrooves,
+    getGroove: RhythmSequencer.getGroove,
+    getTempoTierForBpm: RhythmSequencer.getTempoTierForBpm,
+    loadSampleBank() {
+      loadCalls++;
+      return Promise.resolve({
+        sampleBank: fakeKit,
+        loadedCount: 14,
+        fallbackCount: 0,
+        totalCount: 14,
+      });
+    },
+    createSequencer() {
+      return {
+        start() { return true; },
+        stop() {},
+        setSampleBank(bank) {
+          if (bank === fakeKit) hotSwapCalls++;
+        },
+      };
+    },
+  };
+
+  const mockDoc = { getElementById: () => null };
+  const started = RhythmApp.startPreviewGroove({
+    doc: mockDoc,
+    audioCtx: fakeCtx,
+    sequencerMod: fakeSeqMod,
+    grooveId: "sunny-marimba",
+  });
+  assert.strictEqual(started, true, "startPreviewGroove must start immediately");
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.strictEqual(loadCalls, 1, "startPreviewGroove must invoke sequencerMod.loadSampleBank()");
+  assert.strictEqual(hotSwapCalls, 1, "startPreviewGroove must hot-swap decoded kit via setSampleBank()");
+  RhythmApp.stopPreviewGroove(mockDoc);
+
+  const ctrl = RhythmApp.createController({
+    engineMod: RhythmEngine,
+    sequencerMod: fakeSeqMod,
+    apiKeyStoreMod: ApiKeyStore,
+    micRhythmMod: null,
+    crittersMod: Critters,
+    boardEl: { innerHTML: "" },
+    getAudioContext: () => fakeCtx,
+    getAudioDestination: () => fakeCtx.destination,
+    requestAnimationFrameFn: () => 1,
+    cancelAnimationFrameFn: () => {},
+    setTimeoutFn: () => 1,
+    clearTimeoutFn: () => {},
+  });
+  ctrl.createEngineForSession([], { tier: 1, rhythmOptions: { bpm: 90, durationSec: 60 } });
+  ctrl.startRound();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.strictEqual(loadCalls, 2, "startRound must invoke sequencerMod.loadSampleBank()");
+  assert.strictEqual(hotSwapCalls, 2, "startRound must hot-swap decoded kit via setSampleBank()");
+  ctrl.unmount();
+
+  passed++;
+  console.log("PASS: 12. Preview Groove and startRound() load and hot-swap acoustic rhythm-kit samples");
+}
+
 testServeConfigLocal()
   .then(() => testMicRhythmConstraints())
+  .then(() => testAcousticKitWiringInApp())
   .then(() => {
     console.log(`ALL ${passed} RHYTHM MATCH TESTS PASSED.`);
   })

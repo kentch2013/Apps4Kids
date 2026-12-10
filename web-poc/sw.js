@@ -12,7 +12,7 @@ const PRECACHE_MANIFEST =
       : { PRECACHE_ASSETS: (typeof self !== "undefined" && self.APPS4KIDS_PRECACHE_ASSETS) || [] };
 
 const CACHE_PREFIX = "apps4kids-webpoc-";
-const CACHE_NAME = "apps4kids-webpoc-v36";
+const CACHE_NAME = "apps4kids-webpoc-v37";
 const MANIFEST_URL = "../assets/manifest.json";
 const PRECACHE_ASSETS = Array.isArray(PRECACHE_MANIFEST.PRECACHE_ASSETS)
   ? PRECACHE_MANIFEST.PRECACHE_ASSETS
@@ -74,6 +74,12 @@ function extractManifestAssetUrls(manifest, prefix) {
       if (!entry) return;
       if (entry.normal) addRel(entry.normal);
       if (entry.bopped) addRel(entry.bopped);
+    });
+  }
+  if (manifest.rhythm_kit && typeof manifest.rhythm_kit === "object") {
+    Object.keys(manifest.rhythm_kit).forEach(function (key) {
+      const entry = manifest.rhythm_kit[key];
+      if (entry && entry.path) addRel(entry.path);
     });
   }
   return urls;

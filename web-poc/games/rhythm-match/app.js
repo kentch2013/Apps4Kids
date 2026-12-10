@@ -142,8 +142,9 @@
 
     const grooveMeta = findGrooveMeta(selectedGrooveId, seqMod);
     const dest = cfg.destination || ctx.destination || null;
-    previewSequencer = seqMod.createSequencer({});
-    const ok = previewSequencer.start({
+    const seqInstance = seqMod.createSequencer({});
+    previewSequencer = seqInstance;
+    const ok = seqInstance.start({
       audioCtx: ctx,
       destination: dest,
       grooveId: selectedGrooveId,
@@ -151,6 +152,26 @@
       tempoMode: "steady",
     });
     previewPlaying = Boolean(ok);
+    if (previewPlaying && typeof seqMod.loadSampleBank === "function") {
+      try {
+        const loadPromise = seqMod.loadSampleBank(ctx);
+        if (loadPromise && typeof loadPromise.then === "function") {
+          loadPromise
+            .then(function (res) {
+              if (
+                previewPlaying &&
+                previewSequencer === seqInstance &&
+                res &&
+                res.sampleBank &&
+                typeof seqInstance.setSampleBank === "function"
+              ) {
+                seqInstance.setSampleBank(res.sampleBank);
+              }
+            })
+            .catch(function () {});
+        }
+      } catch (_err) {}
+    }
     syncPreviewButtonUi(d);
     return previewPlaying;
   }
@@ -654,9 +675,10 @@
       const ctx = ensureAudioContext();
       const dest = getAudioDestination() || (ctx && ctx.destination) || null;
       if (sequencerMod && typeof sequencerMod.createSequencer === "function") {
-        sequencer = sequencerMod.createSequencer({});
+        const activeSeq = sequencerMod.createSequencer({});
+        sequencer = activeSeq;
         const st = engine.getState();
-        sequencer.start({
+        activeSeq.start({
           audioCtx: ctx,
           destination: dest,
           grooveId: activeGrooveId,
@@ -680,6 +702,25 @@
             renderBoard();
           },
         });
+        if (ctx && typeof sequencerMod.loadSampleBank === "function") {
+          try {
+            const loadPromise = sequencerMod.loadSampleBank(ctx);
+            if (loadPromise && typeof loadPromise.then === "function") {
+              loadPromise
+                .then(function (res) {
+                  if (
+                    sequencer === activeSeq &&
+                    res &&
+                    res.sampleBank &&
+                    typeof activeSeq.setSampleBank === "function"
+                  ) {
+                    activeSeq.setSampleBank(res.sampleBank);
+                  }
+                })
+                .catch(function () {});
+            }
+          } catch (_err) {}
+        }
       }
 
       startMicDetector();
