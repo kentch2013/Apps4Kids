@@ -255,6 +255,7 @@ test("6. Manifest, index.html, sw.js (dynamic SW without config.local.js + offli
 
   const html = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
   assert.ok(html.includes('id="rhythmSetupCard"'), "index.html must include #rhythmSetupCard");
+  assert.ok(html.includes('id="rhythmPreviewBtn"'), "index.html must include #rhythmPreviewBtn");
   assert.ok(html.includes('id="rhythmBoard"'), "index.html must include #rhythmBoard");
   assert.ok(html.includes(`SW ${expectedSwTag}`), `index.html #appVersionBadge must reflect SW ${expectedSwTag}`);
   assert.strictEqual(
@@ -310,6 +311,7 @@ test("6. Manifest, index.html, sw.js (dynamic SW without config.local.js + offli
   assert.ok(rhythmCss.includes(".rhythm-status-banner[hidden]"), "rhythm-match/styles.css must guard .rhythm-status-banner[hidden]");
   assert.ok(rhythmCss.includes(".rhythm-beat-dot.is-beat-one"), "rhythm-match/styles.css must style .rhythm-beat-dot.is-beat-one");
   assert.ok(rhythmCss.includes(".rhythm-clap-cue"), "rhythm-match/styles.css must style .rhythm-clap-cue");
+  assert.ok(rhythmCss.includes(".rhythm-preview-btn"), "rhythm-match/styles.css must style .rhythm-preview-btn");
   assert.strictEqual(
     swMod.PRECACHE_ASSETS.includes("./config.local.js"),
     false,
@@ -467,7 +469,193 @@ async function testServeConfigLocal() {
   });
 }
 
+// 10. MicRhythm disables echoCancellation, noiseSuppression, and autoGainControl on getUserMedia
+async function testMicRhythmConstraints() {
+  let capturedConstraints = null;
+  const fakeStream = { getTracks() { return [{ stop() {} }]; } };
+  const fakeCtx = {
+    state: "running",
+    sampleRate: 48000,
+    createMediaStreamSource() { return { connect() {}, disconnect() {} }; },
+    createAnalyser() { return { fftSize: 512, frequencyBinCount: 256, smoothingTimeConstant: 0.2, disconnect() {}, getByteFrequencyData() {} }; },
+    close() {},
+  };
+  const prevNav = globalThis.navigator;
+  const prevAudioCtx = globalThis.AudioContext;
+  try {
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: {
+        mediaDevices: {
+          async getUserMedia(constraints) {
+            capturedConstraints = constraints;
+            return fakeStream;
+          },
+        },
+      },
+    });
+    globalThis.AudioContext = function () { return fakeCtx; };
+    const listener = MicRhythm.createMicRhythmListener({ sensitivity: 0.6 });
+    const res = await listener.start();
+    assert.strictEqual(res.started, true, "MicRhythm listener must start with mock getUserMedia");
+    assert.ok(capturedConstraints && capturedConstraints.audio, "getUserMedia must receive audio constraints");
+    assert.strictEqual(capturedConstraints.audio.echoCancellation, false, "MicRhythm must disable echoCancellation");
+    assert.strictEqual(capturedConstraints.audio.noiseSuppression, false, "MicRhythm must disable noiseSuppression");
+    assert.strictEqual(capturedConstraints.audio.autoGainControl, false, "MicRhythm must disable autoGainControl");
+    listener.stop();
+    passed++;
+    console.log("PASS: 10. MicRhythm disables echoCancellation, noiseSuppression, and autoGainControl");
+  } finally {
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: prevNav });
+    globalThis.AudioContext = prevAudioCtx;
+  }
+}
+
+// 11. Preview Groove toggle lifecycle on #rhythmSetupCard with zero getUserMedia calls
+test("11. Preview Groove plays/stops cleanly on #rhythmSetupCard and auto-stops on game switch or Start Game with 0 getUserMedia calls", () => {
+  assert.strictEqual(typeof RhythmApp.startPreviewGroove, "function", "RhythmApp must export startPreviewGroove");
+  assert.strictEqual(typeof RhythmApp.stopPreviewGroove, "function", "RhythmApp must export stopPreviewGroove");
+  assert.strictEqual(typeof RhythmApp.isPreviewPlaying, "function", "RhythmApp must export isPreviewPlaying");
+
+  let getUserMediaCalls = 0;
+  let seqStartCalls = 0;
+  let seqStopCalls = 0;
+  let lastGrooveId = null;
+  let previewCtxClosed = false;
+
+  const fakePreviewCtx = {
+    currentTime: 0,
+    state: "running",
+    destination: { id: "preview-dest" },
+    resume() { return Promise.resolve(); },
+    close() { previewCtxClosed = true; },
+  };
+  const fakeSeqMod = {
+    listGrooves: RhythmSequencer.listGrooves,
+    getGroove: RhythmSequencer.getGroove,
+    getTempoTierForBpm: RhythmSequencer.getTempoTierForBpm,
+    createSequencer() {
+      return {
+        start(opts) {
+          seqStartCalls++;
+          lastGrooveId = opts.grooveId;
+          return true;
+        },
+        stop() {
+          seqStopCalls++;
+        },
+      };
+    },
+  };
+
+  function makeMockEl(id) {
+    const listeners = {};
+    const attrs = {};
+    const classes = new Set();
+    return {
+      id,
+      hidden: false,
+      textContent: "",
+      innerHTML: "",
+      value: "0.6",
+      classList: {
+        toggle(c, force) {
+          if (force) classes.add(c);
+          else classes.delete(c);
+        },
+        contains(c) { return classes.has(c); },
+      },
+      setAttribute(k, v) { attrs[k] = String(v); },
+      getAttribute(k) { return attrs[k]; },
+      addEventListener(ev, fn) {
+        listeners[ev] = listeners[ev] || [];
+        listeners[ev].push(fn);
+      },
+      click() {
+        (listeners.click || []).forEach((fn) => fn.call(this));
+      },
+    };
+  }
+
+  const els = {
+    rhythmSetupCard: makeMockEl("rhythmSetupCard"),
+    rhythmTempoModeList: makeMockEl("rhythmTempoModeList"),
+    rhythmGrooveList: makeMockEl("rhythmGrooveList"),
+    rhythmPreviewBtn: makeMockEl("rhythmPreviewBtn"),
+    rhythmPreviewStatus: makeMockEl("rhythmPreviewStatus"),
+    rhythmSensitivityInput: makeMockEl("rhythmSensitivityInput"),
+    rhythmSensitivityValue: makeMockEl("rhythmSensitivityValue"),
+  };
+  const mockDoc = { getElementById: (id) => els[id] || null };
+
+  const prevNav = globalThis.navigator;
+  try {
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: {
+        mediaDevices: {
+          getUserMedia() {
+            getUserMediaCalls++;
+            return Promise.reject(new Error("Preview must never call getUserMedia"));
+          },
+        },
+      },
+    });
+
+    const started = RhythmApp.startPreviewGroove({
+      doc: mockDoc,
+      audioCtx: fakePreviewCtx,
+      sequencerMod: fakeSeqMod,
+      grooveId: "bouncy-bunny",
+    });
+    assert.strictEqual(started, true, "startPreviewGroove must return true");
+    assert.strictEqual(RhythmApp.isPreviewPlaying(), true);
+    assert.strictEqual(seqStartCalls, 1);
+    assert.strictEqual(lastGrooveId, "bouncy-bunny");
+    assert.strictEqual(els.rhythmPreviewBtn.getAttribute("aria-pressed"), "true");
+    assert.strictEqual(els.rhythmPreviewBtn.classList.contains("is-playing"), true);
+    assert.strictEqual(getUserMediaCalls, 0, "Preview Groove must make 0 getUserMedia calls");
+
+    // Switching away from Rhythm Match must auto-stop preview
+    RhythmApp.plugin.renderSetupOptions(false, mockDoc);
+    assert.strictEqual(RhythmApp.isPreviewPlaying(), false, "Switching games must auto-stop Preview Groove");
+    assert.ok(seqStopCalls >= 1);
+    assert.strictEqual(els.rhythmPreviewBtn.getAttribute("aria-pressed"), "false");
+
+    // Start preview again, then start a real game session -> must auto-stop preview
+    RhythmApp.startPreviewGroove({
+      doc: mockDoc,
+      audioCtx: fakePreviewCtx,
+      sequencerMod: fakeSeqMod,
+      grooveId: "parade-march",
+    });
+    assert.strictEqual(RhythmApp.isPreviewPlaying(), true);
+
+    const ctrl = RhythmApp.createController({
+      engineMod: RhythmEngine,
+      sequencerMod: fakeSeqMod,
+      apiKeyStoreMod: ApiKeyStore,
+      micRhythmMod: null,
+      crittersMod: Critters,
+      boardEl: { innerHTML: "" },
+      requestAnimationFrameFn: () => 1,
+      cancelAnimationFrameFn: () => {},
+      setTimeoutFn: () => 1,
+      clearTimeoutFn: () => {},
+    });
+    ctrl.createEngineForSession([], { tier: 1, rhythmOptions: { bpm: 90, durationSec: 60 } });
+    assert.strictEqual(RhythmApp.isPreviewPlaying(), false, "Starting a game session must auto-stop Preview Groove");
+    assert.strictEqual(previewCtxClosed, false, "Caller-supplied audioCtx must not be closed by stopPreviewGroove");
+    assert.strictEqual(getUserMediaCalls, 0, "Preview Groove lifecycle must make 0 getUserMedia calls");
+    ctrl.unmount();
+  } finally {
+    RhythmApp.stopPreviewGroove(mockDoc);
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: prevNav });
+  }
+});
+
 testServeConfigLocal()
+  .then(() => testMicRhythmConstraints())
   .then(() => {
     console.log(`ALL ${passed} RHYTHM MATCH TESTS PASSED.`);
   })

@@ -322,4 +322,91 @@ test("7. Sequencer routes audio through provided destination and stop() cleans u
   assert.strictEqual(ctx._isClosed(), false, "stop() must NOT close the shared AudioContext");
 });
 
+// 8. Beat-1 & full-groove headroom limiting (<= 1.0 peak, 0 clipped samples, audible signal)
+test("8. Sequencer headroom scaling keeps all 6 grooves (including Beat-1 5-voice stack) <= 1.0 peak with 0 clipped samples", () => {
+  assert.strictEqual(typeof Sequencer.computeStepGainScale, "function", "Must export computeStepGainScale");
+  assert.ok(
+    Number.isFinite(Sequencer.MASTER_GAIN) && Sequencer.MASTER_GAIN > 0 && Sequencer.MASTER_GAIN <= 1,
+    "Must export valid MASTER_GAIN in (0, 1]"
+  );
+
+  const ctx = createMockAudioContext();
+  const bank = Sequencer.createProceduralSampleBank(ctx);
+
+  for (const groove of Sequencer.GROOVES) {
+    let groovePeak = 0;
+    for (let stepIdx = 0; stepIdx < groove.steps.length; stepIdx++) {
+      const insts = groove.steps[stepIdx];
+      if (!insts || insts.length === 0) continue;
+      let maxLen = 0;
+      for (const key of insts) {
+        if (bank[key]) maxLen = Math.max(maxLen, bank[key].length);
+      }
+      const mix = new Float32Array(maxLen);
+      const stepScale = Sequencer.computeStepGainScale(insts.length);
+      const totalScale = stepScale * Sequencer.MASTER_GAIN;
+      for (const key of insts) {
+        const ch = bank[key].getChannelData(0);
+        for (let i = 0; i < ch.length; i++) {
+          mix[i] += ch[i] * totalScale;
+        }
+      }
+      let peak = 0;
+      let clipped = 0;
+      for (let i = 0; i < mix.length; i++) {
+        const a = Math.abs(mix[i]);
+        if (a > peak) peak = a;
+        if (a > 1.0) clipped++;
+      }
+      assert.strictEqual(clipped, 0, `${groove.id} step ${stepIdx} must have 0 clipped samples (peak=${peak.toFixed(4)})`);
+      assert.ok(peak <= 1.0, `${groove.id} step ${stepIdx} peak ${peak.toFixed(4)} must be <= 1.0`);
+      if (peak > groovePeak) groovePeak = peak;
+    }
+    assert.ok(groovePeak >= 0.15, `${groove.id} must remain clearly audible (peak=${groovePeak.toFixed(4)})`);
+  }
+});
+
+// 9. Scheduler lag / suspend-resume re-anchoring prevents burst of stale past-due steps
+test("9. tickScheduler re-anchors nextStepTimeSec cleanly after suspend/resume or clock lag without stale bursts", () => {
+  const ctx = createMockAudioContext();
+  const beats = [];
+  const seq = Sequencer.createSequencer({
+    setIntervalFn: () => 1,
+    clearIntervalFn: () => {},
+  });
+
+  seq.start({
+    audioCtx: ctx,
+    grooveId: "sunny-marimba",
+    bpm: 90,
+    tempoMode: "steady",
+    onBeat: (info) => beats.push(info),
+  });
+
+  const initialBeats = beats.length;
+  assert.ok(initialBeats >= 1, "Initial start should schedule Beat 1");
+
+  // Simulate OS/tab lag or suspend jump of +3.0 seconds
+  ctx.currentTime = 3.0;
+  seq.tickScheduler();
+
+  const addedBeats = beats.length - initialBeats;
+  assert.ok(
+    addedBeats <= 2,
+    `Clock lag jump of +3.0s must re-anchor instead of bursting stale beats (got ${addedBeats} beats)`
+  );
+  const latestBeat = beats[beats.length - 1];
+  assert.ok(
+    latestBeat.scheduledTimeSec >= 3.0,
+    `Re-anchored beat time ${latestBeat.scheduledTimeSec} must be >= currentTime (3.0)`
+  );
+  for (let i = 1; i < beats.length; i++) {
+    assert.ok(
+      beats[i].scheduledTimeSec > beats[i - 1].scheduledTimeSec,
+      "Beat scheduledTimeSec must stay strictly monotonic across lag re-anchor"
+    );
+  }
+  seq.stop();
+});
+
 console.log(`ALL ${passed} RHYTHM SEQUENCER TESTS PASSED.`);
