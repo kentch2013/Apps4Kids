@@ -320,3 +320,23 @@
   box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.28);
   transform: scale(1.24);
 }
+.rhythm-preview-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.rhythm-preview-btn {
+  min-height: 44px;
+  min-width: 140px;
+}
+.rhythm-preview-btn.is-playing {
+  background: #2563eb;
+  color: #ffffff;
+  border-color: #1d4ed8;
+}
+.rhythm-preview-status {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #475569;
+}

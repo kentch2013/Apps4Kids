@@ -16,6 +16,11 @@
 
   let selectedTempoMode = "surprise";
   let selectedGrooveId = "sunny-marimba";
+  let previewSequencer = null;
+  let previewPlaying = false;
+  let previewLocalAudioCtx = null;
+  let previewDoc = null;
+  const wiredPreviewButtons = typeof WeakSet === "function" ? new WeakSet() : null;
 
   function escapeAttr(val) {
     return String(val == null ? "" : val)
@@ -39,6 +44,119 @@
       return sequencerMod.listGrooves();
     }
     return [{ id: "sunny-marimba", name: "Sunny Marimba", defaultBpm: 90, stepsPerBar: 8 }];
+  }
+
+  function findGrooveMeta(grooveId, sequencerMod) {
+    const grooves = getAvailableGrooves(sequencerMod);
+    for (let i = 0; i < grooves.length; i++) {
+      if (grooves[i].id === grooveId) return grooves[i];
+    }
+    return grooves[0];
+  }
+
+  function syncPreviewButtonUi(doc) {
+    const d = doc || previewDoc || (typeof document !== "undefined" ? document : null);
+    if (!d || typeof d.getElementById !== "function") return;
+    const btn = d.getElementById("rhythmPreviewBtn");
+    const statusEl = d.getElementById("rhythmPreviewStatus");
+    if (btn) {
+      btn.textContent = previewPlaying ? "Stop Preview" : "Preview Groove";
+      if (typeof btn.setAttribute === "function") {
+        btn.setAttribute("aria-pressed", previewPlaying ? "true" : "false");
+      }
+      if (btn.classList && typeof btn.classList.toggle === "function") {
+        btn.classList.toggle("is-playing", previewPlaying);
+      }
+    }
+    if (statusEl) {
+      if (previewPlaying) {
+        const meta = findGrooveMeta(selectedGrooveId, root && root.Apps4KidsRhythmSequencer);
+        statusEl.textContent = "Playing " + meta.name + " (mic off)";
+      } else {
+        statusEl.textContent = "Mic off · tap to test audio";
+      }
+    }
+  }
+
+  function stopPreviewGroove(doc) {
+    previewPlaying = false;
+    if (previewSequencer && typeof previewSequencer.stop === "function") {
+      try {
+        previewSequencer.stop();
+      } catch (_err) {}
+    }
+    previewSequencer = null;
+    if (previewLocalAudioCtx) {
+      try {
+        if (typeof previewLocalAudioCtx.close === "function") {
+          previewLocalAudioCtx.close();
+        }
+      } catch (_err) {}
+      previewLocalAudioCtx = null;
+    }
+    syncPreviewButtonUi(doc || previewDoc);
+  }
+
+  function startPreviewGroove(opts) {
+    const cfg = opts || {};
+    const d = cfg.doc || previewDoc || (typeof document !== "undefined" ? document : null);
+    if (d) previewDoc = d;
+    const seqMod = cfg.sequencerMod || (root && root.Apps4KidsRhythmSequencer);
+    if (!seqMod || typeof seqMod.createSequencer !== "function") {
+      stopPreviewGroove(d);
+      return false;
+    }
+    if (typeof cfg.grooveId === "string" && cfg.grooveId) {
+      selectedGrooveId = cfg.grooveId;
+    }
+
+    if (previewSequencer && typeof previewSequencer.stop === "function") {
+      try {
+        previewSequencer.stop();
+      } catch (_err) {}
+      previewSequencer = null;
+    }
+
+    let ctx = cfg.audioCtx || previewLocalAudioCtx || null;
+    if (!ctx) {
+      const AudioCtxCtor = root && (root.AudioContext || root.webkitAudioContext);
+      if (AudioCtxCtor) {
+        try {
+          previewLocalAudioCtx = new AudioCtxCtor();
+          ctx = previewLocalAudioCtx;
+        } catch (_err) {
+          ctx = null;
+        }
+      }
+    }
+    if (!ctx) {
+      stopPreviewGroove(d);
+      return false;
+    }
+    if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+      try {
+        const p = ctx.resume();
+        if (p && typeof p.catch === "function") p.catch(function () {});
+      } catch (_err) {}
+    }
+
+    const grooveMeta = findGrooveMeta(selectedGrooveId, seqMod);
+    const dest = cfg.destination || ctx.destination || null;
+    previewSequencer = seqMod.createSequencer({});
+    const ok = previewSequencer.start({
+      audioCtx: ctx,
+      destination: dest,
+      grooveId: selectedGrooveId,
+      bpm: grooveMeta.defaultBpm || 90,
+      tempoMode: "steady",
+    });
+    previewPlaying = Boolean(ok);
+    syncPreviewButtonUi(d);
+    return previewPlaying;
+  }
+
+  function isPreviewPlaying() {
+    return previewPlaying;
   }
 
   function createController(deps) {
@@ -118,6 +236,7 @@
     }
 
     function createEngineForSession(_items, sessionCfg) {
+      stopPreviewGroove();
       lastSessionCfg = sessionCfg || {};
       const opts = lastSessionCfg.rhythmOptions || {};
       activeTempoMode = opts.tempoMode === "steady" || opts.tempoMode === "surprise"
@@ -506,6 +625,7 @@
     }
 
     function startRound(startTimeMs) {
+      stopPreviewGroove();
       stopTimersAndMic();
       if (!engine) {
         createEngineForSession([], lastSessionCfg || { tier: 1 });
@@ -571,6 +691,7 @@
     }
 
     function mount(containerEl, sessionCfg) {
+      stopPreviewGroove();
       if (containerEl) {
         boardEl = containerEl;
       }
@@ -608,6 +729,7 @@
     }
 
     function unmount() {
+      stopPreviewGroove();
       reset();
       engine = null;
       if (boardEl) {
@@ -644,10 +766,14 @@
   function renderRhythmSetupOptions(isSelected, doc) {
     const d = doc || (typeof document !== "undefined" ? document : null);
     if (!d) return;
+    previewDoc = d;
     const card = d.getElementById("rhythmSetupCard");
     if (!card) return;
     card.hidden = !isSelected;
-    if (!isSelected) return;
+    if (!isSelected) {
+      stopPreviewGroove(d);
+      return;
+    }
 
     const modeList = d.getElementById("rhythmTempoModeList");
     if (modeList) {
@@ -688,6 +814,9 @@
         for (let i = 0; i < btns.length; i++) {
           btns[i].addEventListener("click", function () {
             selectedGrooveId = this.getAttribute("data-rhythm-groove") || "sunny-marimba";
+            if (previewPlaying) {
+              startPreviewGroove({ doc: d, grooveId: selectedGrooveId });
+            }
             renderRhythmSetupOptions(true, d);
           });
         }
@@ -704,12 +833,14 @@
         sensValue.textContent = Math.round(sens * 100) + "%";
       }
     }
+    syncPreviewButtonUi(d);
   }
 
   function initRhythmSetupUI(doc) {
     const d = doc || (typeof document !== "undefined" ? document : null);
     const apiKeyStore = root && root.Apps4KidsApiKeyStore;
     if (!d) return;
+    previewDoc = d;
     const sensInput = d.getElementById("rhythmSensitivityInput");
     const sensValue = d.getElementById("rhythmSensitivityValue");
     if (sensInput && apiKeyStore) {
@@ -720,6 +851,18 @@
         }
       });
     }
+    const previewBtn = d.getElementById("rhythmPreviewBtn");
+    if (previewBtn && (!wiredPreviewButtons || !wiredPreviewButtons.has(previewBtn))) {
+      if (wiredPreviewButtons) wiredPreviewButtons.add(previewBtn);
+      previewBtn.addEventListener("click", function () {
+        if (previewPlaying) {
+          stopPreviewGroove(d);
+        } else {
+          startPreviewGroove({ doc: d });
+        }
+      });
+    }
+    syncPreviewButtonUi(d);
   }
 
   const plugin = {
@@ -756,6 +899,11 @@
   return {
     id: GAME_ID,
     createController: createController,
+    startPreviewGroove: startPreviewGroove,
+    stopPreviewGroove: stopPreviewGroove,
+    isPreviewPlaying: isPreviewPlaying,
+    renderRhythmSetupOptions: renderRhythmSetupOptions,
+    initRhythmSetupUI: initRhythmSetupUI,
     plugin: plugin,
   };
 });
