@@ -20,6 +20,23 @@ const CANONICAL_DOMAINS = [
 
 const REQUIRED_SFX = ["bop", "pop_up", "duck_down", "round_win"];
 
+const REQUIRED_RHYTHM_KIT = [
+  "kick",
+  "woodblockHi",
+  "woodblockLo",
+  "shaker",
+  "bell",
+  "marimbaC4",
+  "marimbaD4",
+  "marimbaE4",
+  "marimbaG4",
+  "marimbaA4",
+  "marimbaC5",
+  "bassC3",
+  "bassF2",
+  "bassG2",
+];
+
 const REQUIRED_PROMPTS = [
   "hint_try_saying",
   "calib_say_hi",
@@ -283,6 +300,26 @@ function validateAssets(baseDir) {
     );
   }
 
+  // Validate Rhythm Kit (when declared in manifest)
+  const rhythmKitObj =
+    manifest.rhythm_kit && typeof manifest.rhythm_kit === "object" ? manifest.rhythm_kit : null;
+  if (rhythmKitObj) {
+    for (const key of REQUIRED_RHYTHM_KIT) {
+      const entry = rhythmKitObj[key];
+      if (!entry) {
+        errors.push(`assets/manifest.json rhythm_kit missing required instrument "${key}"`);
+        continue;
+      }
+      if (entry.non_verbal !== true) {
+        errors.push(`rhythm_kit "${key}" must declare non_verbal: true`);
+      }
+      const abs = path.join(root, entry.path || "");
+      errors.push(
+        ...validateAudioFile(abs, { maxBytes: MAX_SFX_AUDIO_BYTES, label: `rhythm_kit:${key}` })
+      );
+    }
+  }
+
   // Validate Prompts
   const promptsObj = manifest.prompts && typeof manifest.prompts === "object" ? manifest.prompts : {};
   for (const key of REQUIRED_PROMPTS) {
@@ -361,6 +398,7 @@ function validateAssets(baseDir) {
       itemCount: verifiedItemCount,
       sfxCount: Object.keys(sfxObj).length,
       promptCount: Object.keys(promptsObj).length,
+      rhythmKitCount: rhythmKitObj ? Object.keys(rhythmKitObj).length : 0,
       diskAssetCount: diskAssets.size,
       attributionCount: Array.isArray(attribution.assets) ? attribution.assets.length : 0,
     },

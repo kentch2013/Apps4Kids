@@ -19,6 +19,8 @@
   const STEPS_PER_BEAT = 2;
   const BEATS_PER_BAR = 4;
   const STEPS_PER_BAR = STEPS_PER_BEAT * BEATS_PER_BAR;
+  const RHYTHM_KIT_BASE_PATH = "../assets/audio/rhythm-kit/";
+  const decodedBankCache = typeof WeakMap === "function" ? new WeakMap() : null;
 
   const TEMPO_TIERS = {
     slow: { id: "slow", label: "Slow", critter: "Turtle", bpm: 75 },
@@ -258,6 +260,95 @@
     return bank;
   }
 
+  function getRhythmKitUrls(basePath) {
+    const prefix = typeof basePath === "string" && basePath ? basePath : RHYTHM_KIT_BASE_PATH;
+    const urls = {};
+    for (let i = 0; i < INSTRUMENT_KEYS.length; i++) {
+      const key = INSTRUMENT_KEYS[i];
+      urls[key] = prefix + key + ".wav";
+    }
+    return urls;
+  }
+
+  async function loadSampleBank(audioCtx, options) {
+    const opts = options || {};
+    const basePath = typeof opts.basePath === "string" && opts.basePath ? opts.basePath : RHYTHM_KIT_BASE_PATH;
+    const fetchFn =
+      typeof opts.fetchFn === "function"
+        ? opts.fetchFn
+        : typeof fetch === "function"
+          ? fetch
+          : null;
+
+    if (decodedBankCache && audioCtx && !opts.bypassCache) {
+      const byBase = decodedBankCache.get(audioCtx);
+      if (byBase && byBase[basePath]) {
+        return byBase[basePath];
+      }
+    }
+
+    const fallbackBank = createProceduralSampleBank(audioCtx);
+    const mergedBank = Object.assign({}, fallbackBank);
+    const totalCount = INSTRUMENT_KEYS.length;
+
+    if (!audioCtx || typeof audioCtx.decodeAudioData !== "function" || !fetchFn) {
+      return {
+        sampleBank: mergedBank,
+        loadedCount: 0,
+        fallbackCount: totalCount,
+        totalCount: totalCount,
+      };
+    }
+
+    const urls = getRhythmKitUrls(basePath);
+    let loadedCount = 0;
+    let fallbackCount = 0;
+
+    await Promise.all(
+      INSTRUMENT_KEYS.map(async function (key) {
+        try {
+          const res = await fetchFn(urls[key]);
+          if (!res || !res.ok || typeof res.arrayBuffer !== "function") {
+            fallbackCount++;
+            return;
+          }
+          const arrayBuf = await res.arrayBuffer();
+          if (!arrayBuf) {
+            fallbackCount++;
+            return;
+          }
+          const decoded = await audioCtx.decodeAudioData(arrayBuf);
+          if (decoded) {
+            mergedBank[key] = decoded;
+            loadedCount++;
+          } else {
+            fallbackCount++;
+          }
+        } catch (_err) {
+          fallbackCount++;
+        }
+      })
+    );
+
+    const result = {
+      sampleBank: mergedBank,
+      loadedCount: loadedCount,
+      fallbackCount: fallbackCount,
+      totalCount: totalCount,
+    };
+
+    if (decodedBankCache && audioCtx && loadedCount > 0) {
+      let byBase = decodedBankCache.get(audioCtx);
+      if (!byBase) {
+        byBase = {};
+        decodedBankCache.set(audioCtx, byBase);
+      }
+      byBase[basePath] = result;
+    }
+
+    return result;
+  }
+
   function createSequencer(options) {
     const cfg = options || {};
     const setIntervalFn = typeof cfg.setIntervalFn === "function" ? cfg.setIntervalFn : setInterval;
@@ -489,6 +580,12 @@
       return clamped;
     }
 
+    function setSampleBank(nextBank) {
+      if (!nextBank || typeof nextBank !== "object") return false;
+      sampleBank = sampleBank ? Object.assign({}, sampleBank, nextBank) : Object.assign({}, nextBank);
+      return true;
+    }
+
     function stop() {
       running = false;
       if (timerId !== null) {
@@ -539,6 +636,7 @@
       start: start,
       stop: stop,
       setBpm: setBpm,
+      setSampleBank: setSampleBank,
       tickScheduler: tickScheduler,
       getState: getState,
       listGrooves: listGrooves,
@@ -551,6 +649,7 @@
     DEFAULT_BPM: DEFAULT_BPM,
     MASTER_GAIN: MASTER_GAIN,
     MAX_LAG_SEC: MAX_LAG_SEC,
+    RHYTHM_KIT_BASE_PATH: RHYTHM_KIT_BASE_PATH,
     TEMPO_TIERS: TEMPO_TIERS,
     INSTRUMENT_KEYS: INSTRUMENT_KEYS,
     GROOVES: GROOVES,
@@ -559,7 +658,9 @@
     getTempoTierForBpm: getTempoTierForBpm,
     listGrooves: listGrooves,
     getGroove: getGroove,
+    getRhythmKitUrls: getRhythmKitUrls,
     createProceduralSampleBank: createProceduralSampleBank,
+    loadSampleBank: loadSampleBank,
     createSequencer: createSequencer,
   };
 });

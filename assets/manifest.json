@@ -2154,5 +2154,105 @@
       "normal": "assets/visuals/critters/mole_normal.webp",
       "bopped": "assets/visuals/critters/mole_bopped.webp"
     }
+  },
+  "rhythm_kit": {
+    "kick": {
+      "path": "assets/audio/rhythm-kit/kick.wav",
+      "format": "wav",
+      "duration_ms": 320,
+      "non_verbal": true,
+      "instrument": "kick"
+    },
+    "woodblockHi": {
+      "path": "assets/audio/rhythm-kit/woodblockHi.wav",
+      "format": "wav",
+      "duration_ms": 160,
+      "non_verbal": true,
+      "instrument": "woodblockHi"
+    },
+    "woodblockLo": {
+      "path": "assets/audio/rhythm-kit/woodblockLo.wav",
+      "format": "wav",
+      "duration_ms": 160,
+      "non_verbal": true,
+      "instrument": "woodblockLo"
+    },
+    "shaker": {
+      "path": "assets/audio/rhythm-kit/shaker.wav",
+      "format": "wav",
+      "duration_ms": 120,
+      "non_verbal": true,
+      "instrument": "shaker"
+    },
+    "bell": {
+      "path": "assets/audio/rhythm-kit/bell.wav",
+      "format": "wav",
+      "duration_ms": 550,
+      "non_verbal": true,
+      "instrument": "bell"
+    },
+    "marimbaC4": {
+      "path": "assets/audio/rhythm-kit/marimbaC4.wav",
+      "format": "wav",
+      "duration_ms": 450,
+      "non_verbal": true,
+      "instrument": "marimbaC4"
+    },
+    "marimbaD4": {
+      "path": "assets/audio/rhythm-kit/marimbaD4.wav",
+      "format": "wav",
+      "duration_ms": 450,
+      "non_verbal": true,
+      "instrument": "marimbaD4"
+    },
+    "marimbaE4": {
+      "path": "assets/audio/rhythm-kit/marimbaE4.wav",
+      "format": "wav",
+      "duration_ms": 450,
+      "non_verbal": true,
+      "instrument": "marimbaE4"
+    },
+    "marimbaG4": {
+      "path": "assets/audio/rhythm-kit/marimbaG4.wav",
+      "format": "wav",
+      "duration_ms": 450,
+      "non_verbal": true,
+      "instrument": "marimbaG4"
+    },
+    "marimbaA4": {
+      "path": "assets/audio/rhythm-kit/marimbaA4.wav",
+      "format": "wav",
+      "duration_ms": 450,
+      "non_verbal": true,
+      "instrument": "marimbaA4"
+    },
+    "marimbaC5": {
+      "path": "assets/audio/rhythm-kit/marimbaC5.wav",
+      "format": "wav",
+      "duration_ms": 450,
+      "non_verbal": true,
+      "instrument": "marimbaC5"
+    },
+    "bassC3": {
+      "path": "assets/audio/rhythm-kit/bassC3.wav",
+      "format": "wav",
+      "duration_ms": 520,
+      "non_verbal": true,
+      "instrument": "bassC3"
+    },
+    "bassF2": {
+      "path": "assets/audio/rhythm-kit/bassF2.wav",
+      "format": "wav",
+      "duration_ms": 520,
+      "non_verbal": true,
+      "instrument": "bassF2"
+    },
+    "bassG2": {
+      "path": "assets/audio/rhythm-kit/bassG2.wav",
+      "format": "wav",
+      "duration_ms": 520,
+      "non_verbal": true,
+      "instrument": "bassG2"
+    }
   }
 }
