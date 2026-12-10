@@ -15,6 +15,81 @@
   const DEFAULT_COOLDOWN_MS = 180;
   const DEFAULT_MIN_RMS = 0.04;
   const NOISE_FLOOR_ALPHA = 0.08;
+  const BLUETOOTH_LABEL_RE = /bluetooth|hands[- ]?free|hfp|headset|airpods|earbuds|buds|bose|sony\s*wh|jabra|beats/i;
+  const PREFERRED_LOCAL_MIC_RE = /built[- ]?in|internal|microphone\s*array|array|usb|realtek|macbook|laptop|webcam|studio|yeti|blue/i;
+
+  function isBluetoothAudioDevice(device) {
+    if (!device || typeof device.label !== "string") return false;
+    return BLUETOOTH_LABEL_RE.test(device.label);
+  }
+
+  function isPreferredLocalMic(device) {
+    if (!device || typeof device.label !== "string") return false;
+    if (isBluetoothAudioDevice(device)) return false;
+    return PREFERRED_LOCAL_MIC_RE.test(device.label);
+  }
+
+  function selectPreferredMicDevice(devices, preferredDeviceId) {
+    if (!Array.isArray(devices) || devices.length === 0) return null;
+    const inputs = devices.filter(function (d) {
+      return d && d.kind === "audioinput" && typeof d.deviceId === "string" && d.deviceId.length > 0;
+    });
+    if (inputs.length === 0) return null;
+
+    if (typeof preferredDeviceId === "string" && preferredDeviceId.trim().length > 0) {
+      const target = preferredDeviceId.trim();
+      for (let i = 0; i < inputs.length; i++) {
+        if (inputs[i].deviceId === target) return inputs[i];
+      }
+    }
+
+    const concrete = inputs.filter(function (d) {
+      return d.deviceId !== "default" && d.deviceId !== "communications";
+    });
+    const candidates = concrete.length > 0 ? concrete : inputs;
+    const labeled = candidates.filter(function (d) {
+      return typeof d.label === "string" && d.label.trim().length > 0;
+    });
+    if (labeled.length === 0) return null;
+
+    const nonBt = labeled.filter(function (d) {
+      return !isBluetoothAudioDevice(d);
+    });
+    if (nonBt.length === 0) return null;
+
+    for (let i = 0; i < nonBt.length; i++) {
+      if (isPreferredLocalMic(nonBt[i])) return nonBt[i];
+    }
+    return nonBt[0];
+  }
+
+  async function listAudioInputDevices(navObj) {
+    const nav = navObj || (root && root.navigator);
+    if (!nav || !nav.mediaDevices || typeof nav.mediaDevices.enumerateDevices !== "function") {
+      return [];
+    }
+    try {
+      const devices = await nav.mediaDevices.enumerateDevices();
+      if (!Array.isArray(devices)) return [];
+      const seen = {};
+      const out = [];
+      for (let i = 0; i < devices.length; i++) {
+        const d = devices[i];
+        if (!d || d.kind !== "audioinput" || typeof d.deviceId !== "string" || !d.deviceId) continue;
+        if (d.deviceId === "default" || d.deviceId === "communications") continue;
+        if (seen[d.deviceId]) continue;
+        seen[d.deviceId] = true;
+        out.push({
+          deviceId: d.deviceId,
+          label: typeof d.label === "string" && d.label.trim() ? d.label.trim() : "Microphone " + (out.length + 1),
+          isBluetooth: isBluetoothAudioDevice(d),
+        });
+      }
+      return out;
+    } catch (_err) {
+      return [];
+    }
+  }
 
   function clampSensitivity(val) {
     const num = Number(val);
@@ -128,6 +203,7 @@
     let ownsAudioCtx = false;
     let sourceNode = null;
     let analyserNode = null;
+    let muteSinkNode = null;
     let freqData = null;
 
     function computeBandEnergies(bins, sampleRate, fftSize) {
@@ -190,18 +266,49 @@
         return { started: false, reason: "unavailable" };
       }
 
+      let resolvedDeviceId = "";
       try {
         if (externalStream) {
           stream = externalStream;
           ownsStream = false;
         } else {
-          stream = await nav.mediaDevices.getUserMedia({
-            audio: {
-              echoCancellation: false,
-              noiseSuppression: false,
-              autoGainControl: false,
-            },
-          });
+          if (typeof sOpts.deviceId === "string" && sOpts.deviceId.trim().length > 0) {
+            resolvedDeviceId = sOpts.deviceId.trim();
+          } else if (
+            sOpts.preferNonBluetooth !== false &&
+            nav &&
+            nav.mediaDevices &&
+            typeof nav.mediaDevices.enumerateDevices === "function"
+          ) {
+            try {
+              const enumerated = await nav.mediaDevices.enumerateDevices();
+              const picked = selectPreferredMicDevice(enumerated, "");
+              if (picked && picked.deviceId) {
+                resolvedDeviceId = picked.deviceId;
+              }
+            } catch (_enumErr) {}
+          }
+
+          const baseAudioConstraints = {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+          };
+          const audioConstraints = resolvedDeviceId
+            ? Object.assign({}, baseAudioConstraints, { deviceId: { ideal: resolvedDeviceId } })
+            : baseAudioConstraints;
+
+          try {
+            stream = await nav.mediaDevices.getUserMedia({ audio: audioConstraints });
+          } catch (gumErr) {
+            const errName = gumErr && gumErr.name ? String(gumErr.name) : "";
+            if (resolvedDeviceId && (errName === "OverconstrainedError" || errName === "NotFoundError")) {
+              resolvedDeviceId = "";
+              stream = await nav.mediaDevices.getUserMedia({ audio: baseAudioConstraints });
+            } else {
+              throw gumErr;
+            }
+          }
           ownsStream = true;
         }
         if (externalCtx) {
@@ -219,13 +326,25 @@
         analyserNode.fftSize = 512;
         analyserNode.smoothingTimeConstant = 0.2;
         sourceNode.connect(analyserNode);
+        if (typeof audioCtx.createGain === "function" && audioCtx.destination) {
+          muteSinkNode = audioCtx.createGain();
+          if (muteSinkNode && muteSinkNode.gain) {
+            muteSinkNode.gain.value = 0;
+          }
+          if (typeof analyserNode.connect === "function") {
+            analyserNode.connect(muteSinkNode);
+          }
+          if (muteSinkNode && typeof muteSinkNode.connect === "function") {
+            muteSinkNode.connect(audioCtx.destination);
+          }
+        }
         freqData = new Uint8Array(analyserNode.frequencyBinCount);
         detector.reset();
         active = true;
         if (root && typeof root.requestAnimationFrame === "function") {
           rafId = root.requestAnimationFrame(loop);
         }
-        return { started: true };
+        return { started: true, deviceId: resolvedDeviceId || null, ownsAudioCtx: ownsAudioCtx };
       } catch (err) {
         stop();
         onError(err);
@@ -244,6 +363,12 @@
           sourceNode.disconnect();
         } catch (_e) {}
         sourceNode = null;
+      }
+      if (muteSinkNode) {
+        try {
+          muteSinkNode.disconnect();
+        } catch (_e) {}
+        muteSinkNode = null;
       }
       if (analyserNode) {
         try {
@@ -293,6 +418,10 @@
     DEFAULT_COOLDOWN_MS: DEFAULT_COOLDOWN_MS,
     DEFAULT_MIN_RMS: DEFAULT_MIN_RMS,
     NOISE_FLOOR_ALPHA: NOISE_FLOOR_ALPHA,
+    isBluetoothAudioDevice: isBluetoothAudioDevice,
+    isPreferredLocalMic: isPreferredLocalMic,
+    selectPreferredMicDevice: selectPreferredMicDevice,
+    listAudioInputDevices: listAudioInputDevices,
     computeThresholdMultiplier: computeThresholdMultiplier,
     createOnsetDetector: createOnsetDetector,
     createMicRhythmListener: createMicRhythmListener,
