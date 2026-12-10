@@ -101,6 +101,28 @@
   font-weight: 800;
   font-size: 0.95rem;
 }
+.rhythm-bpm-badge.tier-slow {
+  background: #dcfce7;
+  color: #166534;
+}
+.rhythm-bpm-badge.tier-steady {
+  background: #dbeafe;
+  color: #1e40af;
+}
+.rhythm-bpm-badge.tier-fast {
+  background: #ffedd5;
+  color: #9a3412;
+}
+.rhythm-mode-row,
+.rhythm-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.rhythm-mode-btn,
+.rhythm-groove-btn {
+  min-height: 44px;
+}
 .rhythm-feedback-badge {
   display: inline-flex;
   align-items: center;
@@ -226,8 +248,31 @@
 .rhythm-critter-wrap {
   width: 112px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 6px;
+}
+.rhythm-clap-cue {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 78px;
+  min-height: 30px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  background: #e2e8f0;
+  color: #475569;
+  transition: transform 100ms ease-out, background-color 100ms ease-out;
+}
+.rhythm-clap-cue.is-active,
+.rhythm-clap-cue.is-clap-cue {
+  background: #f97316;
+  color: #ffffff;
+  transform: scale(1.12);
 }
 .rhythm-critter-img {
   width: 108px;
@@ -235,6 +280,9 @@
   height: auto;
   display: block;
   transition: transform 120ms ease-out;
+}
+.rhythm-critter-img.is-hop {
+  transform: translateY(-8px) scale(1.05);
 }
 .rhythm-critter-img.is-bopped {
   transform: scale(1.12) translateY(-6px);
@@ -264,4 +312,11 @@
   color: #0f172a;
   border-color: #ca8a04;
   transform: scale(1.16);
+}
+.rhythm-beat-dot.is-beat-one {
+  background: #f97316;
+  color: #ffffff;
+  border-color: #c2410c;
+  box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.28);
+  transform: scale(1.24);
 }

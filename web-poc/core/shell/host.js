@@ -223,6 +223,9 @@
         getAudioContext: function () {
           return (audioEngine && audioEngine.getContext()) || audioCtx;
         },
+        getAudioDestination: function () {
+          return (audioEngine && audioEngine.getMasterGain()) || (audioCtx && audioCtx.destination) || null;
+        },
         getRecognizer: function () {
           return voiceController ? voiceController.getRecognizer() : null;
         },
