@@ -531,6 +531,88 @@ async function testLoadSampleBankAndHotSwap() {
   console.log("PASS: 11. loadSampleBank() decodes 14-sample kit with caching, per-key fallback, and setSampleBank() hot-swap");
 }
 
+// 12. Issue #127: Song-only grooves (zero woodblockHi/woodblockLo/bell clicks) and zero Surprise Speed transition chime overlays
+test("12. All 6 grooves exclude woodblockHi/woodblockLo/bell and Surprise Speed shifts emit zero transition chimes", () => {
+  const disallowed = new Set(["woodblockHi", "woodblockLo", "bell"]);
+  for (const groove of Sequencer.GROOVES) {
+    for (let stepIdx = 0; stepIdx < groove.steps.length; stepIdx++) {
+      const insts = groove.steps[stepIdx] || [];
+      for (const key of insts) {
+        assert.strictEqual(
+          disallowed.has(key),
+          false,
+          `Groove "${groove.id}" step ${stepIdx} must not schedule metronome/chime voice "${key}"`
+        );
+      }
+    }
+  }
+
+  // Keep INSTRUMENT_KEYS intact (14 keys) for asset/license manifest compatibility
+  assert.strictEqual(Sequencer.INSTRUMENT_KEYS.length, 14, "INSTRUMENT_KEYS must retain all 14 keys");
+
+  // Run Surprise Speed through a bar-boundary tempo shift and verify zero extra chime notes at whenSec + 0.06 / +0.12
+  const ctx = createMockAudioContext();
+  const tempoChanges = [];
+  let rngIdx = 0;
+  const detRng = () => {
+    const vals = [0.0, 0.9, 0.0, 0.1, 0.0, 0.8];
+    return vals[rngIdx++ % vals.length];
+  };
+  const seq = Sequencer.createSequencer({
+    setIntervalFn: () => 1,
+    clearIntervalFn: () => {},
+  });
+
+  const targetGroove = Sequencer.getGroove("sunny-marimba");
+  const beatOneVoiceCount = targetGroove.steps[0].length;
+  const shiftTimes = [];
+
+  seq.start({
+    audioCtx: ctx,
+    grooveId: "sunny-marimba",
+    bpm: 90,
+    tempoMode: "surprise",
+    rng: detRng,
+    onBeat: (info) => {
+      if (info.isBeatOne) {
+        shiftTimes.push({ barIndex: info.barIndex, scheduledTimeSec: info.scheduledTimeSec });
+      }
+    },
+    onTempoChange: (evt) => tempoChanges.push(evt),
+  });
+
+  for (let t = 0.05; t <= 12.0; t += 0.05) {
+    ctx.currentTime = t;
+    seq.tickScheduler();
+  }
+  seq.stop();
+
+  assert.ok(tempoChanges.length >= 1, "Expected at least 1 Surprise Speed tempo shift");
+  const firstShiftBar = tempoChanges[0].barIndex;
+  const shiftBeat = shiftTimes.find((b) => b.barIndex === firstShiftBar);
+  assert.ok(shiftBeat, "Must locate scheduledTimeSec for tempo-shift Beat 1");
+
+  const sourcesAtShift = ctx._scheduledSources.filter(
+    (s) => Math.abs(s.startedAt - shiftBeat.scheduledTimeSec) < 0.001
+  );
+  assert.strictEqual(
+    sourcesAtShift.length,
+    beatOneVoiceCount,
+    `Tempo-shift Beat 1 must schedule only the ${beatOneVoiceCount} groove voices (no extra transition chime at t=0)`
+  );
+
+  const chimeSources = ctx._scheduledSources.filter(
+    (s) =>
+      Math.abs(s.startedAt - (shiftBeat.scheduledTimeSec + 0.06)) < 0.005 ||
+      Math.abs(s.startedAt - (shiftBeat.scheduledTimeSec + 0.12)) < 0.005
+  );
+  assert.strictEqual(
+    chimeSources.length,
+    0,
+    `Surprise Speed tempo shift must schedule 0 transition chime notes (found ${chimeSources.length})`
+  );
+});
+
 testLoadSampleBankAndHotSwap()
   .then(() => {
     console.log(`ALL ${passed} RHYTHM SEQUENCER TESTS PASSED.`);

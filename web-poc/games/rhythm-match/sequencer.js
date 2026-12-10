@@ -53,13 +53,13 @@
       defaultBpm: 90,
       stepsPerBar: STEPS_PER_BAR,
       steps: [
-        ["kick", "woodblockHi", "bell", "bassC3", "marimbaC4"],
+        ["kick", "bassC3", "marimbaC4"],
         ["shaker", "marimbaE4"],
-        ["woodblockLo", "marimbaG4"],
+        ["marimbaG4"],
         ["shaker"],
-        ["kick", "woodblockLo", "bassF2", "marimbaA4"],
+        ["kick", "bassF2", "marimbaA4"],
         ["shaker", "marimbaG4"],
-        ["woodblockLo", "bassG2", "marimbaE4"],
+        ["bassG2", "marimbaE4"],
         ["shaker", "marimbaD4"],
       ],
     },
@@ -69,13 +69,13 @@
       defaultBpm: 90,
       stepsPerBar: STEPS_PER_BAR,
       steps: [
-        ["kick", "woodblockHi", "bell", "bassC3", "marimbaG4"],
+        ["kick", "bassC3", "marimbaG4"],
         ["marimbaA4"],
-        ["woodblockLo", "shaker", "marimbaC5"],
+        ["shaker", "marimbaC5"],
         ["marimbaG4"],
-        ["kick", "woodblockLo", "bassG2", "marimbaE4"],
+        ["kick", "bassG2", "marimbaE4"],
         ["shaker", "marimbaG4"],
-        ["woodblockLo", "bassF2", "marimbaD4"],
+        ["bassF2", "marimbaD4"],
         ["shaker", "marimbaE4"],
       ],
     },
@@ -85,14 +85,14 @@
       defaultBpm: 90,
       stepsPerBar: STEPS_PER_BAR,
       steps: [
-        ["kick", "woodblockHi", "bell", "bassC3", "marimbaC4"],
+        ["kick", "bassC3", "marimbaC4"],
         ["shaker"],
-        ["woodblockLo", "shaker", "marimbaE4"],
+        ["shaker", "marimbaE4"],
         ["shaker"],
-        ["kick", "woodblockLo", "bassG2", "marimbaG4"],
+        ["kick", "bassG2", "marimbaG4"],
         ["shaker"],
-        ["woodblockLo", "shaker", "marimbaC5"],
-        ["woodblockLo"],
+        ["shaker", "marimbaC5"],
+        ["marimbaG4"],
       ],
     },
     {
@@ -101,13 +101,13 @@
       defaultBpm: 90,
       stepsPerBar: STEPS_PER_BAR,
       steps: [
-        ["kick", "woodblockHi", "bell", "bassC3", "shaker"],
+        ["kick", "bassC3", "marimbaC4", "shaker"],
         ["shaker", "marimbaD4"],
-        ["woodblockLo", "shaker", "marimbaG4"],
-        ["kick", "shaker"],
-        ["woodblockLo", "bassF2", "marimbaE4"],
         ["shaker", "marimbaG4"],
-        ["kick", "woodblockLo", "bassG2", "shaker"],
+        ["kick", "shaker"],
+        ["bassF2", "marimbaE4"],
+        ["shaker", "marimbaG4"],
+        ["kick", "bassG2", "shaker"],
         ["shaker", "marimbaA4"],
       ],
     },
@@ -117,13 +117,13 @@
       defaultBpm: 90,
       stepsPerBar: STEPS_PER_BAR,
       steps: [
-        ["kick", "woodblockHi", "bell", "bassC3", "marimbaC5"],
+        ["kick", "bassC3", "marimbaC5"],
         ["marimbaA4"],
-        ["woodblockLo", "marimbaG4"],
-        ["shaker"],
-        ["kick", "woodblockLo", "bell", "bassF2", "marimbaE4"],
         ["marimbaG4"],
-        ["woodblockLo", "bassG2", "marimbaD4"],
+        ["shaker"],
+        ["kick", "bassF2", "marimbaE4"],
+        ["marimbaG4"],
+        ["bassG2", "marimbaD4"],
         ["shaker", "marimbaC4"],
       ],
     },
@@ -133,14 +133,14 @@
       defaultBpm: 75,
       stepsPerBar: STEPS_PER_BAR,
       steps: [
-        ["kick", "woodblockHi", "bell", "bassC3", "marimbaC4"],
+        ["kick", "bassC3", "marimbaC4"],
         [],
-        ["woodblockLo", "marimbaE4"],
+        ["marimbaE4"],
         [],
-        ["woodblockLo", "bassF2", "marimbaG4"],
+        ["bassF2", "marimbaG4"],
         [],
-        ["woodblockLo", "bassG2", "marimbaE4"],
-        ["shaker"],
+        ["bassG2", "marimbaE4"],
+        ["marimbaC4"],
       ],
     },
   ];
@@ -421,15 +421,6 @@
       }
     }
 
-    function scheduleTransitionChime(whenSec, direction) {
-      const notes = direction === "up"
-        ? ["marimbaC4", "marimbaE4", "marimbaG4"]
-        : ["marimbaG4", "marimbaE4", "marimbaC4"];
-      for (let i = 0; i < notes.length; i++) {
-        playSample(notes[i], whenSec + i * 0.06, 0.45);
-      }
-    }
-
     function scheduleStep(stepInBar, barNum, whenSec) {
       if (stepInBar === 0) {
         if (pendingBpm !== null) {
@@ -455,7 +446,6 @@
           currentBpm = clampBpm(nextTier.bpm);
           nextShiftBar = barNum + pickNextShiftOffset();
           const direction = currentBpm > fromBpm ? "up" : "down";
-          scheduleTransitionChime(whenSec, direction);
           if (onTempoChangeCb) {
             onTempoChangeCb({
               fromBpm: fromBpm,
