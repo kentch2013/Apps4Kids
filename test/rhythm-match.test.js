@@ -730,9 +730,288 @@ async function testAcousticKitWiringInApp() {
   console.log("PASS: 12. Preview Groove and startRound() load and hot-swap acoustic rhythm-kit samples");
 }
 
+// 13. Issue #125: startRound() isolates MicRhythm capture AudioContext, wires muted zero-gain sink, prefers non-Bluetooth mic, and updates .selected + aria-pressed on chips
+async function testIssue125MicIsolationAndChipSelection() {
+  // 13a. Non-Bluetooth mic auto-selection prefers built-in/USB over Bluetooth HFP
+  assert.strictEqual(
+    typeof MicRhythm.selectPreferredMicDevice,
+    "function",
+    "MicRhythm must export selectPreferredMicDevice"
+  );
+  assert.strictEqual(
+    typeof MicRhythm.isBluetoothAudioDevice,
+    "function",
+    "MicRhythm must export isBluetoothAudioDevice"
+  );
+  assert.strictEqual(
+    typeof MicRhythm.listAudioInputDevices,
+    "function",
+    "MicRhythm must export listAudioInputDevices"
+  );
+
+  const sampleDevices = [
+    { kind: "audioinput", deviceId: "default", label: "Default - AirPods Hands-Free AG Audio" },
+    { kind: "audioinput", deviceId: "bt-hfp-1", label: "Headset (AirPods Pro Hands-Free)" },
+    { kind: "audioinput", deviceId: "usb-mic-1", label: "Microphone Array (Realtek High Definition Audio)" },
+    { kind: "audiooutput", deviceId: "spk-1", label: "Speakers (Realtek)" },
+  ];
+  const picked = MicRhythm.selectPreferredMicDevice(sampleDevices);
+  assert.ok(picked, "selectPreferredMicDevice must pick a non-Bluetooth mic when available");
+  assert.strictEqual(
+    picked.deviceId,
+    "usb-mic-1",
+    "selectPreferredMicDevice must prefer built-in/array/USB mic over Bluetooth Hands-Free headset"
+  );
+  assert.strictEqual(
+    MicRhythm.isBluetoothAudioDevice(sampleDevices[1]),
+    true,
+    "isBluetoothAudioDevice must flag Hands-Free headset device"
+  );
+  assert.strictEqual(
+    MicRhythm.isBluetoothAudioDevice(sampleDevices[2]),
+    false,
+    "isBluetoothAudioDevice must not flag built-in Microphone Array"
+  );
+
+  // 13b. MicRhythm creates its own AudioContext with a muted zero-gain sink and selects non-Bluetooth deviceId
+  let createdMicContexts = 0;
+  let capturedGUMConstraints = null;
+  let muteSinkGainValue = null;
+  let analyserConnectedToSink = false;
+  let sinkConnectedToDest = false;
+  let sinkDisconnected = false;
+  let micCtxClosed = false;
+
+  const fakeStream = { getTracks() { return [{ stop() {} }]; } };
+  const fakeDest = { id: "mic-ctx-dest" };
+  const prevNav = globalThis.navigator;
+  const prevAudioCtx = globalThis.AudioContext;
+  try {
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: {
+        mediaDevices: {
+          async enumerateDevices() {
+            return sampleDevices;
+          },
+          async getUserMedia(constraints) {
+            capturedGUMConstraints = constraints;
+            return fakeStream;
+          },
+        },
+      },
+    });
+    globalThis.AudioContext = function () {
+      createdMicContexts++;
+      const sinkNode = {
+        gain: {
+          _val: 1,
+          get value() { return this._val; },
+          set value(v) { this._val = v; muteSinkGainValue = v; },
+        },
+        connect(target) {
+          if (target === fakeDest) sinkConnectedToDest = true;
+        },
+        disconnect() {
+          sinkDisconnected = true;
+        },
+      };
+      return {
+        state: "running",
+        sampleRate: 48000,
+        destination: fakeDest,
+        createMediaStreamSource() {
+          return { connect() {}, disconnect() {} };
+        },
+        createAnalyser() {
+          return {
+            fftSize: 512,
+            frequencyBinCount: 256,
+            smoothingTimeConstant: 0.2,
+            connect(target) {
+              if (target === sinkNode) analyserConnectedToSink = true;
+            },
+            disconnect() {},
+            getByteFrequencyData() {},
+          };
+        },
+        createGain() {
+          return sinkNode;
+        },
+        close() {
+          micCtxClosed = true;
+        },
+      };
+    };
+
+    const listener = MicRhythm.createMicRhythmListener({ sensitivity: 0.6 });
+    const startRes = await listener.start({ preferNonBluetooth: true });
+    assert.strictEqual(startRes.started, true, "MicRhythm must start with dedicated capture AudioContext");
+    assert.strictEqual(createdMicContexts, 1, "MicRhythm must create its own dedicated AudioContext");
+    assert.strictEqual(muteSinkGainValue, 0, "Muted capture sink must set gain.value === 0");
+    assert.strictEqual(analyserConnectedToSink, true, "analyserNode must connect to muted zero-gain sink");
+    assert.strictEqual(sinkConnectedToDest, true, "muted zero-gain sink must connect to capture AudioContext destination");
+    assert.deepStrictEqual(
+      capturedGUMConstraints.audio.deviceId,
+      { ideal: "usb-mic-1" },
+      "getUserMedia must prefer non-Bluetooth audioinput deviceId"
+    );
+
+    listener.stop();
+    assert.strictEqual(sinkDisconnected, true, "stop() must disconnect muted zero-gain sink");
+    assert.strictEqual(micCtxClosed, true, "stop() must close owned capture AudioContext");
+  } finally {
+    Object.defineProperty(globalThis, "navigator", { configurable: true, value: prevNav });
+    globalThis.AudioContext = prevAudioCtx;
+  }
+
+  // 13c. startRound() does NOT pass the shared playback AudioContext into micListener.start()
+  let micStartArg = "NOT_CALLED";
+  const sharedPlaybackCtx = {
+    currentTime: 0,
+    state: "running",
+    destination: { id: "shared-playback-dest" },
+    resume() { return Promise.resolve(); },
+    close() {},
+  };
+  const fakeSeqMod = {
+    listGrooves: RhythmSequencer.listGrooves,
+    getGroove: RhythmSequencer.getGroove,
+    getTempoTierForBpm: RhythmSequencer.getTempoTierForBpm,
+    createSequencer() {
+      return { start() { return true; }, stop() {} };
+    },
+  };
+  const fakeMicMod = {
+    createMicRhythmListener() {
+      return {
+        start(opts) {
+          micStartArg = opts;
+          return Promise.resolve({ started: true });
+        },
+        stop() {},
+        setSensitivity() {},
+      };
+    },
+    async listAudioInputDevices() {
+      return [];
+    },
+  };
+  const board = { innerHTML: "" };
+  const ctrl = RhythmApp.createController({
+    engineMod: RhythmEngine,
+    sequencerMod: fakeSeqMod,
+    apiKeyStoreMod: ApiKeyStore,
+    micRhythmMod: fakeMicMod,
+    crittersMod: Critters,
+    boardEl: board,
+    getAudioContext: () => sharedPlaybackCtx,
+    getAudioDestination: () => sharedPlaybackCtx.destination,
+    requestAnimationFrameFn: () => 1,
+    cancelAnimationFrameFn: () => {},
+    setTimeoutFn: () => 1,
+    clearTimeoutFn: () => {},
+  });
+  ctrl.createEngineForSession([], { tier: 1, rhythmOptions: { bpm: 90, durationSec: 60 } });
+  ctrl.startRound(1000);
+  assert.notStrictEqual(micStartArg, "NOT_CALLED", "startRound() must call micListener.start()");
+  assert.strictEqual(
+    micStartArg && micStartArg.audioCtx,
+    undefined,
+    "startRound() must NOT pass shared playback AudioContext into micListener.start()"
+  );
+  assert.ok(
+    board.innerHTML.includes('id="rhythmDrawerMicSelect"'),
+    "Rhythm Match settings drawer must include #rhythmDrawerMicSelect Microphone selector"
+  );
+  assert.ok(
+    board.innerHTML.includes('class="chip rhythm-mode-btn selected"') &&
+      board.innerHTML.includes('aria-pressed="true"'),
+    "Rhythm Match settings drawer Tempo Mode chips must apply .selected and aria-pressed"
+  );
+  ctrl.unmount();
+
+  // 13d. #rhythmSetupCard Tempo Mode and Groove chips apply .selected and aria-pressed="true" on click
+  function makeInteractiveContainer(id) {
+    let html = "";
+    let btns = [];
+    const attrs = {};
+    return {
+      id,
+      hidden: false,
+      get innerHTML() { return html; },
+      set innerHTML(val) {
+        html = String(val);
+        btns = [];
+        const re = /<button([^>]*)>([\s\S]*?)<\/button>/g;
+        let m;
+        while ((m = re.exec(html)) !== null) {
+          const attrStr = m[1];
+          const bAttrs = {};
+          const aRe = /([a-zA-Z0-9_-]+)="([^"]*)"/g;
+          let am;
+          while ((am = aRe.exec(attrStr)) !== null) {
+            bAttrs[am[1]] = am[2];
+          }
+          const listeners = {};
+          btns.push({
+            getAttribute(k) { return bAttrs[k] || null; },
+            addEventListener(ev, fn) {
+              listeners[ev] = listeners[ev] || [];
+              listeners[ev].push(fn);
+            },
+            click() {
+              (listeners.click || []).forEach((fn) => fn.call(this));
+            },
+          });
+        }
+      },
+      querySelectorAll() { return btns; },
+      setAttribute(k, v) { attrs[k] = String(v); },
+      getAttribute(k) { return attrs[k] || null; },
+      classList: { toggle() {}, contains() { return false; } },
+    };
+  }
+
+  const setupEls = {
+    rhythmSetupCard: makeInteractiveContainer("rhythmSetupCard"),
+    rhythmTempoModeList: makeInteractiveContainer("rhythmTempoModeList"),
+    rhythmGrooveList: makeInteractiveContainer("rhythmGrooveList"),
+    rhythmPreviewBtn: makeInteractiveContainer("rhythmPreviewBtn"),
+    rhythmPreviewStatus: makeInteractiveContainer("rhythmPreviewStatus"),
+    rhythmSensitivityInput: makeInteractiveContainer("rhythmSensitivityInput"),
+    rhythmSensitivityValue: makeInteractiveContainer("rhythmSensitivityValue"),
+  };
+  const setupDoc = { getElementById: (id) => setupEls[id] || null };
+
+  RhythmApp.renderRhythmSetupOptions(true, setupDoc);
+  const modeBtnsBefore = setupEls.rhythmTempoModeList.querySelectorAll("[data-rhythm-mode]");
+  const steadyBtn = modeBtnsBefore.find((b) => b.getAttribute("data-rhythm-mode") === "steady");
+  assert.ok(steadyBtn, "Steady Tempo Mode chip must render on #rhythmSetupCard");
+  steadyBtn.click();
+  assert.ok(
+    setupEls.rhythmTempoModeList.innerHTML.includes('class="chip selected" data-rhythm-mode="steady" aria-pressed="true"'),
+    "Clicking Steady chip must apply .selected and aria-pressed='true'"
+  );
+
+  const grooveBtnsBefore = setupEls.rhythmGrooveList.querySelectorAll("[data-rhythm-groove]");
+  const secondGroove = grooveBtnsBefore.find((b) => b.getAttribute("data-rhythm-groove") === "bouncy-bunny") || grooveBtnsBefore[0];
+  assert.ok(secondGroove, "Groove chip must render on #rhythmSetupCard");
+  const targetGrooveId = secondGroove.getAttribute("data-rhythm-groove");
+  secondGroove.click();
+  assert.ok(
+    setupEls.rhythmGrooveList.innerHTML.includes(`class="chip selected" data-rhythm-groove="${targetGrooveId}" aria-pressed="true"`),
+    "Clicking Groove chip must apply .selected and aria-pressed='true'"
+  );
+
+  passed++;
+  console.log("PASS: 13. Issue #125 mic AudioContext isolation, muted sink, non-Bluetooth auto-selection, and .selected/aria-pressed chips");
+}
+
 testServeConfigLocal()
   .then(() => testMicRhythmConstraints())
   .then(() => testAcousticKitWiringInApp())
+  .then(() => testIssue125MicIsolationAndChipSelection())
   .then(() => {
     console.log(`ALL ${passed} RHYTHM MATCH TESTS PASSED.`);
   })
