@@ -11,9 +11,9 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
 
 const ApiKeyStore = require(path.join(WEB_POC_DIR, "shared", "api-key-store.js"));
 const MicRhythm = require(path.join(WEB_POC_DIR, "shared", "mic-rhythm.js"));
+const RhythmSequencer = require(path.join(WEB_POC_DIR, "games", "rhythm-match", "sequencer.js"));
 const RhythmEngine = require(path.join(WEB_POC_DIR, "games", "rhythm-match", "engine.js"));
 const RhythmApp = require(path.join(WEB_POC_DIR, "games", "rhythm-match", "app.js"));
-const LyriaRealtime = require(path.join(WEB_POC_DIR, "shared", "lyria-realtime.js"));
 const Critters = require(path.join(WEB_POC_DIR, "shared", "critters.js"));
 
 let passed = 0;
@@ -188,7 +188,7 @@ test("5. RhythmApp mounts SVG metronome, 4 beat dots, critter sprite, and enforc
   const newFiles = [
     "web-poc/shared/api-key-store.js",
     "web-poc/shared/mic-rhythm.js",
-    "web-poc/shared/lyria-realtime.js",
+    "web-poc/games/rhythm-match/sequencer.js",
     "web-poc/games/rhythm-match/engine.js",
     "web-poc/games/rhythm-match/app.js",
     "web-poc/config.local.example.js",
@@ -196,6 +196,7 @@ test("5. RhythmApp mounts SVG metronome, 4 beat dots, critter sprite, and enforc
   for (const rel of newFiles) {
     const src = fs.readFileSync(path.join(ROOT, rel), "utf8");
     assert.ok(!/https?:\/\//i.test(src), `${rel} must contain zero external URLs`);
+    assert.ok(!/wss?:\/\//i.test(src), `${rel} must contain zero WebSocket URLs`);
     assert.ok(!/ style\s*=\s*["'`]/i.test(src), `${rel} must contain zero inline style= attributes`);
   }
 
@@ -223,7 +224,10 @@ test("5. RhythmApp mounts SVG metronome, 4 beat dots, critter sprite, and enforc
   assert.ok(boardEl.innerHTML.includes('id="rhythmPendulum"'), "Must render #rhythmPendulum");
   assert.ok(boardEl.innerHTML.includes('id="rhythmTimerBar"'), "Must render #rhythmTimerBar");
   assert.ok(boardEl.innerHTML.includes('id="rhythmSettingsBtn"'), "Must render #rhythmSettingsBtn");
+  assert.ok(boardEl.innerHTML.includes('id="rhythmClapCue"'), "Must render #rhythmClapCue Beat-1 indicator");
+  assert.ok(boardEl.innerHTML.includes("is-beat-one"), "Initial Beat-1 dot must have is-beat-one class");
   assert.ok(boardEl.innerHTML.includes("bunny_normal.webp"), "Must render shared bunny critter sprite");
+  assert.ok(!/lyria|gemini api key/i.test(boardEl.innerHTML), "Board HTML must not reference retired Lyria or Gemini API key");
 
   const dotMatches = boardEl.innerHTML.match(/class="rhythm-beat-dot(?:\s|")/g) || [];
   assert.strictEqual(dotMatches.length, 4, "Must render exactly 4 .rhythm-beat-dot elements");
@@ -253,36 +257,59 @@ test("6. Manifest, index.html, sw.js (dynamic SW without config.local.js + offli
   assert.ok(html.includes('id="rhythmSetupCard"'), "index.html must include #rhythmSetupCard");
   assert.ok(html.includes('id="rhythmBoard"'), "index.html must include #rhythmBoard");
   assert.ok(html.includes(`SW ${expectedSwTag}`), `index.html #appVersionBadge must reflect SW ${expectedSwTag}`);
-  assert.ok(
-    html.includes("wss://generativelanguage.googleapis.com"),
-    "index.html CSP connect-src must permit wss://generativelanguage.googleapis.com"
+  assert.strictEqual(
+    html.includes("generativelanguage.googleapis.com"),
+    false,
+    "index.html CSP must NOT include generativelanguage.googleapis.com (100% offline purity)"
+  );
+  assert.strictEqual(
+    html.includes("lyria-realtime.js"),
+    false,
+    "index.html must NOT load retired lyria-realtime.js"
+  );
+  assert.strictEqual(
+    html.includes("rhythmApiKeyInput"),
+    false,
+    "index.html must NOT render retired Gemini API key input"
+  );
+  assert.strictEqual(
+    fs.existsSync(path.join(WEB_POC_DIR, "shared", "lyria-realtime.js")),
+    false,
+    "web-poc/shared/lyria-realtime.js must be removed"
   );
   const idxLocal = html.indexOf("./config.local.js");
   const idxStore = html.indexOf("./shared/api-key-store.js");
   const idxMic = html.indexOf("./shared/mic-rhythm.js");
-  const idxLyria = html.indexOf("./shared/lyria-realtime.js");
+  const idxSeq = html.indexOf("./games/rhythm-match/sequencer.js");
   const idxEng = html.indexOf("./games/rhythm-match/engine.js");
   const idxApp = html.indexOf("./games/rhythm-match/app.js");
   const idxHost = html.indexOf("./core/shell/host.js");
   assert.ok(
-    idxLocal > 0 && idxStore > idxLocal && idxMic > idxStore && idxLyria > idxMic && idxEng > idxLyria && idxApp > idxEng && idxHost > idxApp,
-    "index.html must load config.local.js -> api-key-store.js -> mic-rhythm.js -> lyria-realtime.js -> rhythm-match/engine.js -> rhythm-match/app.js -> core/shell/host.js"
+    idxLocal > 0 && idxStore > idxLocal && idxMic > idxStore && idxSeq > idxMic && idxEng > idxSeq && idxApp > idxEng && idxHost > idxApp,
+    "index.html must load config.local.js -> api-key-store.js -> mic-rhythm.js -> rhythm-match/sequencer.js -> rhythm-match/engine.js -> rhythm-match/app.js -> core/shell/host.js"
   );
 
   assert.strictEqual(versionMod.SW_CACHE_NAME, swMod.CACHE_NAME);
   for (const asset of [
     "./shared/api-key-store.js",
     "./shared/mic-rhythm.js",
-    "./shared/lyria-realtime.js",
+    "./games/rhythm-match/sequencer.js",
     "./games/rhythm-match/engine.js",
     "./games/rhythm-match/app.js",
     "./games/rhythm-match/styles.css",
   ]) {
     assert.ok(swMod.PRECACHE_ASSETS.includes(asset), `sw.js must precache ${asset}`);
   }
+  assert.strictEqual(
+    swMod.PRECACHE_ASSETS.includes("./shared/lyria-realtime.js"),
+    false,
+    "sw.js must NOT precache retired ./shared/lyria-realtime.js"
+  );
   const rhythmCss = fs.readFileSync(path.join(WEB_POC_DIR, "games", "rhythm-match", "styles.css"), "utf8");
   assert.ok(rhythmCss.includes(".rhythm-board"), "rhythm-match/styles.css must define .rhythm-board");
   assert.ok(rhythmCss.includes(".rhythm-status-banner[hidden]"), "rhythm-match/styles.css must guard .rhythm-status-banner[hidden]");
+  assert.ok(rhythmCss.includes(".rhythm-beat-dot.is-beat-one"), "rhythm-match/styles.css must style .rhythm-beat-dot.is-beat-one");
+  assert.ok(rhythmCss.includes(".rhythm-clap-cue"), "rhythm-match/styles.css must style .rhythm-clap-cue");
   assert.strictEqual(
     swMod.PRECACHE_ASSETS.includes("./config.local.js"),
     false,
@@ -304,213 +331,103 @@ test("6. Manifest, index.html, sw.js (dynamic SW without config.local.js + offli
   const offlineCacheMod = require(path.join(WEB_POC_DIR, "core", "shell", "offline-cache.js"));
   const rhythmPluginSrc = fs.readFileSync(path.join(WEB_POC_DIR, "games", "rhythm-match", "app.js"), "utf8");
   assert.ok(hostSrc.includes("Apps4KidsVersion"), "core/shell/host.js must consume Apps4KidsVersion");
-  assert.ok(offlineCacheMod.REQUIRED_SHELL_URLS.includes("./shared/lyria-realtime.js"), "core/shell/offline-cache.js must include ./shared/lyria-realtime.js in REQUIRED_SHELL_URLS");
+  assert.ok(offlineCacheMod.REQUIRED_SHELL_URLS.includes("./games/rhythm-match/sequencer.js"), "core/shell/offline-cache.js must include ./games/rhythm-match/sequencer.js in REQUIRED_SHELL_URLS");
+  assert.strictEqual(offlineCacheMod.REQUIRED_SHELL_URLS.includes("./shared/lyria-realtime.js"), false, "core/shell/offline-cache.js must NOT include retired ./shared/lyria-realtime.js");
   assert.ok(hostSrc.includes('plugin.inputMode === "mic_rhythm"') && rhythmPluginSrc.includes('inputMode: "mic_rhythm"'), "core/shell/host.js must route and bypass Vosk for mic_rhythm plugins");
   assert.ok(hostSrc.includes("hideAllGameBoards(null)"), "core/shell/host.js teardownSession must hide all game boards including #rhythmBoard");
 });
 
-// 8. Lyria RealTime 4-step single-key JSON WebSocket handshake and clean STOP teardown
-test("8. LyriaRealtime sends exact 4-step single-key JSON handshake and clean STOP teardown", () => {
-  const sent = [];
-  let openedUrl = "";
-  let wsInstance = null;
-  class MockWebSocket {
-    constructor(url) {
-      openedUrl = url;
-      this.readyState = 0;
-      this.closed = false;
-      wsInstance = this;
-    }
-    send(payload) {
-      sent.push(JSON.parse(payload));
-    }
-    close(code, reason) {
-      this.closed = true;
-      this.closeCode = code;
-      this.closeReason = reason;
-      this.readyState = 3;
-    }
-  }
+// 8. RhythmEngine dynamic setBpm clamps to [70, 120] and preserves phase continuity on mid-round shifts
+test("8. RhythmEngine.setBpm clamps to [70, 120] and preserves beat phase across bar-boundary shifts", () => {
+  const eng = RhythmEngine.createRhythmEngine({ tier: 1, bpm: 90, durationSec: 60 });
+  eng.start();
+  // At 90 BPM, 4 beats = 2666.67ms
+  const bar1Ms = (60000 / 90) * 4;
+  const before = eng.getBeatPhase(bar1Ms);
+  assert.strictEqual(before.beatInBar, 1);
 
-  let beatLockInfo = null;
-  const session = LyriaRealtime.createLyriaSession({
-    apiKey: "demo-key-99",
-    bpm: 92,
-    rng: () => 0.2,
-    durationSec: 60,
-    preRollChunks: 2,
-    WebSocketCtor: MockWebSocket,
-    setTimeoutFn: () => 42,
-    clearTimeoutFn: () => {},
-    onBeatLock: (info) => { beatLockInfo = info; },
-  });
+  assert.strictEqual(eng.setBpm(150, bar1Ms), 120, "setBpm must clamp high BPM to 120");
+  assert.strictEqual(eng.setBpm(50, bar1Ms), 70, "setBpm must clamp low BPM to 70");
+  assert.strictEqual(eng.setBpm(110, bar1Ms), 110, "setBpm must accept 110 BPM");
 
-  assert.strictEqual(session.start(), true);
-  assert.strictEqual(
-    openedUrl,
-    "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateMusic?key=demo-key-99"
-  );
-  assert.strictEqual(sent.length, 0, "Must not send messages before ws.onopen");
+  const after = eng.getBeatPhase(bar1Ms);
+  assert.strictEqual(after.beatInBar, 1, "Beat-1 phase must remain continuous right after setBpm");
 
-  wsInstance.readyState = 1;
-  wsInstance.onopen();
-  assert.strictEqual(sent.length, 1, "Must send setup immediately on ws.onopen");
-  assert.deepStrictEqual(Object.keys(sent[0]), ["setup"]);
-  assert.strictEqual(sent[0].setup.model, "models/lyria-realtime-exp");
-
-  // Must wait for setupComplete before sending prompts/config/PLAY
-  wsInstance.onmessage({ data: JSON.stringify({ setupComplete: {} }) });
-  assert.strictEqual(sent.length, 4, "Must send clientContent, musicGenerationConfig, and playbackControl after setupComplete");
-  for (const msg of sent) {
-    assert.strictEqual(Object.keys(msg).length, 1, "Every client message must have exactly 1 top-level key");
-  }
-  assert.deepStrictEqual(Object.keys(sent[1]), ["clientContent"]);
-  assert.strictEqual(sent[1].clientContent.weightedPrompts[0].weight, 1.0);
-  assert.deepStrictEqual(Object.keys(sent[2]), ["musicGenerationConfig"]);
-  assert.strictEqual(sent[2].musicGenerationConfig.bpm, 92);
-  assert.strictEqual(sent[2].musicGenerationConfig.temperature, 1.0);
-  assert.deepStrictEqual(Object.keys(sent[3]), ["playbackControl"]);
-  assert.strictEqual(sent[3].playbackControl, "PLAY");
-
-  // Buffer 2 chunks before beat-lock fires
-  const pcmBuf = Buffer.alloc(16);
-  pcmBuf.writeInt16LE(16384, 0);
-  pcmBuf.writeInt16LE(16384, 2);
-  const b64 = pcmBuf.toString("base64");
-  wsInstance.onmessage({ data: JSON.stringify({ serverContent: { audioChunks: [{ data: b64 }] } }) });
-  assert.strictEqual(beatLockInfo, null, "Must buffer 2 chunks before triggering beat-lock");
-  wsInstance.onmessage({ data: JSON.stringify({ serverContent: { audioChunks: [{ data: b64 }] } }) });
-  assert.ok(beatLockInfo && Number.isFinite(beatLockInfo.phaseOffsetMs), "Must trigger onBeatLock after 2 pre-roll chunks");
-
-  session.stop("round_complete");
-  assert.strictEqual(sent.length, 5);
-  assert.deepStrictEqual(Object.keys(sent[4]), ["playbackControl"]);
-  assert.strictEqual(sent[4].playbackControl, "STOP");
-  assert.strictEqual(wsInstance.closed, true);
-  assert.strictEqual(wsInstance.closeCode, 1000);
+  // 1 beat later at 110 BPM = +545.45ms -> should be Beat 2
+  const nextBeatMs = bar1Ms + 60000 / 110;
+  const p2 = eng.getBeatPhase(nextBeatMs);
+  assert.strictEqual(p2.beatInBar, 2, "Next beat after 110 BPM shift must land on Beat 2");
 });
 
-// 9. decodePcm16StereoBase64 little-endian Int16 -> Float32 vectors
-test("9. decodePcm16StereoBase64 accurately decodes little-endian Int16 stereo test vectors", () => {
-  const buf = Buffer.alloc(12); // 3 stereo frames
-  buf.writeInt16LE(0, 0);      buf.writeInt16LE(32767, 2);
-  buf.writeInt16LE(-32768, 4); buf.writeInt16LE(16384, 6);
-  buf.writeInt16LE(-16384, 8); buf.writeInt16LE(0, 10);
-
-  const decoded = LyriaRealtime.decodePcm16StereoBase64(buf.toString("base64"));
-  assert.strictEqual(decoded.frameCount, 3);
-  assert.strictEqual(decoded.sampleRate, 48000);
-  assert.strictEqual(decoded.left[0], 0);
-  assert.ok(Math.abs(decoded.right[0] - 32767 / 32768) < 1e-6, "32767 must map to ~+0.99997");
-  assert.strictEqual(decoded.left[1], -1, "-32768 must map to -1.0");
-  assert.strictEqual(decoded.right[1], 0.5, "16384 must map to +0.5");
-  assert.strictEqual(decoded.left[2], -0.5, "-16384 must map to -0.5");
-  assert.strictEqual(decoded.right[2], 0);
-});
-
-// 10. estimateInitialPhaseOffsetMs recovers 230ms shift on 90 BPM impulse train within +/-20ms
-test("10. estimateInitialPhaseOffsetMs recovers 230ms phase shift on 90 BPM impulse train within +/-20ms", () => {
-  const sr = 48000;
-  const bpm = 90;
-  const beatIntervalMs = 60000 / bpm;
-  const targetShiftMs = 230;
-  const mono = new Float32Array(sr * 4);
-  for (let tMs = targetShiftMs; tMs < 4000; tMs += beatIntervalMs) {
-    const startIdx = Math.round((tMs / 1000) * sr);
-    for (let k = 0; k < Math.round(0.015 * sr) && startIdx + k < mono.length; k++) {
-      mono[startIdx + k] = 0.9 * Math.exp(-k / 200);
-    }
-  }
-  const estimatedMs = LyriaRealtime.estimateInitialPhaseOffsetMs(mono, sr, bpm);
-  assert.ok(
-    estimatedMs >= 0 && estimatedMs < beatIntervalMs,
-    `Estimated phase offset ${estimatedMs} must be in [0, ${beatIntervalMs})`
-  );
-  assert.ok(
-    Math.abs(estimatedMs - targetShiftMs) <= 20,
-    `Expected phase offset within +/-20ms of ${targetShiftMs}ms, got ${estimatedMs.toFixed(2)}ms`
-  );
-});
-
-// 11. RhythmApp makes 0 WebSocket calls when no API key is configured, and handles pre-roll + error banner when configured
-test("11. RhythmApp makes 0 WebSocket calls without API key, and handles Lyria pre-roll & error banner with API key", () => {
-  let wsCalls = 0;
-  let lastWs = null;
-  class CountingWS {
-    constructor(url) {
-      wsCalls++;
-      this.url = url;
-      this.readyState = 0;
-      lastWs = this;
-    }
-    send() {}
-    close() { this.readyState = 3; }
-  }
-
-  // Case A: No API key -> 0 WebSocket calls & clear Settings prompt
-  const noKeyStore = {
-    getApiKey: () => "",
-    hasApiKey: () => false,
-    getMicSensitivity: () => 0.6,
+// 9. RhythmApp integrates offline sequencer, Beat-1 visual cues, dynamic tempo shifts, and shared AudioContext
+test("9. RhythmApp runs 100% offline with RhythmSequencer, Beat-1 clap cues, dynamic BPM shifts, and shared AudioContext", () => {
+  let sharedClosed = false;
+  let seqStartedOpts = null;
+  let seqStopped = false;
+  const fakeSharedCtx = {
+    currentTime: 0,
+    state: "running",
+    destination: { id: "dest" },
+    close() { sharedClosed = true; },
   };
-  const boardA = { innerHTML: "" };
-  const ctrlA = RhythmApp.createController({
+  const fakeMasterGain = { id: "masterGain" };
+  const fakeSequencerMod = {
+    listGrooves: RhythmSequencer.listGrooves,
+    getTempoTierForBpm: RhythmSequencer.getTempoTierForBpm,
+    createSequencer() {
+      return {
+        start(opts) {
+          seqStartedOpts = opts;
+          if (opts.onBeat) {
+            opts.onBeat({ beatIndex: 0, beatInBar: 1, barIndex: 0, isBeatOne: true, bpm: opts.bpm, tier: "steady", scheduledTimeSec: 0.04 });
+          }
+          return true;
+        },
+        setBpm() {},
+        stop() { seqStopped = true; },
+        getState() { return { running: !seqStopped, bpm: 90 }; },
+      };
+    },
+  };
+
+  const board = { innerHTML: "" };
+  const ctrl = RhythmApp.createController({
     engineMod: RhythmEngine,
-    apiKeyStoreMod: noKeyStore,
-    lyriaRealtimeMod: LyriaRealtime,
+    sequencerMod: fakeSequencerMod,
+    apiKeyStoreMod: ApiKeyStore,
     micRhythmMod: null,
     crittersMod: Critters,
-    boardEl: boardA,
-    WebSocketCtor: CountingWS,
+    boardEl: board,
+    getAudioContext: () => fakeSharedCtx,
+    getAudioDestination: () => fakeMasterGain,
     requestAnimationFrameFn: () => 1,
     cancelAnimationFrameFn: () => {},
     setTimeoutFn: () => 1,
     clearTimeoutFn: () => {},
   });
-  ctrlA.createEngineForSession([], { tier: 1, rhythmOptions: { bpm: 90, durationSec: 60 } });
-  ctrlA.startRound(1000);
-  assert.strictEqual(wsCalls, 0, "Unconfigured API key must make 0 WebSocket connections");
-  assert.ok(
-    boardA.innerHTML.includes("Add your Gemini API Key in Settings to stream live Lyria music"),
-    "Unconfigured API key state must show Settings prompt"
-  );
-  ctrlA.unmount();
 
-  // Case B: Configured API key -> pre-roll "Tuning up the band...", beat-lock, and error resilience
-  const withKeyStore = {
-    getApiKey: () => "live-key-abc",
-    hasApiKey: () => true,
-    getMicSensitivity: () => 0.6,
-  };
-  const boardB = { innerHTML: "" };
-  const ctrlB = RhythmApp.createController({
-    engineMod: RhythmEngine,
-    apiKeyStoreMod: withKeyStore,
-    lyriaRealtimeMod: LyriaRealtime,
-    micRhythmMod: null,
-    crittersMod: Critters,
-    boardEl: boardB,
-    WebSocketCtor: CountingWS,
-    isOnlineFn: () => true,
-    requestAnimationFrameFn: () => 1,
-    cancelAnimationFrameFn: () => {},
-    setTimeoutFn: () => 1,
-    clearTimeoutFn: () => {},
-  });
-  ctrlB.createEngineForSession([], { tier: 1, rhythmOptions: { bpm: 90, durationSec: 60 } });
-  ctrlB.startRound(2000);
-  assert.strictEqual(wsCalls, 1, "Configured API key must open 1 Lyria WebSocket connection");
-  assert.strictEqual(ctrlB.getState().status, "buffering");
-  assert.ok(boardB.innerHTML.includes("Tuning up the band..."), "Pre-roll state must show 'Tuning up the band...'");
+  ctrl.createEngineForSession([], { tier: 1, rhythmOptions: { bpm: 90, tempoMode: "surprise", grooveId: "sunny-marimba", durationSec: 60 } });
+  ctrl.startRound(1000);
 
-  // Trigger WebSocket error -> friendly inline banner + Retry button, 0 uncaught exceptions
-  lastWs.onerror(new Error("network down"));
-  assert.ok(
-    boardB.innerHTML.includes("Could not connect to Lyria RealTime"),
-    "WebSocket error must surface friendly inline error banner"
-  );
-  assert.ok(boardB.innerHTML.includes('id="rhythmRetryBtn"'), "Error banner must render Retry button");
-  ctrlB.unmount();
+  assert.ok(seqStartedOpts, "startRound() must start RhythmSequencer");
+  assert.strictEqual(seqStartedOpts.audioCtx, fakeSharedCtx, "Sequencer must reuse shared AudioContext");
+  assert.strictEqual(seqStartedOpts.destination, fakeMasterGain, "Sequencer must route through shared masterGain");
+  assert.strictEqual(seqStartedOpts.tempoMode, "surprise");
+  assert.ok(board.innerHTML.includes("is-beat-one"), "Beat 1 must apply is-beat-one class");
+  assert.ok(board.innerHTML.includes("is-clap-cue"), "Beat 1 must apply is-clap-cue class");
+  assert.ok(board.innerHTML.includes("CLAP!"), "Beat 1 must display CLAP! visual cue");
+  assert.ok(board.innerHTML.includes("is-hop"), "Beat 1 must apply is-hop bunny animation class");
+
+  // Simulate bar-boundary tempo shift to Fast (110 BPM)
+  seqStartedOpts.onTempoChange({ fromBpm: 90, toBpm: 110, tier: "fast", label: "Fast", barIndex: 2, direction: "up" });
+  assert.strictEqual(ctrl.getState().bpm, 110, "onTempoChange must update RhythmEngine BPM to 110");
+  ctrl.renderBoard();
+  assert.ok(board.innerHTML.includes("110 BPM"), "Tempo badge must reflect updated 110 BPM");
+  assert.ok(board.innerHTML.includes("tier-fast"), "Tempo badge must apply tier-fast CSS class");
+
+  ctrl.unmount();
+  assert.strictEqual(seqStopped, true, "unmount() must stop sequencer");
+  assert.strictEqual(sharedClosed, false, "unmount() must NOT close shared AudioContext");
 });
 
 // 7. serve-web-poc.js serves /web-poc/config.local.js with 200 OK even when gitignored file is absent

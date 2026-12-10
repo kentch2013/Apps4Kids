@@ -490,6 +490,8 @@ test("7. Rhythm Match mounts with #rhythmPendulum, 4 .rhythm-beat-dot elements, 
   const st = ctrl.getState();
   assert.strictEqual(st.status, "playing", "Rhythm Match state.status must be playing on startRound()");
   assert.ok(boardEl.innerHTML.includes('id="rhythmPendulum"'), "Rhythm Match must render #rhythmPendulum");
+  assert.ok(boardEl.innerHTML.includes('id="rhythmClapCue"'), "Rhythm Match must render #rhythmClapCue");
+  assert.ok(boardEl.innerHTML.includes('id="rhythmBpmBadge"'), "Rhythm Match must render #rhythmBpmBadge");
   const beatDots = boardEl.innerHTML.match(/class="rhythm-beat-dot(?:\s|")/g) || [];
   assert.strictEqual(beatDots.length, 4, `Rhythm Match must render 4 .rhythm-beat-dot elements, got ${beatDots.length}`);
   assert.ok(boardEl.innerHTML.includes("bunny_normal.webp"), "Rhythm Match must render shared critter sprite");

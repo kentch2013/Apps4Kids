@@ -1334,11 +1334,7 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
         tokens.includes("blob:"),
       `${rel} connect-src must include 'self', data:, and blob: so WebKit/iOS Safari can load embedded Vosk WASM (got: ${connectMatch[1]})`
     );
-    const allowedExperimentalWss =
-      rel === "web-poc/index.html" ? new Set(["wss://generativelanguage.googleapis.com"]) : new Set();
-    const disallowed = tokens.filter(
-      (t) => /^https?:|^\*$|^wss?:/i.test(t) && !allowedExperimentalWss.has(t)
-    );
+    const disallowed = tokens.filter((t) => /^https?:|^\*$|^wss?:/i.test(t));
     assert.strictEqual(
       disallowed.length,
       0,
