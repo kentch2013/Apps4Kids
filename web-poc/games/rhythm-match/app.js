@@ -22,6 +22,7 @@
   let previewPlaying = false;
   let previewLocalAudioCtx = null;
   let previewDoc = null;
+  let previewSessionToken = 0;
   const wiredPreviewButtons = typeof WeakSet === "function" ? new WeakSet() : null;
 
   function escapeAttr(val) {
@@ -81,6 +82,7 @@
   }
 
   function stopPreviewGroove(doc) {
+    previewSessionToken += 1;
     previewPlaying = false;
     if (previewSequencer && typeof previewSequencer.stop === "function") {
       try {
@@ -111,6 +113,9 @@
     if (typeof cfg.grooveId === "string" && cfg.grooveId) {
       selectedGrooveId = cfg.grooveId;
     }
+
+    previewSessionToken += 1;
+    const myPreviewToken = previewSessionToken;
 
     if (previewSequencer && typeof previewSequencer.stop === "function") {
       try {
@@ -144,38 +149,49 @@
 
     const grooveMeta = findGrooveMeta(selectedGrooveId, seqMod);
     const dest = cfg.destination || ctx.destination || null;
-    const seqInstance = seqMod.createSequencer({});
-    previewSequencer = seqInstance;
-    const ok = seqInstance.start({
-      audioCtx: ctx,
-      destination: dest,
-      grooveId: selectedGrooveId,
-      bpm: grooveMeta.defaultBpm || 90,
-      tempoMode: "steady",
-    });
-    previewPlaying = Boolean(ok);
-    if (previewPlaying && typeof seqMod.loadSampleBank === "function") {
+
+    function launchPreviewWithBank(loadedBank) {
+      if (!previewPlaying || myPreviewToken !== previewSessionToken) return false;
+      const seqInstance = seqMod.createSequencer(loadedBank ? { sampleBank: loadedBank } : {});
+      previewSequencer = seqInstance;
+      if (loadedBank && typeof seqInstance.setSampleBank === "function") {
+        seqInstance.setSampleBank(loadedBank);
+      }
+      const ok = seqInstance.start({
+        audioCtx: ctx,
+        destination: dest,
+        grooveId: selectedGrooveId,
+        bpm: grooveMeta.defaultBpm || 90,
+        tempoMode: "steady",
+      });
+      previewPlaying = Boolean(ok);
+      syncPreviewButtonUi(d);
+      return previewPlaying;
+    }
+
+    previewPlaying = true;
+    syncPreviewButtonUi(d);
+
+    if (typeof seqMod.loadSampleBank === "function") {
       try {
         const loadPromise = seqMod.loadSampleBank(ctx);
         if (loadPromise && typeof loadPromise.then === "function") {
           loadPromise
             .then(function (res) {
-              if (
-                previewPlaying &&
-                previewSequencer === seqInstance &&
-                res &&
-                res.sampleBank &&
-                typeof seqInstance.setSampleBank === "function"
-              ) {
-                seqInstance.setSampleBank(res.sampleBank);
-              }
+              launchPreviewWithBank(res && res.sampleBank ? res.sampleBank : null);
             })
-            .catch(function () {});
+            .catch(function () {
+              launchPreviewWithBank(null);
+            });
+          return true;
         }
-      } catch (_err) {}
+        return launchPreviewWithBank(loadPromise && loadPromise.sampleBank ? loadPromise.sampleBank : null);
+      } catch (_err) {
+        return launchPreviewWithBank(null);
+      }
     }
-    syncPreviewButtonUi(d);
-    return previewPlaying;
+
+    return launchPreviewWithBank(null);
   }
 
   function isPreviewPlaying() {
@@ -223,6 +239,7 @@
     let localAudioCtx = null;
     let bannerText = "";
     let bannerTone = "info";
+    let roundSessionToken = 0;
 
     function getCritterUrl(mood) {
       if (crittersMod && typeof crittersMod.getCritterSpritePath === "function") {
@@ -286,6 +303,7 @@
     }
 
     function stopTimersAndMic() {
+      roundSessionToken += 1;
       if (rafId !== null && cancelRafFn) {
         cancelRafFn(rafId);
       }
@@ -752,52 +770,64 @@
 
       const ctx = ensureAudioContext();
       const dest = getAudioDestination() || (ctx && ctx.destination) || null;
+      const myRoundToken = roundSessionToken;
       if (sequencerMod && typeof sequencerMod.createSequencer === "function") {
-        const activeSeq = sequencerMod.createSequencer({});
-        sequencer = activeSeq;
         const st = engine.getState();
-        activeSeq.start({
-          audioCtx: ctx,
-          destination: dest,
-          grooveId: activeGrooveId,
-          bpm: st.bpm,
-          tempoMode: activeTempoMode,
-          onBeat: function (info) {
-            if (!engine) return;
-            activeBeatInBar = info.beatInBar;
-            isBeatOneActive = Boolean(info.isBeatOne);
-            renderBoard();
-          },
-          onTempoChange: function (evt) {
-            if (!engine) return;
-            const elapsedMs = Math.max(0, nowFn() - roundStartMs);
-            if (typeof engine.setBpm === "function") {
-              engine.setBpm(evt.toBpm, elapsedMs);
-            }
-            const arrow = evt.direction === "up" ? "Faster!" : "Slower!";
-            bannerText = arrow + " " + evt.label + " (" + evt.toBpm + " BPM)";
-            bannerTone = "info";
-            renderBoard();
-          },
-        });
+
+        function launchSequencerWithBank(loadedBank) {
+          if (myRoundToken !== roundSessionToken || !engine || engine.getState().status !== "playing") {
+            return;
+          }
+          const activeSeq = sequencerMod.createSequencer(loadedBank ? { sampleBank: loadedBank } : {});
+          sequencer = activeSeq;
+          if (loadedBank && typeof activeSeq.setSampleBank === "function") {
+            activeSeq.setSampleBank(loadedBank);
+          }
+          activeSeq.start({
+            audioCtx: ctx,
+            destination: dest,
+            grooveId: activeGrooveId,
+            bpm: st.bpm,
+            tempoMode: activeTempoMode,
+            onBeat: function (info) {
+              if (!engine) return;
+              activeBeatInBar = info.beatInBar;
+              isBeatOneActive = Boolean(info.isBeatOne);
+              renderBoard();
+            },
+            onTempoChange: function (evt) {
+              if (!engine) return;
+              const elapsedMs = Math.max(0, nowFn() - roundStartMs);
+              if (typeof engine.setBpm === "function") {
+                engine.setBpm(evt.toBpm, elapsedMs);
+              }
+              const arrow = evt.direction === "up" ? "Faster!" : "Slower!";
+              bannerText = arrow + " " + evt.label + " (" + evt.toBpm + " BPM)";
+              bannerTone = "info";
+              renderBoard();
+            },
+          });
+        }
+
         if (ctx && typeof sequencerMod.loadSampleBank === "function") {
           try {
             const loadPromise = sequencerMod.loadSampleBank(ctx);
             if (loadPromise && typeof loadPromise.then === "function") {
               loadPromise
                 .then(function (res) {
-                  if (
-                    sequencer === activeSeq &&
-                    res &&
-                    res.sampleBank &&
-                    typeof activeSeq.setSampleBank === "function"
-                  ) {
-                    activeSeq.setSampleBank(res.sampleBank);
-                  }
+                  launchSequencerWithBank(res && res.sampleBank ? res.sampleBank : null);
                 })
-                .catch(function () {});
+                .catch(function () {
+                  launchSequencerWithBank(null);
+                });
+            } else {
+              launchSequencerWithBank(loadPromise && loadPromise.sampleBank ? loadPromise.sampleBank : null);
             }
-          } catch (_err) {}
+          } catch (_err) {
+            launchSequencerWithBank(null);
+          }
+        } else {
+          launchSequencerWithBank(null);
         }
       }
 

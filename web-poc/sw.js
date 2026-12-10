@@ -12,7 +12,7 @@ const PRECACHE_MANIFEST =
       : { PRECACHE_ASSETS: (typeof self !== "undefined" && self.APPS4KIDS_PRECACHE_ASSETS) || [] };
 
 const CACHE_PREFIX = "apps4kids-webpoc-";
-const CACHE_NAME = "apps4kids-webpoc-v38";
+const CACHE_NAME = "apps4kids-webpoc-v39";
 const MANIFEST_URL = "../assets/manifest.json";
 const PRECACHE_ASSETS = Array.isArray(PRECACHE_MANIFEST.PRECACHE_ASSETS)
   ? PRECACHE_MANIFEST.PRECACHE_ASSETS

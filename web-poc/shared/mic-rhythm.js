@@ -272,7 +272,8 @@
           stream = externalStream;
           ownsStream = false;
         } else {
-          if (typeof sOpts.deviceId === "string" && sOpts.deviceId.trim().length > 0) {
+          const hasExplicitDeviceId = typeof sOpts.deviceId === "string" && sOpts.deviceId.trim().length > 0;
+          if (hasExplicitDeviceId) {
             resolvedDeviceId = sOpts.deviceId.trim();
           } else if (
             sOpts.preferNonBluetooth !== false &&
@@ -308,6 +309,49 @@
             } else {
               throw gumErr;
             }
+          }
+
+          if (
+            !hasExplicitDeviceId &&
+            sOpts.preferNonBluetooth !== false &&
+            stream &&
+            nav &&
+            nav.mediaDevices &&
+            typeof nav.mediaDevices.enumerateDevices === "function"
+          ) {
+            try {
+              const audioTracks =
+                typeof stream.getAudioTracks === "function"
+                  ? stream.getAudioTracks()
+                  : typeof stream.getTracks === "function"
+                    ? stream.getTracks()
+                    : [];
+              const activeTrack = audioTracks && audioTracks.length > 0 ? audioTracks[0] : null;
+              const activeLabel = activeTrack && typeof activeTrack.label === "string" ? activeTrack.label : "";
+              if (activeLabel && isBluetoothAudioDevice({ label: activeLabel })) {
+                const postGrantDevices = await nav.mediaDevices.enumerateDevices();
+                const nonBtDevice = selectPreferredMicDevice(postGrantDevices, "");
+                if (nonBtDevice && nonBtDevice.deviceId && nonBtDevice.deviceId !== resolvedDeviceId) {
+                  try {
+                    const tracksToStop = typeof stream.getTracks === "function" ? stream.getTracks() : audioTracks;
+                    tracksToStop.forEach(function (track) {
+                      if (track && typeof track.stop === "function") track.stop();
+                    });
+                  } catch (_stopErr) {}
+                  try {
+                    stream = await nav.mediaDevices.getUserMedia({
+                      audio: Object.assign({}, baseAudioConstraints, {
+                        deviceId: { ideal: nonBtDevice.deviceId },
+                      }),
+                    });
+                    resolvedDeviceId = nonBtDevice.deviceId;
+                  } catch (_reopenErr) {
+                    resolvedDeviceId = "";
+                    stream = await nav.mediaDevices.getUserMedia({ audio: baseAudioConstraints });
+                  }
+                }
+              }
+            } catch (_escapeErr) {}
           }
           ownsStream = true;
         }
