@@ -307,7 +307,57 @@ async function main() {
     assert.ok(sharedCtx.disconnectedNodes.includes("analyser"));
   });
 
-  console.log("ALL 5 VOICE CONTROLLER TESTS PASSED.");
+  // 6. forceDryRun short-circuits Vosk loading and exposes dry-run simulateWord / simulatePartial
+  await runTest("6. initRecognizer({ forceDryRun: true }) short-circuits Vosk adapter and routes simulateWord/simulatePartial", async () => {
+    let voskCreateCalls = 0;
+    const statuses = [];
+    const finals = [];
+    const partials = [];
+    const voice = VoiceControllerMod.createVoiceController({
+      calMod: CalMod,
+      resamplerMod: ResamplerMod,
+      nowFn: () => 4321,
+      voskAdapterMod: {
+        async createOfflineRecognizer() {
+          voskCreateCalls += 1;
+          throw new Error("Should not load Vosk WASM when forceDryRun is true");
+        },
+      },
+    });
+
+    const rec = await voice.initRecognizer(["three", "left"], {
+      forceDryRun: true,
+      fallbackReason: "NotAllowedError",
+      onResult: (payload) => finals.push(payload),
+      onPartialResult: (payload) => partials.push(payload),
+      onStatus: (msg) => statuses.push(msg),
+    });
+
+    assert.strictEqual(voskCreateCalls, 0, "forceDryRun must skip voskAdapterMod.createOfflineRecognizer");
+    assert.strictEqual(rec.mode, "dry-run");
+    assert.strictEqual(rec.loadTimeMs, 0);
+    assert.strictEqual(rec.modelBytes, 0);
+    assert.strictEqual(rec.fallbackReason, "NotAllowedError");
+    assert.strictEqual(voice.getRecognizer(), rec);
+    assert.ok(statuses.length >= 1, "forceDryRun should emit a status message");
+
+    rec.simulateWord("three");
+    rec.simulatePartial("left");
+    assert.deepStrictEqual(finals, [{ text: "three", timestampMs: 4321 }]);
+    assert.deepStrictEqual(partials, [{ text: "left", isPartial: true, timestampMs: 4321 }]);
+
+    // Fallback when onPartialResult is omitted routes simulatePartial to onResult
+    const fallbackFinals = [];
+    const recNoPartial = await voice.initRecognizer(["red"], {
+      forceDryRun: true,
+      onResult: (payload) => fallbackFinals.push(payload),
+    });
+    assert.strictEqual(recNoPartial.fallbackReason, "Microphone permission denied or unavailable");
+    recNoPartial.simulatePartial("red");
+    assert.deepStrictEqual(fallbackFinals, [{ text: "red", isPartial: true, timestampMs: 4321 }]);
+  });
+
+  console.log("ALL 6 VOICE CONTROLLER TESTS PASSED.");
 }
 
 main().catch((err) => {
