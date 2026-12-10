@@ -16,6 +16,8 @@
 
   let selectedTempoMode = "surprise";
   let selectedGrooveId = "sunny-marimba";
+  let selectedMicDeviceId = "";
+  let availableMicDevices = [];
   let previewSequencer = null;
   let previewPlaying = false;
   let previewLocalAudioCtx = null;
@@ -334,13 +336,26 @@
       }).join("");
 
       const grooveButtonsHtml = grooves.map(function (g) {
-        const activeClass = g.id === activeGrooveId ? " active" : "";
+        const isSelected = g.id === activeGrooveId;
+        const selectedClass = isSelected ? " selected" : "";
         return (
-          '<button type="button" class="chip rhythm-groove-btn' + activeClass + '" data-groove-id="' + escapeAttr(g.id) + '">' +
+          '<button type="button" class="chip rhythm-groove-btn' + selectedClass + '" data-groove-id="' + escapeAttr(g.id) + '" aria-pressed="' + (isSelected ? "true" : "false") + '">' +
           escapeAttr(g.name) +
           "</button>"
         );
       }).join("");
+
+      const micOptionsHtml =
+        '<option value=""' + (selectedMicDeviceId === "" ? " selected" : "") + ">Auto (Prefer Built-in / USB)</option>" +
+        availableMicDevices.map(function (dev) {
+          const isChosen = dev.deviceId === selectedMicDeviceId;
+          const btSuffix = dev.isBluetooth ? " (Bluetooth)" : "";
+          return (
+            '<option value="' + escapeAttr(dev.deviceId) + '"' + (isChosen ? " selected" : "") + ">" +
+            escapeAttr(dev.label + btSuffix) +
+            "</option>"
+          );
+        }).join("");
 
       const critterClasses =
         "rhythm-critter-img" +
@@ -370,13 +385,19 @@
             '<div class="rhythm-drawer-row">' +
               '<span class="rhythm-drawer-label">Tempo Mode</span>' +
               '<div class="rhythm-mode-row">' +
-                '<button type="button" class="chip rhythm-mode-btn' + (activeTempoMode === "surprise" ? " active" : "") + '" data-tempo-mode="surprise">Surprise Speed</button>' +
-                '<button type="button" class="chip rhythm-mode-btn' + (activeTempoMode === "steady" ? " active" : "") + '" data-tempo-mode="steady">Steady</button>' +
+                '<button type="button" class="chip rhythm-mode-btn' + (activeTempoMode === "surprise" ? " selected" : "") + '" data-tempo-mode="surprise" aria-pressed="' + (activeTempoMode === "surprise" ? "true" : "false") + '">Surprise Speed</button>' +
+                '<button type="button" class="chip rhythm-mode-btn' + (activeTempoMode === "steady" ? " selected" : "") + '" data-tempo-mode="steady" aria-pressed="' + (activeTempoMode === "steady" ? "true" : "false") + '">Steady</button>' +
               "</div>" +
             "</div>" +
             '<div class="rhythm-drawer-row">' +
               '<span class="rhythm-drawer-label">Groove</span>' +
               '<div class="rhythm-chip-row">' + grooveButtonsHtml + "</div>" +
+            "</div>" +
+            '<div class="rhythm-drawer-row">' +
+              '<label class="rhythm-drawer-label" for="rhythmDrawerMicSelect">Microphone</label>' +
+              '<select id="rhythmDrawerMicSelect" class="rhythm-select-input" aria-label="Rhythm Match Microphone">' +
+                micOptionsHtml +
+              "</select>" +
             "</div>" +
             '<div class="rhythm-drawer-row">' +
               '<label class="rhythm-drawer-label" for="rhythmDrawerSensitivity">Mic Sensitivity: <span id="rhythmDrawerSensVal">' + sensPct + "%</span></label>" +
@@ -408,18 +429,69 @@
       );
     }
 
+    function syncDrawerMicSelect() {
+      if (!boardEl || typeof boardEl.querySelector !== "function") return;
+      const micSelect = boardEl.querySelector("#rhythmDrawerMicSelect");
+      if (!micSelect) return;
+      micSelect.innerHTML =
+        '<option value=""' + (selectedMicDeviceId === "" ? " selected" : "") + ">Auto (Prefer Built-in / USB)</option>" +
+        availableMicDevices.map(function (dev) {
+          const isChosen = dev.deviceId === selectedMicDeviceId;
+          const btSuffix = dev.isBluetooth ? " (Bluetooth)" : "";
+          return (
+            '<option value="' + escapeAttr(dev.deviceId) + '"' + (isChosen ? " selected" : "") + ">" +
+            escapeAttr(dev.label + btSuffix) +
+            "</option>"
+          );
+        }).join("");
+      micSelect.value = selectedMicDeviceId;
+    }
+
+    function refreshMicDevices() {
+      if (!micRhythmMod || typeof micRhythmMod.listAudioInputDevices !== "function") return;
+      try {
+        const listPromise = micRhythmMod.listAudioInputDevices();
+        if (listPromise && typeof listPromise.then === "function") {
+          listPromise
+            .then(function (list) {
+              if (Array.isArray(list)) {
+                availableMicDevices = list;
+                syncDrawerMicSelect();
+              }
+            })
+            .catch(function () {});
+        }
+      } catch (_err) {}
+    }
+
     function wireDrawerEvents() {
       if (!boardEl || typeof boardEl.querySelector !== "function") return;
       const settingsBtn = boardEl.querySelector("#rhythmSettingsBtn");
       const drawer = boardEl.querySelector("#rhythmSettingsDrawer");
       const sensInput = boardEl.querySelector("#rhythmDrawerSensitivity");
       const sensVal = boardEl.querySelector("#rhythmDrawerSensVal");
+      const micSelect = boardEl.querySelector("#rhythmDrawerMicSelect");
 
       if (settingsBtn && drawer) {
         settingsBtn.addEventListener("click", function () {
           settingsOpen = !settingsOpen;
           drawer.hidden = !settingsOpen;
           settingsBtn.setAttribute("aria-expanded", settingsOpen ? "true" : "false");
+          if (settingsOpen) {
+            refreshMicDevices();
+          }
+        });
+      }
+      if (micSelect) {
+        micSelect.addEventListener("change", function () {
+          selectedMicDeviceId = typeof micSelect.value === "string" ? micSelect.value : "";
+          if (micListener && typeof micListener.stop === "function") {
+            micListener.stop();
+            micListener = null;
+          }
+          if (engine && engine.getState().status === "playing") {
+            startMicDetector();
+          }
         });
       }
       if (typeof boardEl.querySelectorAll === "function") {
@@ -640,8 +712,14 @@
             // Gracefully stay in visual/audio mode with zero uncaught errors.
           },
         });
-        const sharedCtx = ensureAudioContext();
-        Promise.resolve(micListener.start(sharedCtx ? { audioCtx: sharedCtx } : undefined)).catch(function () {});
+        const micStartOpts = selectedMicDeviceId
+          ? { deviceId: selectedMicDeviceId, preferNonBluetooth: true }
+          : { preferNonBluetooth: true };
+        Promise.resolve(micListener.start(micStartOpts))
+          .then(function () {
+            refreshMicDevices();
+          })
+          .catch(function () {});
       }
     }
 
@@ -823,8 +901,9 @@
         { id: "steady", label: "Steady" },
       ];
       modeList.innerHTML = modes.map(function (m) {
+        const isChosen = selectedTempoMode === m.id;
         return (
-          '<button type="button" class="chip' + (selectedTempoMode === m.id ? " active" : "") + '" data-rhythm-mode="' + m.id + '">' +
+          '<button type="button" class="chip' + (isChosen ? " selected" : "") + '" data-rhythm-mode="' + m.id + '" aria-pressed="' + (isChosen ? "true" : "false") + '">' +
           m.label +
           "</button>"
         );
@@ -844,8 +923,9 @@
     if (grooveList) {
       const grooves = getAvailableGrooves(root && root.Apps4KidsRhythmSequencer);
       grooveList.innerHTML = grooves.map(function (g) {
+        const isChosen = selectedGrooveId === g.id;
         return (
-          '<button type="button" class="chip' + (selectedGrooveId === g.id ? " active" : "") + '" data-rhythm-groove="' + escapeAttr(g.id) + '">' +
+          '<button type="button" class="chip' + (isChosen ? " selected" : "") + '" data-rhythm-groove="' + escapeAttr(g.id) + '" aria-pressed="' + (isChosen ? "true" : "false") + '">' +
           escapeAttr(g.name) +
           "</button>"
         );

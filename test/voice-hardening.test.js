@@ -974,8 +974,32 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
     }
   }
 
+  // 13. Issue #125: MicRhythm isolated capture context with muted zero-gain sink, non-BT selection, and shell.css .chip.active alias
+  {
+    const micRhythmSrc = fs.readFileSync(path.join(WEB_POC_DIR, "shared", "mic-rhythm.js"), "utf8");
+    const shellCssSrc = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell.css"), "utf8");
+    const rhythmAppSrc = fs.readFileSync(path.join(WEB_POC_DIR, "games", "rhythm-match", "app.js"), "utf8");
+
+    assert.ok(
+      micRhythmSrc.includes("selectPreferredMicDevice") && micRhythmSrc.includes("enumerateDevices"),
+      "web-poc/shared/mic-rhythm.js must implement selectPreferredMicDevice using enumerateDevices"
+    );
+    assert.ok(
+      micRhythmSrc.includes("muteSinkNode") && micRhythmSrc.includes("gain.value = 0"),
+      "web-poc/shared/mic-rhythm.js must wire a muted zero-gain sink (gain.value = 0)"
+    );
+    assert.ok(
+      !rhythmAppSrc.includes("micListener.start(sharedCtx"),
+      "web-poc/games/rhythm-match/app.js must NOT pass sharedCtx into micListener.start()"
+    );
+    assert.ok(
+      shellCssSrc.includes(".chip.selected") && shellCssSrc.includes(".chip.active"),
+      "web-poc/core/shell.css must style both .chip.selected and .chip.active"
+    );
+  }
+
   console.log(
-    "VOICE HARDENING TESTS PASSED | AudioWorkletNode, reusable 16kHz buffer, Web Audio SFX pre-decode, local HTTPS servers, missing-cert guard, quiet-window FP counter, CSP worker policy, createModel() fallback, same-origin Vosk modelUrl resolution, offline SW navigate fallback, CSS [hidden] enforcement, manifest-driven SW precaching, inline favicon / CSP img-src guard, and dev staging helper verified."
+    "VOICE HARDENING TESTS PASSED | AudioWorkletNode, reusable 16kHz buffer, Web Audio SFX pre-decode, local HTTPS servers, missing-cert guard, quiet-window FP counter, CSP worker policy, createModel() fallback, same-origin Vosk modelUrl resolution, offline SW navigate fallback, CSS [hidden] enforcement, manifest-driven SW precaching, inline favicon / CSP img-src guard, dev staging helper, and Issue #125 mic isolation verified."
   );
 })().catch((err) => {
   console.error(err);

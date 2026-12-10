@@ -137,7 +137,8 @@ html, body {
   justify-content: center;
   cursor: pointer;
 }
-.chip.selected {
+.chip.selected,
+.chip.active {
   background: #16a34a;
   border-color: #15803d;
   color: #ffffff;
