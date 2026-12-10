@@ -671,7 +671,6 @@
           ? baseGrammar
           : Array.from(new Set(baseGrammar.concat(Cal ? Cal.STAGE_B_WORDS : [])));
 
-      let localStream = null;
       try {
         audioCtx = await audioEngine.ensureContext();
         if (myToken !== sessionToken) {
@@ -685,6 +684,16 @@
           audioCtx = null;
           return;
         }
+      } catch (_audioErr) {
+        audioEngine.close();
+        audioCtx = null;
+      }
+
+      if (myToken !== sessionToken) return;
+
+      let localStream = null;
+      let micFallbackReason = "";
+      try {
         localStream = await voiceController.unlockMic();
         if (myToken !== sessionToken) {
           voiceController.teardown();
@@ -692,20 +701,25 @@
           audioCtx = null;
           return;
         }
-      } catch (_err) {
-        if (localStream) {
+      } catch (micErr) {
+        if (localStream && typeof localStream.getTracks === "function") {
           localStream.getTracks().forEach(function (t) {
             t.stop();
           });
         }
         voiceController.setMediaStream(null);
-        audioEngine.close();
-        audioCtx = null;
+        micFallbackReason =
+          micErr && micErr.message
+            ? micErr.message
+            : "Microphone permission denied or unavailable";
       }
 
       if (myToken !== sessionToken) return;
 
+      const forceDryRun = !voiceController.getMediaStream();
       const createdRecognizer = await voiceController.initRecognizer(grammar, {
+        forceDryRun: forceDryRun,
+        fallbackReason: forceDryRun ? micFallbackReason : undefined,
         onResult: handleRecognizedPayload,
         onPartialResult: handlePartialRecognizedPayload,
         onStatus: function () {},
@@ -713,6 +727,8 @@
 
       if (myToken !== sessionToken) {
         voiceController.teardown();
+        audioEngine.close();
+        audioCtx = null;
         return;
       }
 
