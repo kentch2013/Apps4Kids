@@ -19,7 +19,7 @@
   const DEFAULT_MIC_SENSITIVITY = 0.6;
   const MIN_MIC_SENSITIVITY = 0.2;
   const MAX_MIC_SENSITIVITY = 1.0;
-  const DEFAULT_INPUT_MODE = "tap";
+  const DEFAULT_INPUT_MODE = "mic";
   const DEFAULT_TEMPO_MODE = "surprise";
 
   function resolveStorage(storage) {
@@ -145,7 +145,7 @@
   }
 
   function normalizeInputMode(mode) {
-    return mode === "mic" ? "mic" : DEFAULT_INPUT_MODE;
+    return mode === "tap" ? "tap" : DEFAULT_INPUT_MODE;
   }
 
   function getRhythmInputMode(storage) {

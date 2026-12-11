@@ -15,7 +15,7 @@
   const BOP_FLASH_MS = 280;
   const TAP_COOLDOWN_MS = 180;
 
-  let selectedInputMode = "tap";
+  let selectedInputMode = "mic";
   let selectedTempoMode = "surprise";
   let selectedGrooveId = "sunny-marimba";
   let selectedMicDeviceId = "";
@@ -64,7 +64,7 @@
     const store = storeMod || (root && root.Apps4KidsApiKeyStore);
     if (!store) return;
     if (typeof store.getRhythmInputMode === "function") {
-      selectedInputMode = store.getRhythmInputMode() === "mic" ? "mic" : "tap";
+      selectedInputMode = store.getRhythmInputMode() === "tap" ? "tap" : "mic";
     }
     if (typeof store.getRhythmTempoMode === "function") {
       selectedTempoMode = store.getRhythmTempoMode() === "steady" ? "steady" : "surprise";
@@ -268,7 +268,7 @@
     let activeInputMode = selectedInputMode;
     let activeTempoMode = selectedTempoMode;
     let activeGrooveId = selectedGrooveId;
-    let feedbackText = "Tap on Beat 1!";
+    let feedbackText = "Clap!";
     let feedbackTone = "neutral";
     let settingsOpen = false;
     let winNotified = false;
@@ -356,7 +356,7 @@
         activeInputMode = opts.inputMode;
       } else if (apiKeyStoreMod && typeof apiKeyStoreMod.getRhythmInputMode === "function") {
         const storedMode = apiKeyStoreMod.getRhythmInputMode();
-        activeInputMode = storedMode === "mic" ? "mic" : selectedInputMode;
+        activeInputMode = storedMode === "tap" || storedMode === "mic" ? storedMode : selectedInputMode;
       } else {
         activeInputMode = selectedInputMode;
       }
@@ -1139,8 +1139,8 @@
     const inputModeList = d.getElementById("rhythmInputModeList");
     if (inputModeList) {
       const inputModes = [
-        { id: "tap", label: "Tap / Spacebar (Mic Off)" },
         { id: "mic", label: "Clap (Mic On)" },
+        { id: "tap", label: "Tap / Spacebar (Optional)" },
       ];
       inputModeList.innerHTML = inputModes.map(function (m) {
         const isChosen = selectedInputMode === m.id;
@@ -1154,7 +1154,7 @@
         const btns = inputModeList.querySelectorAll("[data-rhythm-input]");
         for (let i = 0; i < btns.length; i++) {
           btns[i].addEventListener("click", function () {
-            selectedInputMode = this.getAttribute("data-rhythm-input") === "mic" ? "mic" : "tap";
+            selectedInputMode = this.getAttribute("data-rhythm-input") === "tap" ? "tap" : "mic";
             if (apiKeyStore && typeof apiKeyStore.setRhythmInputMode === "function") {
               apiKeyStore.setRhythmInputMode(selectedInputMode);
             }
