@@ -13,10 +13,13 @@
   const DEFAULT_CRITTER_SPECIES = "bunny";
   const CRITTER_SPRITE_PREFIX = "../assets/visuals/critters/";
   const BOP_FLASH_MS = 280;
+  const TAP_COOLDOWN_MS = 180;
 
+  let selectedInputMode = "tap";
   let selectedTempoMode = "surprise";
   let selectedGrooveId = "sunny-marimba";
   let selectedMicDeviceId = "";
+  let rhythmPrefsHydrated = false;
   let availableMicDevices = [];
   let previewSequencer = null;
   let previewPlaying = false;
@@ -55,6 +58,29 @@
       if (grooves[i].id === grooveId) return grooves[i];
     }
     return grooves[0];
+  }
+
+  function hydrateRhythmPrefs(storeMod) {
+    const store = storeMod || (root && root.Apps4KidsApiKeyStore);
+    if (!store) return;
+    if (typeof store.getRhythmInputMode === "function") {
+      selectedInputMode = store.getRhythmInputMode() === "mic" ? "mic" : "tap";
+    }
+    if (typeof store.getRhythmTempoMode === "function") {
+      selectedTempoMode = store.getRhythmTempoMode() === "steady" ? "steady" : "surprise";
+    }
+    if (typeof store.getRhythmGrooveId === "function") {
+      const savedGroove = store.getRhythmGrooveId();
+      if (savedGroove) {
+        const grooves = getAvailableGrooves(root && root.Apps4KidsRhythmSequencer);
+        const found = grooves.some(function (g) { return g.id === savedGroove; });
+        selectedGrooveId = found ? savedGroove : "sunny-marimba";
+      }
+    }
+    if (typeof store.getRhythmMicDeviceId === "function") {
+      selectedMicDeviceId = store.getRhythmMicDeviceId() || "";
+    }
+    rhythmPrefsHydrated = true;
   }
 
   function syncPreviewButtonUi(doc) {
@@ -230,9 +256,11 @@
     let isCritterBopped = false;
     let isBeatOneActive = true;
     let activeBeatInBar = 1;
+    const keyTarget = cfg.keyTarget || (typeof document !== "undefined" ? document : null);
+    let activeInputMode = selectedInputMode;
     let activeTempoMode = selectedTempoMode;
     let activeGrooveId = selectedGrooveId;
-    let feedbackText = "Clap!";
+    let feedbackText = "Tap on Beat 1!";
     let feedbackTone = "neutral";
     let settingsOpen = false;
     let winNotified = false;
@@ -241,6 +269,42 @@
     let bannerTone = "info";
     let roundSessionToken = 0;
     let metronomeEnabled = false;
+    let lastTapMs = -Infinity;
+    let keydownHandler = null;
+
+    function getDefaultPromptText() {
+      return activeInputMode === "mic" ? "Clap!" : "Tap on Beat 1!";
+    }
+
+    function getBeatOneCueText() {
+      return activeInputMode === "mic" ? "CLAP!" : "TAP!";
+    }
+
+    function detachKeyboardListener() {
+      if (keydownHandler && keyTarget && typeof keyTarget.removeEventListener === "function") {
+        keyTarget.removeEventListener("keydown", keydownHandler);
+      }
+      keydownHandler = null;
+    }
+
+    function attachKeyboardListener() {
+      detachKeyboardListener();
+      if (!keyTarget || typeof keyTarget.addEventListener !== "function") return;
+      keydownHandler = function (ev) {
+        if (!ev || ev.repeat) return;
+        const isTriggerKey = ev.code === "Space" || ev.key === " " || ev.key === "Enter";
+        if (!isTriggerKey) return;
+        const targetTag = ev.target && ev.target.tagName ? String(ev.target.tagName).toUpperCase() : "";
+        if (targetTag === "INPUT" || targetTag === "SELECT" || targetTag === "TEXTAREA") return;
+        if (targetTag === "BUTTON" && (!ev.target || ev.target.id !== "rhythmTapBtn")) return;
+        if (!engine || engine.getState().status !== "playing") return;
+        if (typeof ev.preventDefault === "function") {
+          ev.preventDefault();
+        }
+        handleTapInput(nowFn());
+      };
+      keyTarget.addEventListener("keydown", keydownHandler);
+    }
 
     function getCritterUrl(mood) {
       if (crittersMod && typeof crittersMod.getCritterSpritePath === "function") {
@@ -280,6 +344,14 @@
       stopPreviewGroove();
       lastSessionCfg = sessionCfg || {};
       const opts = lastSessionCfg.rhythmOptions || {};
+      if (opts.inputMode === "mic" || opts.inputMode === "tap") {
+        activeInputMode = opts.inputMode;
+      } else if (apiKeyStoreMod && typeof apiKeyStoreMod.getRhythmInputMode === "function") {
+        const storedMode = apiKeyStoreMod.getRhythmInputMode();
+        activeInputMode = storedMode === "mic" ? "mic" : selectedInputMode;
+      } else {
+        activeInputMode = selectedInputMode;
+      }
       activeTempoMode = opts.tempoMode === "steady" || opts.tempoMode === "surprise"
         ? opts.tempoMode
         : selectedTempoMode;
@@ -305,6 +377,7 @@
 
     function stopTimersAndMic() {
       roundSessionToken += 1;
+      detachKeyboardListener();
       if (rafId !== null && cancelRafFn) {
         cancelRafFn(rafId);
       }
@@ -383,6 +456,8 @@
       const clapCueClasses = "rhythm-clap-cue" + (beatOneNow ? " is-active is-clap-cue" : "");
       const drawerHiddenAttr = settingsOpen ? "" : " hidden";
       const bannerHiddenAttr = bannerText ? "" : " hidden";
+      const rescueHiddenAttr = activeInputMode === "mic" ? "" : " hidden";
+      const isMicMode = activeInputMode === "mic";
 
       return (
         '<div class="rhythm-stage-shell">' +
@@ -393,6 +468,7 @@
             '<span id="rhythmFeedbackBadge" class="rhythm-feedback-badge tone-' + escapeAttr(feedbackTone) + '">' + escapeAttr(feedbackText) + "</span>" +
             '<button id="rhythmSettingsBtn" type="button" class="rhythm-settings-btn" aria-label="Rhythm Match Settings" aria-expanded="' + (settingsOpen ? "true" : "false") + '">Settings</button>' +
           "</div>" +
+          '<button id="rhythmAudioRescueBtn" type="button" class="ghost-btn rhythm-rescue-btn"' + rescueHiddenAttr + ">Sound cut out? Switch to Tap</button>" +
           '<div id="rhythmStatusBanner" class="rhythm-status-banner is-' + escapeAttr(bannerTone) + '" role="status"' + bannerHiddenAttr + ">" +
             '<span id="rhythmStatusText" class="rhythm-status-text">' + escapeAttr(bannerText) + "</span>" +
           "</div>" +
@@ -401,6 +477,10 @@
             '<span id="rhythmTimeLeft" class="rhythm-time-left">' + secsLeft + "s</span>" +
           "</div>" +
           '<div id="rhythmSettingsDrawer" class="rhythm-settings-drawer"' + drawerHiddenAttr + ">" +
+            '<div class="rhythm-drawer-row">' +
+              '<span class="rhythm-drawer-label">Input Mode</span>' +
+              '<button type="button" id="rhythmDrawerInputToggle" class="chip rhythm-input-toggle' + (isMicMode ? " selected" : "") + '" aria-pressed="' + (isMicMode ? "true" : "false") + '">' + (isMicMode ? "Input: Clap (Mic On)" : "Input: Tap (Mic Off)") + "</button>" +
+            "</div>" +
             '<div class="rhythm-drawer-row">' +
               '<span class="rhythm-drawer-label">Tempo Mode</span>' +
               '<div class="rhythm-mode-row">' +
@@ -441,13 +521,14 @@
               '<rect class="rhythm-metronome-base" x="62" y="190" width="176" height="18" rx="9" />' +
             "</svg>" +
             '<div class="rhythm-critter-wrap">' +
-              '<span id="rhythmClapCue" class="' + clapCueClasses + '">' + (beatOneNow ? "CLAP!" : "Beat " + shownBeat) + "</span>" +
+              '<span id="rhythmClapCue" class="' + clapCueClasses + '">' + (beatOneNow ? getBeatOneCueText() : "Beat " + shownBeat) + "</span>" +
               '<img id="rhythmCritterImg" class="' + critterClasses + '" src="' + escapeAttr(critterSrc) + '" alt="Rhythm Match bunny mascot" />' +
             "</div>" +
           "</div>" +
           '<div class="rhythm-beat-dots" aria-label="Beat count 1 to 4">' +
             beatDotsHtml +
           "</div>" +
+          '<button id="rhythmTapBtn" type="button" class="primary-btn rhythm-tap-btn">' + (isMicMode ? "Tap or Clap on Beat 1!" : "Tap on Beat 1!") + "</button>" +
         "</div>"
       );
     }
@@ -487,6 +568,54 @@
       } catch (_err) {}
     }
 
+    function syncInputModeUi() {
+      if (!boardEl || typeof boardEl.querySelector !== "function") return;
+      const isMic = activeInputMode === "mic";
+      const inputToggle = boardEl.querySelector("#rhythmDrawerInputToggle");
+      if (inputToggle) {
+        inputToggle.setAttribute("aria-pressed", isMic ? "true" : "false");
+        if (inputToggle.classList && typeof inputToggle.classList.toggle === "function") {
+          inputToggle.classList.toggle("selected", isMic);
+        }
+        inputToggle.textContent = isMic ? "Input: Clap (Mic On)" : "Input: Tap (Mic Off)";
+      }
+      const rescueBtn = boardEl.querySelector("#rhythmAudioRescueBtn");
+      if (rescueBtn) {
+        rescueBtn.hidden = !isMic;
+      }
+      const tapBtn = boardEl.querySelector("#rhythmTapBtn");
+      if (tapBtn) {
+        tapBtn.textContent = isMic ? "Tap or Clap on Beat 1!" : "Tap on Beat 1!";
+      }
+    }
+
+    function switchInputMode(nextMode, isRescue) {
+      const normalized = nextMode === "mic" ? "mic" : "tap";
+      activeInputMode = normalized;
+      selectedInputMode = normalized;
+      if (apiKeyStoreMod && typeof apiKeyStoreMod.setRhythmInputMode === "function") {
+        apiKeyStoreMod.setRhythmInputMode(normalized);
+      }
+      if (normalized === "tap") {
+        if (micListener && typeof micListener.stop === "function") {
+          micListener.stop();
+          micListener = null;
+        }
+        ensureAudioContext();
+        if (isRescue) {
+          bannerText = "Switched to Tap mode (mic off) for full-volume music.";
+          bannerTone = "info";
+        }
+      } else if (engine && engine.getState().status === "playing") {
+        startMicDetector();
+      }
+      if (feedbackTone === "neutral") {
+        feedbackText = getDefaultPromptText();
+      }
+      syncInputModeUi();
+      renderBoard();
+    }
+
     function wireDrawerEvents() {
       if (!boardEl || typeof boardEl.querySelector !== "function") return;
       const settingsBtn = boardEl.querySelector("#rhythmSettingsBtn");
@@ -495,6 +624,9 @@
       const sensVal = boardEl.querySelector("#rhythmDrawerSensVal");
       const micSelect = boardEl.querySelector("#rhythmDrawerMicSelect");
       const metronomeToggle = boardEl.querySelector("#rhythmDrawerMetronomeToggle");
+      const inputToggle = boardEl.querySelector("#rhythmDrawerInputToggle");
+      const rescueBtn = boardEl.querySelector("#rhythmAudioRescueBtn");
+      const tapBtn = boardEl.querySelector("#rhythmTapBtn");
 
       if (settingsBtn && drawer) {
         settingsBtn.addEventListener("click", function () {
@@ -506,14 +638,32 @@
           }
         });
       }
+      if (tapBtn) {
+        tapBtn.addEventListener("click", function () {
+          handleTapInput(nowFn());
+        });
+      }
+      if (inputToggle) {
+        inputToggle.addEventListener("click", function () {
+          switchInputMode(activeInputMode === "mic" ? "tap" : "mic", false);
+        });
+      }
+      if (rescueBtn) {
+        rescueBtn.addEventListener("click", function () {
+          switchInputMode("tap", true);
+        });
+      }
       if (micSelect) {
         micSelect.addEventListener("change", function () {
           selectedMicDeviceId = typeof micSelect.value === "string" ? micSelect.value : "";
+          if (apiKeyStoreMod && typeof apiKeyStoreMod.setRhythmMicDeviceId === "function") {
+            apiKeyStoreMod.setRhythmMicDeviceId(selectedMicDeviceId);
+          }
           if (micListener && typeof micListener.stop === "function") {
             micListener.stop();
             micListener = null;
           }
-          if (engine && engine.getState().status === "playing") {
+          if (activeInputMode === "mic" && engine && engine.getState().status === "playing") {
             startMicDetector();
           }
         });
@@ -526,6 +676,9 @@
             if (nextMode === "steady" || nextMode === "surprise") {
               activeTempoMode = nextMode;
               selectedTempoMode = nextMode;
+              if (apiKeyStoreMod && typeof apiKeyStoreMod.setRhythmTempoMode === "function") {
+                apiKeyStoreMod.setRhythmTempoMode(nextMode);
+              }
               startRound(nowFn());
             }
           });
@@ -537,6 +690,9 @@
             if (nextGroove) {
               activeGrooveId = nextGroove;
               selectedGrooveId = nextGroove;
+              if (apiKeyStoreMod && typeof apiKeyStoreMod.setRhythmGrooveId === "function") {
+                apiKeyStoreMod.setRhythmGrooveId(nextGroove);
+              }
               startRound(nowFn());
             }
           });
@@ -608,7 +764,7 @@
 
       const clapCue = boardEl.querySelector("#rhythmClapCue");
       if (clapCue) {
-        clapCue.textContent = beatOneNow ? "CLAP!" : "Beat " + shownBeat;
+        clapCue.textContent = beatOneNow ? getBeatOneCueText() : "Beat " + shownBeat;
         clapCue.className = "rhythm-clap-cue" + (beatOneNow ? " is-active is-clap-cue" : "");
       }
 
@@ -684,7 +840,7 @@
         feedbackText = "Nice!";
         feedbackTone = "good";
       } else {
-        feedbackText = "Clap!";
+        feedbackText = getDefaultPromptText();
         feedbackTone = "neutral";
       }
 
@@ -704,6 +860,16 @@
       return res;
     }
 
+    function handleTapInput(tapTimeMs) {
+      if (!engine || engine.getState().status !== "playing") return null;
+      const currentMs = Number.isFinite(tapTimeMs) ? tapTimeMs : nowFn();
+      if (currentMs - lastTapMs < TAP_COOLDOWN_MS) {
+        return { accepted: false, reason: "cooldown" };
+      }
+      lastTapMs = currentMs;
+      return handleClap(currentMs);
+    }
+
     function handleTick(nowMs) {
       if (!engine) return null;
       const currentMs = Number.isFinite(nowMs) ? nowMs : nowFn();
@@ -719,9 +885,10 @@
       if (tickRes.completed && !winNotified) {
         winNotified = true;
         stopTimersAndMic();
+        const actionWord = activeInputMode === "mic" ? "claps" : "taps";
         onRoundWin(Math.max(1, state.stars), 5, "round_win", {
           headline: "Great Rhythm!",
-          detail: state.hits + " on-beat claps at " + state.bpm + " BPM (Best streak: " + state.bestStreak + ")",
+          detail: state.hits + " on-beat " + actionWord + " at " + state.bpm + " BPM (Best streak: " + state.bestStreak + ")",
         });
       }
       return tickRes;
@@ -771,8 +938,9 @@
       isBeatOneActive = true;
       activeBeatInBar = 1;
       settingsOpen = false;
+      lastTapMs = -Infinity;
       roundStartMs = Number.isFinite(startTimeMs) ? startTimeMs : nowFn();
-      feedbackText = "Clap!";
+      feedbackText = getDefaultPromptText();
       feedbackTone = "neutral";
       bannerText = activeTempoMode === "surprise"
         ? "Surprise Speed active — listen for tempo changes!"
@@ -851,7 +1019,10 @@
         }
       }
 
-      startMicDetector();
+      attachKeyboardListener();
+      if (activeInputMode === "mic") {
+        startMicDetector();
+      }
 
       if (rafFn) {
         rafId = rafFn(animationLoop);
@@ -890,8 +1061,9 @@
       isCritterBopped = false;
       isBeatOneActive = true;
       activeBeatInBar = 1;
+      lastTapMs = -Infinity;
       settingsOpen = false;
-      feedbackText = "Clap!";
+      feedbackText = getDefaultPromptText();
       feedbackTone = "neutral";
       bannerText = "";
       bannerTone = "info";
@@ -944,6 +1116,39 @@
       return;
     }
 
+    const apiKeyStore = root && root.Apps4KidsApiKeyStore;
+    if (!rhythmPrefsHydrated) {
+      hydrateRhythmPrefs(apiKeyStore);
+    }
+
+    const inputModeList = d.getElementById("rhythmInputModeList");
+    if (inputModeList) {
+      const inputModes = [
+        { id: "tap", label: "Tap / Spacebar (Mic Off)" },
+        { id: "mic", label: "Clap (Mic On)" },
+      ];
+      inputModeList.innerHTML = inputModes.map(function (m) {
+        const isChosen = selectedInputMode === m.id;
+        return (
+          '<button type="button" class="chip' + (isChosen ? " selected" : "") + '" data-rhythm-input="' + m.id + '" aria-pressed="' + (isChosen ? "true" : "false") + '">' +
+          m.label +
+          "</button>"
+        );
+      }).join("");
+      if (typeof inputModeList.querySelectorAll === "function") {
+        const btns = inputModeList.querySelectorAll("[data-rhythm-input]");
+        for (let i = 0; i < btns.length; i++) {
+          btns[i].addEventListener("click", function () {
+            selectedInputMode = this.getAttribute("data-rhythm-input") === "mic" ? "mic" : "tap";
+            if (apiKeyStore && typeof apiKeyStore.setRhythmInputMode === "function") {
+              apiKeyStore.setRhythmInputMode(selectedInputMode);
+            }
+            renderRhythmSetupOptions(true, d);
+          });
+        }
+      }
+    }
+
     const modeList = d.getElementById("rhythmTempoModeList");
     if (modeList) {
       const modes = [
@@ -963,6 +1168,9 @@
         for (let i = 0; i < btns.length; i++) {
           btns[i].addEventListener("click", function () {
             selectedTempoMode = this.getAttribute("data-rhythm-mode") || "surprise";
+            if (apiKeyStore && typeof apiKeyStore.setRhythmTempoMode === "function") {
+              apiKeyStore.setRhythmTempoMode(selectedTempoMode);
+            }
             renderRhythmSetupOptions(true, d);
           });
         }
@@ -985,6 +1193,9 @@
         for (let i = 0; i < btns.length; i++) {
           btns[i].addEventListener("click", function () {
             selectedGrooveId = this.getAttribute("data-rhythm-groove") || "sunny-marimba";
+            if (apiKeyStore && typeof apiKeyStore.setRhythmGrooveId === "function") {
+              apiKeyStore.setRhythmGrooveId(selectedGrooveId);
+            }
             if (previewPlaying) {
               startPreviewGroove({ doc: d, grooveId: selectedGrooveId });
             }
@@ -994,7 +1205,6 @@
       }
     }
 
-    const apiKeyStore = root && root.Apps4KidsApiKeyStore;
     const sensInput = d.getElementById("rhythmSensitivityInput");
     const sensValue = d.getElementById("rhythmSensitivityValue");
     if (sensInput && apiKeyStore) {
@@ -1010,6 +1220,7 @@
   function initRhythmSetupUI(doc) {
     const d = doc || (typeof document !== "undefined" ? document : null);
     const apiKeyStore = root && root.Apps4KidsApiKeyStore;
+    hydrateRhythmPrefs(apiKeyStore);
     if (!d) return;
     previewDoc = d;
     const sensInput = d.getElementById("rhythmSensitivityInput");

@@ -11,9 +11,15 @@
 
   const STORAGE_KEY = "apps4kids_gemini_api_key";
   const SENSITIVITY_KEY = "apps4kids_rhythm_mic_sensitivity";
+  const INPUT_MODE_KEY = "apps4kids_rhythm_input_mode";
+  const MIC_DEVICE_ID_KEY = "apps4kids_rhythm_mic_device_id";
+  const GROOVE_ID_KEY = "apps4kids_rhythm_groove_id";
+  const TEMPO_MODE_KEY = "apps4kids_rhythm_tempo_mode";
   const DEFAULT_MIC_SENSITIVITY = 0.6;
   const MIN_MIC_SENSITIVITY = 0.2;
   const MAX_MIC_SENSITIVITY = 1.0;
+  const DEFAULT_INPUT_MODE = "tap";
+  const DEFAULT_TEMPO_MODE = "surprise";
 
   function resolveStorage(storage) {
     if (storage && typeof storage.getItem === "function") {
@@ -137,17 +143,167 @@
     return clamped;
   }
 
+  function normalizeInputMode(mode) {
+    return mode === "mic" ? "mic" : DEFAULT_INPUT_MODE;
+  }
+
+  function getRhythmInputMode(storage) {
+    const store = resolveStorage(storage);
+    if (store) {
+      try {
+        const raw = store.getItem(INPUT_MODE_KEY);
+        if (raw === "mic" || raw === "tap") {
+          return raw;
+        }
+      } catch (_err) {
+        // Ignore storage read errors.
+      }
+    }
+    return DEFAULT_INPUT_MODE;
+  }
+
+  function setRhythmInputMode(mode, storage) {
+    const normalized = normalizeInputMode(mode);
+    const store = resolveStorage(storage);
+    if (store) {
+      try {
+        if (typeof store.setItem === "function") {
+          store.setItem(INPUT_MODE_KEY, normalized);
+        }
+      } catch (_err) {
+        // Ignore storage write errors.
+      }
+    }
+    return normalized;
+  }
+
+  function getRhythmMicDeviceId(storage) {
+    const store = resolveStorage(storage);
+    if (store) {
+      try {
+        const raw = store.getItem(MIC_DEVICE_ID_KEY);
+        if (typeof raw === "string" && raw.trim().length > 0) {
+          return raw.trim();
+        }
+      } catch (_err) {
+        // Ignore storage read errors.
+      }
+    }
+    return "";
+  }
+
+  function setRhythmMicDeviceId(deviceId, storage) {
+    const trimmed = typeof deviceId === "string" ? deviceId.trim() : "";
+    const store = resolveStorage(storage);
+    if (store) {
+      try {
+        if (trimmed.length === 0) {
+          if (typeof store.removeItem === "function") {
+            store.removeItem(MIC_DEVICE_ID_KEY);
+          }
+        } else if (typeof store.setItem === "function") {
+          store.setItem(MIC_DEVICE_ID_KEY, trimmed);
+        }
+      } catch (_err) {
+        // Ignore storage write errors.
+      }
+    }
+    return trimmed;
+  }
+
+  function getRhythmGrooveId(storage) {
+    const store = resolveStorage(storage);
+    if (store) {
+      try {
+        const raw = store.getItem(GROOVE_ID_KEY);
+        if (typeof raw === "string" && raw.trim().length > 0) {
+          return raw.trim();
+        }
+      } catch (_err) {
+        // Ignore storage read errors.
+      }
+    }
+    return "";
+  }
+
+  function setRhythmGrooveId(grooveId, storage) {
+    const trimmed = typeof grooveId === "string" ? grooveId.trim() : "";
+    const store = resolveStorage(storage);
+    if (store) {
+      try {
+        if (trimmed.length === 0) {
+          if (typeof store.removeItem === "function") {
+            store.removeItem(GROOVE_ID_KEY);
+          }
+        } else if (typeof store.setItem === "function") {
+          store.setItem(GROOVE_ID_KEY, trimmed);
+        }
+      } catch (_err) {
+        // Ignore storage write errors.
+      }
+    }
+    return trimmed;
+  }
+
+  function normalizeTempoMode(mode) {
+    return mode === "steady" ? "steady" : DEFAULT_TEMPO_MODE;
+  }
+
+  function getRhythmTempoMode(storage) {
+    const store = resolveStorage(storage);
+    if (store) {
+      try {
+        const raw = store.getItem(TEMPO_MODE_KEY);
+        if (raw === "steady" || raw === "surprise") {
+          return raw;
+        }
+      } catch (_err) {
+        // Ignore storage read errors.
+      }
+    }
+    return DEFAULT_TEMPO_MODE;
+  }
+
+  function setRhythmTempoMode(mode, storage) {
+    const normalized = normalizeTempoMode(mode);
+    const store = resolveStorage(storage);
+    if (store) {
+      try {
+        if (typeof store.setItem === "function") {
+          store.setItem(TEMPO_MODE_KEY, normalized);
+        }
+      } catch (_err) {
+        // Ignore storage write errors.
+      }
+    }
+    return normalized;
+  }
+
   return {
     STORAGE_KEY: STORAGE_KEY,
     SENSITIVITY_KEY: SENSITIVITY_KEY,
+    INPUT_MODE_KEY: INPUT_MODE_KEY,
+    MIC_DEVICE_ID_KEY: MIC_DEVICE_ID_KEY,
+    GROOVE_ID_KEY: GROOVE_ID_KEY,
+    TEMPO_MODE_KEY: TEMPO_MODE_KEY,
     DEFAULT_MIC_SENSITIVITY: DEFAULT_MIC_SENSITIVITY,
     MIN_MIC_SENSITIVITY: MIN_MIC_SENSITIVITY,
     MAX_MIC_SENSITIVITY: MAX_MIC_SENSITIVITY,
+    DEFAULT_INPUT_MODE: DEFAULT_INPUT_MODE,
+    DEFAULT_TEMPO_MODE: DEFAULT_TEMPO_MODE,
     getApiKey: getApiKey,
     setApiKey: setApiKey,
     clearApiKey: clearApiKey,
     hasApiKey: hasApiKey,
     getMicSensitivity: getMicSensitivity,
     setMicSensitivity: setMicSensitivity,
+    getRhythmInputMode: getRhythmInputMode,
+    setRhythmInputMode: setRhythmInputMode,
+    getRhythmMicDeviceId: getRhythmMicDeviceId,
+    setRhythmMicDeviceId: setRhythmMicDeviceId,
+    getRhythmGrooveId: getRhythmGrooveId,
+    setRhythmGrooveId: setRhythmGrooveId,
+    getRhythmTempoMode: getRhythmTempoMode,
+    setRhythmTempoMode: setRhythmTempoMode,
   };
 });

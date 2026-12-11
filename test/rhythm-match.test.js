@@ -417,7 +417,7 @@ test("9. RhythmApp runs 100% offline with RhythmSequencer, Beat-1 clap cues, dyn
   assert.strictEqual(seqStartedOpts.tempoMode, "surprise");
   assert.ok(board.innerHTML.includes("is-beat-one"), "Beat 1 must apply is-beat-one class");
   assert.ok(board.innerHTML.includes("is-clap-cue"), "Beat 1 must apply is-clap-cue class");
-  assert.ok(board.innerHTML.includes("CLAP!"), "Beat 1 must display CLAP! visual cue");
+  assert.ok(board.innerHTML.includes("TAP!"), "Beat 1 must display TAP! visual cue in default Tap mode");
   assert.ok(board.innerHTML.includes("is-hop"), "Beat 1 must apply is-hop bunny animation class");
 
   // Simulate bar-boundary tempo shift to Fast (110 BPM)
@@ -912,9 +912,9 @@ async function testIssue125MicIsolationAndChipSelection() {
     setTimeoutFn: () => 1,
     clearTimeoutFn: () => {},
   });
-  ctrl.createEngineForSession([], { tier: 1, rhythmOptions: { bpm: 90, durationSec: 60 } });
+  ctrl.createEngineForSession([], { tier: 1, rhythmOptions: { bpm: 90, durationSec: 60, inputMode: "mic" } });
   ctrl.startRound(1000);
-  assert.notStrictEqual(micStartArg, "NOT_CALLED", "startRound() must call micListener.start()");
+  assert.notStrictEqual(micStartArg, "NOT_CALLED", "startRound() must call micListener.start() when inputMode is mic");
   assert.strictEqual(
     micStartArg && micStartArg.audioCtx,
     undefined,
@@ -1413,12 +1413,250 @@ async function testIssue130MetronomeDrawerToggle() {
   console.log("PASS: 15. Issue #130 #rhythmDrawerMetronomeToggle defaults OFF and toggles live sequencer metronome");
 }
 
+// 16. Tap-first (Mic Off) default, Tap/Spacebar scoring, 1-tap audio rescue, drawer toggle, and localStorage persistence
+async function testTapFirstPersistenceAndRescue() {
+  // 16a. ApiKeyStore persistence, validation, and throw-safety for Rhythm Match preferences
+  const store = createMemoryStorage();
+  assert.strictEqual(ApiKeyStore.getRhythmInputMode(store), "tap", "Default inputMode must be 'tap'");
+  assert.strictEqual(ApiKeyStore.setRhythmInputMode("mic", store), "mic");
+  assert.strictEqual(ApiKeyStore.getRhythmInputMode(store), "mic");
+  assert.strictEqual(ApiKeyStore.setRhythmInputMode("invalid-mode", store), "tap", "Invalid inputMode must fall back to 'tap'");
+  assert.strictEqual(ApiKeyStore.getRhythmInputMode(store), "tap");
+
+  assert.strictEqual(ApiKeyStore.getRhythmMicDeviceId(store), "", "Default micDeviceId must be empty string");
+  assert.strictEqual(ApiKeyStore.setRhythmMicDeviceId("  usb-mic-42  ", store), "usb-mic-42");
+  assert.strictEqual(ApiKeyStore.getRhythmMicDeviceId(store), "usb-mic-42");
+  assert.strictEqual(ApiKeyStore.setRhythmMicDeviceId("   ", store), "");
+  assert.strictEqual(ApiKeyStore.getRhythmMicDeviceId(store), "");
+
+  assert.strictEqual(ApiKeyStore.getRhythmGrooveId(store), "", "Default grooveId must be empty string");
+  assert.strictEqual(ApiKeyStore.setRhythmGrooveId("  jazzy-walk  ", store), "jazzy-walk");
+  assert.strictEqual(ApiKeyStore.getRhythmGrooveId(store), "jazzy-walk");
+  assert.strictEqual(ApiKeyStore.setRhythmGrooveId("", store), "");
+  assert.strictEqual(ApiKeyStore.getRhythmGrooveId(store), "");
+
+  assert.strictEqual(ApiKeyStore.getRhythmTempoMode(store), "surprise", "Default tempoMode must be 'surprise'");
+  assert.strictEqual(ApiKeyStore.setRhythmTempoMode("steady", store), "steady");
+  assert.strictEqual(ApiKeyStore.getRhythmTempoMode(store), "steady");
+  assert.strictEqual(ApiKeyStore.setRhythmTempoMode("bogus", store), "surprise", "Invalid tempoMode must fall back to 'surprise'");
+  assert.strictEqual(ApiKeyStore.getRhythmTempoMode(store), "surprise");
+
+  const throwingStore = {
+    getItem() { throw new Error("blocked"); },
+    setItem() { throw new Error("blocked"); },
+    removeItem() { throw new Error("blocked"); },
+  };
+  assert.strictEqual(ApiKeyStore.getRhythmInputMode(throwingStore), "tap");
+  assert.strictEqual(ApiKeyStore.setRhythmInputMode("mic", throwingStore), "mic");
+  assert.strictEqual(ApiKeyStore.getRhythmMicDeviceId(throwingStore), "");
+  assert.strictEqual(ApiKeyStore.setRhythmMicDeviceId("dev-1", throwingStore), "dev-1");
+  assert.strictEqual(ApiKeyStore.getRhythmGrooveId(throwingStore), "");
+  assert.strictEqual(ApiKeyStore.setRhythmGrooveId("sunny-marimba", throwingStore), "sunny-marimba");
+  assert.strictEqual(ApiKeyStore.getRhythmTempoMode(throwingStore), "surprise");
+  assert.strictEqual(ApiKeyStore.setRhythmTempoMode("steady", throwingStore), "steady");
+
+  // 16b. Default inputMode === 'tap' triggers ZERO micListener.start() calls and scores via #rhythmTapBtn & Spacebar with >=180ms debounce
+  let micStarts = 0;
+  let micStops = 0;
+  let ctxResumeCalls = 0;
+  let seqStops = 0;
+  let mockNow = 1000;
+
+  const fakeCtx = {
+    currentTime: 0,
+    state: "suspended",
+    destination: { id: "dest-tap-first" },
+    resume() {
+      ctxResumeCalls++;
+      this.state = "running";
+      return Promise.resolve();
+    },
+    close() {},
+  };
+
+  const mockSeqMod = {
+    listGrooves: RhythmSequencer.listGrooves,
+    getGroove: RhythmSequencer.getGroove,
+    getTempoTierForBpm: RhythmSequencer.getTempoTierForBpm,
+    createSequencer() {
+      return {
+        start() { return true; },
+        setMetronomeEnabled() { return false; },
+        stop() { seqStops++; },
+      };
+    },
+  };
+
+  const mockMicMod = {
+    createMicRhythmListener() {
+      return {
+        start() {
+          micStarts++;
+          return Promise.resolve({ started: true });
+        },
+        stop() {
+          micStops++;
+        },
+        setSensitivity() {},
+      };
+    },
+    async listAudioInputDevices() { return []; },
+  };
+
+  const persistedStore = createMemoryStorage();
+  const scopedStoreMod = {
+    getMicSensitivity: () => ApiKeyStore.getMicSensitivity(persistedStore),
+    setMicSensitivity: (v) => ApiKeyStore.setMicSensitivity(v, persistedStore),
+    getRhythmInputMode: () => ApiKeyStore.getRhythmInputMode(persistedStore),
+    setRhythmInputMode: (m) => ApiKeyStore.setRhythmInputMode(m, persistedStore),
+    getRhythmMicDeviceId: () => ApiKeyStore.getRhythmMicDeviceId(persistedStore),
+    setRhythmMicDeviceId: (id) => ApiKeyStore.setRhythmMicDeviceId(id, persistedStore),
+    getRhythmGrooveId: () => ApiKeyStore.getRhythmGrooveId(persistedStore),
+    setRhythmGrooveId: (id) => ApiKeyStore.setRhythmGrooveId(id, persistedStore),
+    getRhythmTempoMode: () => ApiKeyStore.getRhythmTempoMode(persistedStore),
+    setRhythmTempoMode: (m) => ApiKeyStore.setRhythmTempoMode(m, persistedStore),
+  };
+
+  function makeBtnMock(id, hiddenInit) {
+    const listeners = {};
+    const classes = new Set(["chip"]);
+    const attrs = {};
+    return {
+      id,
+      hidden: Boolean(hiddenInit),
+      textContent: "",
+      value: "",
+      attrs,
+      classes,
+      setAttribute(k, v) { attrs[k] = String(v); },
+      getAttribute(k) { return attrs[k]; },
+      classList: {
+        toggle(cls, force) {
+          if (force) classes.add(cls);
+          else classes.delete(cls);
+        },
+        contains(cls) { return classes.has(cls); },
+      },
+      addEventListener(ev, fn) { listeners[ev] = fn; },
+      click() { if (listeners.click) listeners.click.call(this); },
+      change(val) { this.value = val; if (listeners.change) listeners.change.call(this); },
+    };
+  }
+
+  const tapBtn = makeBtnMock("rhythmTapBtn", false);
+  const rescueBtn = makeBtnMock("rhythmAudioRescueBtn", true);
+  const drawerInputToggle = makeBtnMock("rhythmDrawerInputToggle", false);
+  const micSelect = makeBtnMock("rhythmDrawerMicSelect", false);
+  const keyListeners = {};
+  const fakeKeyTarget = {
+    addEventListener(ev, fn) { keyListeners[ev] = fn; },
+    removeEventListener(ev, fn) { if (keyListeners[ev] === fn) delete keyListeners[ev]; },
+    dispatchKeydown(ev) { if (keyListeners.keydown) keyListeners.keydown(ev); },
+  };
+
+  const boardEl = {
+    innerHTML: "",
+    querySelector(sel) {
+      if (sel === "#rhythmTapBtn") return tapBtn;
+      if (sel === "#rhythmAudioRescueBtn") return rescueBtn;
+      if (sel === "#rhythmDrawerInputToggle") return drawerInputToggle;
+      if (sel === "#rhythmDrawerMicSelect") return micSelect;
+      return null;
+    },
+    querySelectorAll() { return []; },
+  };
+
+  const ctrl = RhythmApp.createController({
+    engineMod: RhythmEngine,
+    sequencerMod: mockSeqMod,
+    apiKeyStoreMod: scopedStoreMod,
+    micRhythmMod: mockMicMod,
+    crittersMod: Critters,
+    boardEl,
+    keyTarget: fakeKeyTarget,
+    nowFn: () => mockNow,
+    getAudioContext: () => fakeCtx,
+    getAudioDestination: () => fakeCtx.destination,
+    requestAnimationFrameFn: () => 1,
+    cancelAnimationFrameFn: () => {},
+    setTimeoutFn: () => 1,
+    clearTimeoutFn: () => {},
+  });
+
+  ctrl.createEngineForSession([], { tier: 1, rhythmOptions: { bpm: 80, durationSec: 60 } });
+  ctrl.startRound(1000);
+
+  assert.strictEqual(micStarts, 0, "Default Tap mode must trigger ZERO micListener.start() / getUserMedia calls");
+  assert.ok(boardEl.innerHTML.includes('id="rhythmTapBtn"'), "Board must render #rhythmTapBtn");
+  assert.ok(boardEl.innerHTML.includes('id="rhythmDrawerInputToggle"'), "Drawer must render #rhythmDrawerInputToggle");
+  assert.ok(
+    boardEl.innerHTML.includes('id="rhythmAudioRescueBtn"') && boardEl.innerHTML.includes("hidden"),
+    "#rhythmAudioRescueBtn must be hidden in Tap mode"
+  );
+  assert.ok(boardEl.innerHTML.includes("Tap on Beat 1!"), "Tap mode must show Tap prompt text");
+
+  // Click #rhythmTapBtn on Beat 1 (t=1000ms -> elapsed 0ms) -> scored!
+  tapBtn.click();
+  assert.strictEqual(ctrl.getState().hits, 1, "Clicking #rhythmTapBtn on Beat 1 must score a hit");
+
+  // Rapid tap within 100ms (< 180ms cooldown) -> debounced!
+  mockNow = 1100;
+  tapBtn.click();
+  assert.strictEqual(ctrl.getState().hits, 1, "Rapid tap within 180ms cooldown must be debounced");
+
+  // Spacebar press on next beat (t=1750ms, 80 BPM -> 750ms/beat) -> scored!
+  mockNow = 1750;
+  let prevented = false;
+  fakeKeyTarget.dispatchKeydown({
+    code: "Space",
+    key: " ",
+    repeat: false,
+    target: { tagName: "BODY" },
+    preventDefault() { prevented = true; },
+  });
+  assert.strictEqual(prevented, true, "Spacebar during active round must call preventDefault()");
+  assert.strictEqual(ctrl.getState().hits, 2, "Pressing Spacebar on beat must score a hit");
+
+  // 16c. #rhythmDrawerInputToggle switches live to 'mic', persists, shows #rhythmAudioRescueBtn, and starts MicRhythm
+  drawerInputToggle.click();
+  assert.strictEqual(micStarts, 1, "Toggling drawer input to Clap (Mic On) must start MicRhythm");
+  assert.strictEqual(ApiKeyStore.getRhythmInputMode(persistedStore), "mic", "Drawer toggle must persist 'mic' to storage");
+  assert.strictEqual(rescueBtn.hidden, false, "#rhythmAudioRescueBtn must become visible in Mic mode");
+  assert.strictEqual(drawerInputToggle.getAttribute("aria-pressed"), "true");
+
+  // Preferred mic change persists to storage
+  micSelect.change("usb-mic-99");
+  assert.strictEqual(ApiKeyStore.getRhythmMicDeviceId(persistedStore), "usb-mic-99", "#rhythmDrawerMicSelect change must persist deviceId");
+
+  // 16d. Clicking #rhythmAudioRescueBtn immediately stops mic, flips to 'tap', persists 'tap', hides rescue btn, and keeps song running
+  const seqStopsBeforeRescue = seqStops;
+  fakeCtx.state = "suspended";
+  rescueBtn.click();
+  assert.ok(micStops >= 1, "Clicking #rhythmAudioRescueBtn must immediately stop MicRhythm");
+  assert.strictEqual(ApiKeyStore.getRhythmInputMode(persistedStore), "tap", "Audio rescue must persist 'tap' to storage");
+  assert.strictEqual(rescueBtn.hidden, true, "Audio rescue must hide #rhythmAudioRescueBtn");
+  assert.strictEqual(drawerInputToggle.getAttribute("aria-pressed"), "false");
+  assert.strictEqual(seqStops, seqStopsBeforeRescue, "Audio rescue must keep the active sequencer running without restarting");
+  assert.strictEqual(fakeCtx.state, "running", "Audio rescue must resume playback AudioContext if suspended");
+  assert.strictEqual(ctrl.getState().status, "playing", "Active round must remain playing after audio rescue");
+
+  ctrl.unmount();
+  assert.strictEqual(keyListeners.keydown, undefined, "unmount() must detach keydown listener");
+
+  // 16e. Verify metronomeEnabled is NOT persisted (still resets to false on fresh controller)
+  assert.strictEqual(persistedStore.getItem("apps4kids_rhythm_metronome"), null, "metronomeEnabled must not be persisted");
+
+  passed++;
+  console.log("PASS: 16. Tap-first default (0 getUserMedia), Tap/Spacebar scoring, 1-tap audio rescue, drawer toggle, and localStorage persistence");
+}
+
 testServeConfigLocal()
   .then(() => testMicRhythmConstraints())
   .then(() => testAcousticKitWiringInApp())
   .then(() => testIssue125MicIsolationAndChipSelection())
   .then(() => testIssue127PreStartKitLoadAndBtAutoEscape())
   .then(() => testIssue130MetronomeDrawerToggle())
+  .then(() => testTapFirstPersistenceAndRescue())
   .then(() => {
     console.log(`ALL ${passed} RHYTHM MATCH TESTS PASSED.`);
   })
