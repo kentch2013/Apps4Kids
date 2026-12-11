@@ -196,6 +196,7 @@
     });
 
     let active = false;
+    let sessionToken = 0;
     let rafId = null;
     let stream = null;
     let ownsStream = false;
@@ -205,6 +206,23 @@
     let analyserNode = null;
     let muteSinkNode = null;
     let freqData = null;
+
+    function stopMediaStreamTracks(mediaStream) {
+      if (!mediaStream) return;
+      try {
+        const tracks =
+          typeof mediaStream.getTracks === "function"
+            ? mediaStream.getTracks()
+            : typeof mediaStream.getAudioTracks === "function"
+              ? mediaStream.getAudioTracks()
+              : [];
+        tracks.forEach(function (track) {
+          if (track && typeof track.stop === "function") {
+            track.stop();
+          }
+        });
+      } catch (_stopErr) {}
+    }
 
     function computeBandEnergies(bins, sampleRate, fftSize) {
       const binHz = sampleRate / fftSize;
@@ -252,6 +270,7 @@
 
     async function start(startOptions) {
       if (active) return { started: true };
+      const myToken = ++sessionToken;
       const sOpts = startOptions || {};
       const externalCtx = sOpts.audioCtx || null;
       const externalStream = sOpts.mediaStream || null;
@@ -267,10 +286,12 @@
       }
 
       let resolvedDeviceId = "";
+      let acquiredStream = null;
+      let acquiredOwned = false;
       try {
         if (externalStream) {
-          stream = externalStream;
-          ownsStream = false;
+          acquiredStream = externalStream;
+          acquiredOwned = false;
         } else {
           const hasExplicitDeviceId = typeof sOpts.deviceId === "string" && sOpts.deviceId.trim().length > 0;
           if (hasExplicitDeviceId) {
@@ -283,11 +304,18 @@
           ) {
             try {
               const enumerated = await nav.mediaDevices.enumerateDevices();
+              if (myToken !== sessionToken) {
+                return { started: false, reason: "aborted" };
+              }
               const picked = selectPreferredMicDevice(enumerated, "");
               if (picked && picked.deviceId) {
                 resolvedDeviceId = picked.deviceId;
               }
             } catch (_enumErr) {}
+          }
+
+          if (myToken !== sessionToken) {
+            return { started: false, reason: "aborted" };
           }
 
           const baseAudioConstraints = {
@@ -300,61 +328,84 @@
             : baseAudioConstraints;
 
           try {
-            stream = await nav.mediaDevices.getUserMedia({ audio: audioConstraints });
+            acquiredStream = await nav.mediaDevices.getUserMedia({ audio: audioConstraints });
           } catch (gumErr) {
+            if (myToken !== sessionToken) {
+              return { started: false, reason: "aborted" };
+            }
             const errName = gumErr && gumErr.name ? String(gumErr.name) : "";
             if (resolvedDeviceId && (errName === "OverconstrainedError" || errName === "NotFoundError")) {
               resolvedDeviceId = "";
-              stream = await nav.mediaDevices.getUserMedia({ audio: baseAudioConstraints });
+              acquiredStream = await nav.mediaDevices.getUserMedia({ audio: baseAudioConstraints });
             } else {
               throw gumErr;
             }
+          }
+          acquiredOwned = true;
+
+          if (myToken !== sessionToken) {
+            stopMediaStreamTracks(acquiredStream);
+            return { started: false, reason: "aborted" };
           }
 
           if (
             !hasExplicitDeviceId &&
             sOpts.preferNonBluetooth !== false &&
-            stream &&
+            acquiredStream &&
             nav &&
             nav.mediaDevices &&
             typeof nav.mediaDevices.enumerateDevices === "function"
           ) {
             try {
               const audioTracks =
-                typeof stream.getAudioTracks === "function"
-                  ? stream.getAudioTracks()
-                  : typeof stream.getTracks === "function"
-                    ? stream.getTracks()
+                typeof acquiredStream.getAudioTracks === "function"
+                  ? acquiredStream.getAudioTracks()
+                  : typeof acquiredStream.getTracks === "function"
+                    ? acquiredStream.getTracks()
                     : [];
               const activeTrack = audioTracks && audioTracks.length > 0 ? audioTracks[0] : null;
               const activeLabel = activeTrack && typeof activeTrack.label === "string" ? activeTrack.label : "";
               if (activeLabel && isBluetoothAudioDevice({ label: activeLabel })) {
                 const postGrantDevices = await nav.mediaDevices.enumerateDevices();
+                if (myToken !== sessionToken) {
+                  stopMediaStreamTracks(acquiredStream);
+                  return { started: false, reason: "aborted" };
+                }
                 const nonBtDevice = selectPreferredMicDevice(postGrantDevices, "");
                 if (nonBtDevice && nonBtDevice.deviceId && nonBtDevice.deviceId !== resolvedDeviceId) {
+                  stopMediaStreamTracks(acquiredStream);
                   try {
-                    const tracksToStop = typeof stream.getTracks === "function" ? stream.getTracks() : audioTracks;
-                    tracksToStop.forEach(function (track) {
-                      if (track && typeof track.stop === "function") track.stop();
-                    });
-                  } catch (_stopErr) {}
-                  try {
-                    stream = await nav.mediaDevices.getUserMedia({
+                    acquiredStream = await nav.mediaDevices.getUserMedia({
                       audio: Object.assign({}, baseAudioConstraints, {
                         deviceId: { ideal: nonBtDevice.deviceId },
                       }),
                     });
                     resolvedDeviceId = nonBtDevice.deviceId;
                   } catch (_reopenErr) {
+                    if (myToken !== sessionToken) {
+                      return { started: false, reason: "aborted" };
+                    }
                     resolvedDeviceId = "";
-                    stream = await nav.mediaDevices.getUserMedia({ audio: baseAudioConstraints });
+                    acquiredStream = await nav.mediaDevices.getUserMedia({ audio: baseAudioConstraints });
+                  }
+                  if (myToken !== sessionToken) {
+                    stopMediaStreamTracks(acquiredStream);
+                    return { started: false, reason: "aborted" };
                   }
                 }
               }
             } catch (_escapeErr) {}
           }
-          ownsStream = true;
         }
+
+        if (myToken !== sessionToken) {
+          if (acquiredOwned) stopMediaStreamTracks(acquiredStream);
+          return { started: false, reason: "aborted" };
+        }
+
+        stream = acquiredStream;
+        ownsStream = acquiredOwned;
+
         if (externalCtx) {
           audioCtx = externalCtx;
           ownsAudioCtx = false;
@@ -364,6 +415,10 @@
         }
         if (audioCtx.state === "suspended" && typeof audioCtx.resume === "function") {
           await audioCtx.resume();
+          if (myToken !== sessionToken) {
+            stop();
+            return { started: false, reason: "aborted" };
+          }
         }
         sourceNode = audioCtx.createMediaStreamSource(stream);
         analyserNode = audioCtx.createAnalyser();
@@ -390,6 +445,12 @@
         }
         return { started: true, deviceId: resolvedDeviceId || null, ownsAudioCtx: ownsAudioCtx };
       } catch (err) {
+        if (acquiredOwned && acquiredStream) {
+          stopMediaStreamTracks(acquiredStream);
+        }
+        if (myToken !== sessionToken) {
+          return { started: false, reason: "aborted" };
+        }
         stop();
         onError(err);
         return { started: false, reason: err && err.message ? err.message : "mic_error" };
@@ -397,6 +458,7 @@
     }
 
     function stop() {
+      sessionToken += 1;
       active = false;
       if (rafId !== null && root && typeof root.cancelAnimationFrame === "function") {
         root.cancelAnimationFrame(rafId);

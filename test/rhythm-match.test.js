@@ -1650,6 +1650,238 @@ async function testTapFirstPersistenceAndRescue() {
   console.log("PASS: 16. Tap-first default (0 getUserMedia), Tap/Spacebar scoring, 1-tap audio rescue, drawer toggle, and localStorage persistence");
 }
 
+// 17. Issue #135: Pending getUserMedia() abort guard, one-shot rescue relaunch flag, reloadPage trigger, and host.js auto-relaunch
+async function testIssue135PendingGumAbortAndReloadRescue() {
+  // 17a. MicRhythm.stop() called while getUserMedia() is still pending must immediately stop late-resolving tracks
+  const prevNavDesc = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const prevAC = globalThis.AudioContext;
+  let resolveDeferredGum = null;
+  let trackStoppedCount = 0;
+  let audioCtxCreatedCount = 0;
+  let onErrorCount = 0;
+
+  try {
+    Object.defineProperty(globalThis, "navigator", {
+      value: {
+        mediaDevices: {
+          enumerateDevices: async () => [],
+          getUserMedia: () =>
+            new Promise((resolve) => {
+              resolveDeferredGum = resolve;
+            }),
+        },
+      },
+      configurable: true,
+      writable: true,
+    });
+    globalThis.AudioContext = function MockCaptureAudioContext() {
+      audioCtxCreatedCount += 1;
+      this.state = "running";
+      this.sampleRate = 48000;
+      this.destination = {};
+      this.resume = async () => {};
+      this.close = () => {};
+      this.createMediaStreamSource = () => ({ connect() {}, disconnect() {} });
+      this.createAnalyser = () => ({
+        fftSize: 512,
+        smoothingTimeConstant: 0.2,
+        frequencyBinCount: 256,
+        connect() {},
+        disconnect() {},
+        getByteFrequencyData() {},
+      });
+      this.createGain = () => ({ gain: { value: 1 }, connect() {}, disconnect() {} });
+    };
+
+    const listener = MicRhythm.createMicRhythmListener({
+      onError: () => {
+        onErrorCount += 1;
+      },
+    });
+
+    const startPromise = listener.start({ preferNonBluetooth: true });
+    // Yield microtasks so start() reaches the pending getUserMedia() await
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.strictEqual(typeof resolveDeferredGum, "function", "getUserMedia() must have been invoked and remain pending");
+
+    // Stop while getUserMedia() is still pending
+    listener.stop();
+
+    // Now resolve the deferred getUserMedia() with a live mock track
+    resolveDeferredGum({
+      getTracks() {
+        return [
+          {
+            label: "Microphone (Realtek(R) Audio)",
+            stop() {
+              trackStoppedCount += 1;
+            },
+          },
+        ];
+      },
+      getAudioTracks() {
+        return this.getTracks();
+      },
+    });
+
+    const startRes = await startPromise;
+    assert.strictEqual(startRes.started, false, "Aborted pending start() must resolve with started: false");
+    assert.strictEqual(startRes.reason, "aborted", "Aborted pending start() must report reason: 'aborted'");
+    assert.strictEqual(trackStoppedCount, 1, "Late-resolving MediaStream tracks must be stopped immediately");
+    assert.strictEqual(audioCtxCreatedCount, 0, "Aborted start() must not allocate a capture AudioContext");
+    assert.strictEqual(onErrorCount, 0, "Aborted start() must not invoke onError");
+    assert.strictEqual(listener.isActive(), false, "MicRhythm must remain inactive after pending abort");
+  } finally {
+    if (prevNavDesc) {
+      Object.defineProperty(globalThis, "navigator", prevNavDesc);
+    } else {
+      delete globalThis.navigator;
+    }
+    globalThis.AudioContext = prevAC;
+  }
+
+  // 17b. ApiKeyStore one-shot rescue relaunch flag (normal + throwing storage)
+  assert.strictEqual(
+    typeof ApiKeyStore.setRhythmRescueRelaunch,
+    "function",
+    "ApiKeyStore must export setRhythmRescueRelaunch"
+  );
+  assert.strictEqual(
+    typeof ApiKeyStore.consumeRhythmRescueRelaunch,
+    "function",
+    "ApiKeyStore must export consumeRhythmRescueRelaunch"
+  );
+  const memSession = createMemoryStorage();
+  assert.strictEqual(ApiKeyStore.consumeRhythmRescueRelaunch(memSession), false, "Default relaunch flag must be false");
+  assert.strictEqual(ApiKeyStore.setRhythmRescueRelaunch(true, memSession), true);
+  assert.strictEqual(ApiKeyStore.consumeRhythmRescueRelaunch(memSession), true, "First consume must return true");
+  assert.strictEqual(ApiKeyStore.consumeRhythmRescueRelaunch(memSession), false, "Second consume must return false (strictly one-shot)");
+
+  const throwingSession = {
+    getItem() { throw new Error("blocked"); },
+    setItem() { throw new Error("blocked"); },
+    removeItem() { throw new Error("blocked"); },
+  };
+  assert.strictEqual(ApiKeyStore.setRhythmRescueRelaunch(true, throwingSession), true);
+  assert.strictEqual(ApiKeyStore.consumeRhythmRescueRelaunch(throwingSession), false);
+
+  // 17c. Clicking #rhythmAudioRescueBtn sets one-shot relaunch flag, persists 'tap', stops mic, and calls reloadPage(); drawer toggle does NOT reload
+  const persistedStore = createMemoryStorage();
+  const sessionStore = createMemoryStorage();
+  const scopedStoreMod = {
+    getMicSensitivity: () => ApiKeyStore.getMicSensitivity(persistedStore),
+    setMicSensitivity: (v) => ApiKeyStore.setMicSensitivity(v, persistedStore),
+    getRhythmInputMode: () => ApiKeyStore.getRhythmInputMode(persistedStore),
+    setRhythmInputMode: (m) => ApiKeyStore.setRhythmInputMode(m, persistedStore),
+    getRhythmMicDeviceId: () => ApiKeyStore.getRhythmMicDeviceId(persistedStore),
+    setRhythmMicDeviceId: (id) => ApiKeyStore.setRhythmMicDeviceId(id, persistedStore),
+    getRhythmGrooveId: () => ApiKeyStore.getRhythmGrooveId(persistedStore),
+    setRhythmGrooveId: (id) => ApiKeyStore.setRhythmGrooveId(id, persistedStore),
+    getRhythmTempoMode: () => ApiKeyStore.getRhythmTempoMode(persistedStore),
+    setRhythmTempoMode: (m) => ApiKeyStore.setRhythmTempoMode(m, persistedStore),
+    setRhythmRescueRelaunch: (flag) => ApiKeyStore.setRhythmRescueRelaunch(flag, sessionStore),
+    consumeRhythmRescueRelaunch: () => ApiKeyStore.consumeRhythmRescueRelaunch(sessionStore),
+  };
+
+  let micStops = 0;
+  let reloadCalls = 0;
+  const mockMicMod = {
+    createMicRhythmListener() {
+      return {
+        start: async () => ({ started: true }),
+        stop: () => { micStops += 1; },
+        setSensitivity: () => 0.6,
+        isActive: () => true,
+      };
+    },
+    listAudioInputDevices: async () => [],
+  };
+  const mockSeqMod = {
+    GROOVES: RhythmSequencer.GROOVES,
+    TEMPO_TIERS: RhythmSequencer.TEMPO_TIERS,
+    getGrooveList: RhythmSequencer.getGrooveList,
+    createSequencer: () => ({ start() {}, stop() {}, setSampleBank() {}, setMetronomeEnabled() {} }),
+  };
+  const fakeCtx = {
+    state: "running",
+    destination: {},
+    resume() { this.state = "running"; return Promise.resolve(); },
+  };
+  function makeMockEl(id, hidden) {
+    const listeners = {};
+    const attrs = {};
+    return {
+      id,
+      hidden: Boolean(hidden),
+      textContent: "",
+      setAttribute(k, v) { attrs[k] = String(v); },
+      getAttribute(k) { return attrs[k]; },
+      classList: { toggle() {} },
+      addEventListener(ev, fn) { listeners[ev] = fn; },
+      click() { if (listeners.click) listeners.click.call(this); },
+    };
+  }
+  const rescueBtn = makeMockEl("rhythmAudioRescueBtn", false);
+  const drawerInputToggle = makeMockEl("rhythmDrawerInputToggle", false);
+  const tapBtn = makeMockEl("rhythmTapBtn", false);
+  const boardEl = {
+    innerHTML: "",
+    querySelector(sel) {
+      if (sel === "#rhythmAudioRescueBtn") return rescueBtn;
+      if (sel === "#rhythmDrawerInputToggle") return drawerInputToggle;
+      if (sel === "#rhythmTapBtn") return tapBtn;
+      return null;
+    },
+    querySelectorAll() { return []; },
+  };
+
+  const ctrl = RhythmApp.createController({
+    engineMod: RhythmEngine,
+    sequencerMod: mockSeqMod,
+    apiKeyStoreMod: scopedStoreMod,
+    micRhythmMod: mockMicMod,
+    crittersMod: Critters,
+    boardEl,
+    reloadPage: () => { reloadCalls += 1; },
+    getAudioContext: () => fakeCtx,
+    getAudioDestination: () => fakeCtx.destination,
+    requestAnimationFrameFn: () => 1,
+    cancelAnimationFrameFn: () => {},
+    setTimeoutFn: () => 1,
+    clearTimeoutFn: () => {},
+  });
+
+  ctrl.createEngineForSession([], { tier: 1, rhythmOptions: { bpm: 90, durationSec: 60, inputMode: "mic" } });
+  ctrl.startRound(1000);
+
+  // Drawer toggle Mic -> Tap (non-rescue) must NOT trigger reloadPage()
+  drawerInputToggle.click();
+  assert.strictEqual(reloadCalls, 0, "Non-rescue #rhythmDrawerInputToggle must not call reloadPage()");
+  // Toggle back to Mic, then trigger 1-tap Audio Rescue
+  drawerInputToggle.click();
+  rescueBtn.click();
+  assert.ok(micStops >= 2, "1-tap rescue must stop MicRhythm");
+  assert.strictEqual(ApiKeyStore.getRhythmInputMode(persistedStore), "tap", "1-tap rescue must persist 'tap'");
+  assert.strictEqual(reloadCalls, 1, "1-tap #rhythmAudioRescueBtn must invoke reloadPage() once");
+  assert.strictEqual(
+    ApiKeyStore.consumeRhythmRescueRelaunch(sessionStore),
+    true,
+    "1-tap #rhythmAudioRescueBtn must arm one-shot rescue relaunch flag"
+  );
+  ctrl.unmount();
+
+  // 17d. Static contract check: host.js consumes one-shot rescue relaunch flag and auto-relaunches Rhythm Match
+  const hostSrc = fs.readFileSync(path.join(__dirname, "..", "web-poc", "core", "shell", "host.js"), "utf8");
+  assert.ok(
+    hostSrc.includes("consumeRhythmRescueRelaunch") && hostSrc.includes('selectedGameId = "rhythm-match"'),
+    "web-poc/core/shell/host.js must consume consumeRhythmRescueRelaunch() and auto-relaunch rhythm-match"
+  );
+
+  passed++;
+  console.log("PASS: 17. Issue #135 pending getUserMedia() abort guard, one-shot relaunch flag, reloadPage rescue, and host auto-relaunch");
+}
+
 testServeConfigLocal()
   .then(() => testMicRhythmConstraints())
   .then(() => testAcousticKitWiringInApp())
@@ -1657,6 +1889,7 @@ testServeConfigLocal()
   .then(() => testIssue127PreStartKitLoadAndBtAutoEscape())
   .then(() => testIssue130MetronomeDrawerToggle())
   .then(() => testTapFirstPersistenceAndRescue())
+  .then(() => testIssue135PendingGumAbortAndReloadRescue())
   .then(() => {
     console.log(`ALL ${passed} RHYTHM MATCH TESTS PASSED.`);
   })
