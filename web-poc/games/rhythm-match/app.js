@@ -240,6 +240,7 @@
     let bannerText = "";
     let bannerTone = "info";
     let roundSessionToken = 0;
+    let metronomeEnabled = false;
 
     function getCritterUrl(mood) {
       if (crittersMod && typeof crittersMod.getCritterSpritePath === "function") {
@@ -418,6 +419,10 @@
               "</select>" +
             "</div>" +
             '<div class="rhythm-drawer-row">' +
+              '<span class="rhythm-drawer-label">Extra Sounds</span>' +
+              '<button type="button" id="rhythmDrawerMetronomeToggle" class="chip rhythm-metronome-toggle' + (metronomeEnabled ? " selected" : "") + '" aria-pressed="' + (metronomeEnabled ? "true" : "false") + '">' + (metronomeEnabled ? "Metronome Clicks: On" : "Metronome Clicks: Off") + "</button>" +
+            "</div>" +
+            '<div class="rhythm-drawer-row">' +
               '<label class="rhythm-drawer-label" for="rhythmDrawerSensitivity">Mic Sensitivity: <span id="rhythmDrawerSensVal">' + sensPct + "%</span></label>" +
               '<input id="rhythmDrawerSensitivity" type="range" class="rhythm-range-input" min="0.2" max="1.0" step="0.05" value="' + sens + '" />' +
             "</div>" +
@@ -489,6 +494,7 @@
       const sensInput = boardEl.querySelector("#rhythmDrawerSensitivity");
       const sensVal = boardEl.querySelector("#rhythmDrawerSensVal");
       const micSelect = boardEl.querySelector("#rhythmDrawerMicSelect");
+      const metronomeToggle = boardEl.querySelector("#rhythmDrawerMetronomeToggle");
 
       if (settingsBtn && drawer) {
         settingsBtn.addEventListener("click", function () {
@@ -535,6 +541,19 @@
             }
           });
         }
+      }
+      if (metronomeToggle) {
+        metronomeToggle.addEventListener("click", function () {
+          metronomeEnabled = !metronomeEnabled;
+          metronomeToggle.setAttribute("aria-pressed", metronomeEnabled ? "true" : "false");
+          if (metronomeToggle.classList && typeof metronomeToggle.classList.toggle === "function") {
+            metronomeToggle.classList.toggle("selected", metronomeEnabled);
+          }
+          metronomeToggle.textContent = metronomeEnabled ? "Metronome Clicks: On" : "Metronome Clicks: Off";
+          if (sequencer && typeof sequencer.setMetronomeEnabled === "function") {
+            sequencer.setMetronomeEnabled(metronomeEnabled);
+          }
+        });
       }
       if (sensInput && apiKeyStoreMod) {
         sensInput.addEventListener("input", function () {
@@ -789,6 +808,7 @@
             grooveId: activeGrooveId,
             bpm: st.bpm,
             tempoMode: activeTempoMode,
+            metronomeEnabled: metronomeEnabled,
             onBeat: function (info) {
               if (!engine) return;
               activeBeatInBar = info.beatInBar;
