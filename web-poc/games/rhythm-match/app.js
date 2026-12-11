@@ -238,6 +238,14 @@
     const setTimeoutFn = typeof cfg.setTimeoutFn === "function" ? cfg.setTimeoutFn : setTimeout;
     const clearTimeoutFn = typeof cfg.clearTimeoutFn === "function" ? cfg.clearTimeoutFn : clearTimeout;
     const nowFn = typeof cfg.nowFn === "function" ? cfg.nowFn : function () { return Date.now(); };
+    const reloadPage =
+      typeof cfg.reloadPage === "function"
+        ? cfg.reloadPage
+        : function () {
+            if (root && root.location && typeof root.location.reload === "function") {
+              root.location.reload();
+            }
+          };
     const rafFn = typeof cfg.requestAnimationFrameFn === "function"
       ? cfg.requestAnimationFrameFn
       : (root && typeof root.requestAnimationFrame === "function" ? root.requestAnimationFrame.bind(root) : null);
@@ -603,7 +611,10 @@
         }
         ensureAudioContext();
         if (isRescue) {
-          bannerText = "Switched to Tap mode (mic off) for full-volume music.";
+          if (apiKeyStoreMod && typeof apiKeyStoreMod.setRhythmRescueRelaunch === "function") {
+            apiKeyStoreMod.setRhythmRescueRelaunch(true);
+          }
+          bannerText = "Switched to Tap mode (mic off) — reloading for full-volume music...";
           bannerTone = "info";
         }
       } else if (engine && engine.getState().status === "playing") {
@@ -614,6 +625,9 @@
       }
       syncInputModeUi();
       renderBoard();
+      if (normalized === "tap" && isRescue) {
+        reloadPage();
+      }
     }
 
     function wireDrawerEvents() {
@@ -862,6 +876,7 @@
 
     function handleTapInput(tapTimeMs) {
       if (!engine || engine.getState().status !== "playing") return null;
+      ensureAudioContext();
       const currentMs = Number.isFinite(tapTimeMs) ? tapTimeMs : nowFn();
       if (currentMs - lastTapMs < TAP_COOLDOWN_MS) {
         return { accepted: false, reason: "cooldown" };

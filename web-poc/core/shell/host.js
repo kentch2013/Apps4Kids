@@ -27,6 +27,7 @@
     const Cal = opts.calMod || (root && root.Apps4KidsCalibration) || null;
     const Resampler = opts.resamplerMod || (root && root.Apps4KidsResampler) || null;
     const VoskAdapter = opts.voskAdapterMod || (root && root.Apps4KidsVoskAdapter) || null;
+    const ApiKeyStore = opts.apiKeyStoreMod || (root && root.Apps4KidsApiKeyStore) || null;
     const fetchFn = opts.fetchFn || (typeof fetch === "function" ? fetch.bind(root) : null);
 
     const APP_VERSION = (VersionMod && VersionMod.APP_VERSION) || "0.1.0";
@@ -940,6 +941,26 @@
 
       renderSetup();
       showScreen("setup");
+
+      if (
+        ApiKeyStore &&
+        typeof ApiKeyStore.consumeRhythmRescueRelaunch === "function" &&
+        ApiKeyStore.consumeRhythmRescueRelaunch()
+      ) {
+        launcherFlow = "game_to_skill";
+        selectedGameId = "rhythm-match";
+        renderSetup();
+        try {
+          activeSessionConfig = Launcher.buildSessionConfig(gamesManifest, {
+            gameId: selectedGameId,
+            domains: selectedDomains,
+            tier: selectedTier,
+          });
+          await startDirectPlay();
+        } catch (_err) {
+          showScreen("setup");
+        }
+      }
     }
 
     return {

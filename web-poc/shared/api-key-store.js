@@ -15,6 +15,7 @@
   const MIC_DEVICE_ID_KEY = "apps4kids_rhythm_mic_device_id";
   const GROOVE_ID_KEY = "apps4kids_rhythm_groove_id";
   const TEMPO_MODE_KEY = "apps4kids_rhythm_tempo_mode";
+  const RESCUE_RELAUNCH_KEY = "apps4kids_rhythm_rescue_relaunch";
   const DEFAULT_MIC_SENSITIVITY = 0.6;
   const MIN_MIC_SENSITIVITY = 0.2;
   const MAX_MIC_SENSITIVITY = 1.0;
@@ -279,6 +280,53 @@
     return normalized;
   }
 
+  function resolveSessionStorage(storage) {
+    if (storage && typeof storage.getItem === "function") {
+      return storage;
+    }
+    try {
+      if (root && root.sessionStorage && typeof root.sessionStorage.getItem === "function") {
+        return root.sessionStorage;
+      }
+    } catch (_err) {
+      // Fallback below
+    }
+    return resolveStorage(storage);
+  }
+
+  function setRhythmRescueRelaunch(flag, storage) {
+    const enabled = Boolean(flag);
+    const store = resolveSessionStorage(storage);
+    if (store) {
+      try {
+        if (enabled) {
+          if (typeof store.setItem === "function") {
+            store.setItem(RESCUE_RELAUNCH_KEY, "1");
+          }
+        } else if (typeof store.removeItem === "function") {
+          store.removeItem(RESCUE_RELAUNCH_KEY);
+        }
+      } catch (_err) {
+        // Ignore storage write errors.
+      }
+    }
+    return enabled;
+  }
+
+  function consumeRhythmRescueRelaunch(storage) {
+    const store = resolveSessionStorage(storage);
+    if (!store) return false;
+    try {
+      const raw = store.getItem(RESCUE_RELAUNCH_KEY);
+      if (typeof store.removeItem === "function") {
+        store.removeItem(RESCUE_RELAUNCH_KEY);
+      }
+      return raw === "1";
+    } catch (_err) {
+      return false;
+    }
+  }
+
   return {
     STORAGE_KEY: STORAGE_KEY,
     SENSITIVITY_KEY: SENSITIVITY_KEY,
@@ -305,5 +353,8 @@
     setRhythmGrooveId: setRhythmGrooveId,
     getRhythmTempoMode: getRhythmTempoMode,
     setRhythmTempoMode: setRhythmTempoMode,
+    RESCUE_RELAUNCH_KEY: RESCUE_RELAUNCH_KEY,
+    setRhythmRescueRelaunch: setRhythmRescueRelaunch,
+    consumeRhythmRescueRelaunch: consumeRhythmRescueRelaunch,
   };
 });
