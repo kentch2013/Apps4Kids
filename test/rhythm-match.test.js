@@ -1303,11 +1303,122 @@ async function testIssue127PreStartKitLoadAndBtAutoEscape() {
   console.log("PASS: 14. Issue #127 pre-start acoustic kit loading and post-grant Bluetooth HFP auto-escape");
 }
 
+// 15. Issue #130: Opt-in #rhythmDrawerMetronomeToggle defaults to OFF and forwards live state to sequencer
+async function testIssue130MetronomeDrawerToggle() {
+  const fakeCtx = {
+    currentTime: 0,
+    state: "running",
+    destination: { id: "dest-130" },
+    resume() { return Promise.resolve(); },
+    close() {},
+  };
+
+  let capturedStartOpts = null;
+  const setMetronomeCalls = [];
+  const mockSeqMod = {
+    listGrooves: RhythmSequencer.listGrooves,
+    getGroove: RhythmSequencer.getGroove,
+    getTempoTierForBpm: RhythmSequencer.getTempoTierForBpm,
+    createSequencer() {
+      return {
+        start(opts) {
+          capturedStartOpts = opts;
+          return true;
+        },
+        setMetronomeEnabled(val) {
+          setMetronomeCalls.push(Boolean(val));
+          return Boolean(val);
+        },
+        stop() {},
+      };
+    },
+  };
+
+  const listeners = {};
+  const toggleBtn = {
+    id: "rhythmDrawerMetronomeToggle",
+    textContent: "Metronome Clicks: Off",
+    attrs: { "aria-pressed": "false" },
+    classes: new Set(["chip", "rhythm-metronome-toggle"]),
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getAttribute(k) { return this.attrs[k]; },
+    classList: {
+      toggle(cls, force) {
+        if (force) toggleBtn.classes.add(cls);
+        else toggleBtn.classes.delete(cls);
+      },
+      contains(cls) { return toggleBtn.classes.has(cls); },
+    },
+    addEventListener(ev, fn) { listeners[ev] = fn; },
+    click() { if (listeners.click) listeners.click.call(toggleBtn); },
+  };
+
+  const boardEl = {
+    innerHTML: "",
+    querySelector(sel) {
+      if (sel === "#rhythmDrawerMetronomeToggle") return toggleBtn;
+      return null;
+    },
+    querySelectorAll() { return []; },
+  };
+
+  const ctrl = RhythmApp.createController({
+    engineMod: RhythmEngine,
+    sequencerMod: mockSeqMod,
+    apiKeyStoreMod: ApiKeyStore,
+    micRhythmMod: null,
+    crittersMod: Critters,
+    boardEl: boardEl,
+    getAudioContext: () => fakeCtx,
+    getAudioDestination: () => fakeCtx.destination,
+    requestAnimationFrameFn: () => 1,
+    cancelAnimationFrameFn: () => {},
+    setTimeoutFn: () => 1,
+    clearTimeoutFn: () => {},
+  });
+
+  ctrl.createEngineForSession([], { tier: 1, rhythmOptions: { bpm: 90, durationSec: 60 } });
+  ctrl.startRound(1000);
+
+  assert.ok(
+    boardEl.innerHTML.includes('id="rhythmDrawerMetronomeToggle"'),
+    "Rhythm Match settings drawer must render #rhythmDrawerMetronomeToggle"
+  );
+  assert.ok(
+    boardEl.innerHTML.includes('aria-pressed="false"'),
+    "#rhythmDrawerMetronomeToggle must default to aria-pressed=\"false\""
+  );
+  assert.strictEqual(
+    capturedStartOpts && capturedStartOpts.metronomeEnabled,
+    false,
+    "startRound() must pass metronomeEnabled: false by default"
+  );
+
+  // Click toggle -> ON
+  toggleBtn.click();
+  assert.strictEqual(toggleBtn.getAttribute("aria-pressed"), "true", "Clicking toggle must set aria-pressed=\"true\"");
+  assert.strictEqual(toggleBtn.classList.contains("selected"), true, "Clicking toggle ON must apply .selected class");
+  assert.ok(/On/i.test(toggleBtn.textContent), "Toggle label must show On state");
+  assert.deepStrictEqual(setMetronomeCalls, [true], "Clicking toggle ON must call sequencer.setMetronomeEnabled(true)");
+
+  // Click toggle again -> OFF
+  toggleBtn.click();
+  assert.strictEqual(toggleBtn.getAttribute("aria-pressed"), "false", "Second click must set aria-pressed=\"false\"");
+  assert.strictEqual(toggleBtn.classList.contains("selected"), false, "Clicking toggle OFF must remove .selected class");
+  assert.ok(/Off/i.test(toggleBtn.textContent), "Toggle label must show Off state");
+  assert.deepStrictEqual(setMetronomeCalls, [true, false], "Second click must call sequencer.setMetronomeEnabled(false)");
+
+  ctrl.unmount();
+  passed++;
+  console.log("PASS: 15. Issue #130 #rhythmDrawerMetronomeToggle defaults OFF and toggles live sequencer metronome");
+}
+
 testServeConfigLocal()
   .then(() => testMicRhythmConstraints())
   .then(() => testAcousticKitWiringInApp())
   .then(() => testIssue125MicIsolationAndChipSelection())
   .then(() => testIssue127PreStartKitLoadAndBtAutoEscape())
+  .then(() => testIssue130MetronomeDrawerToggle())
   .then(() => {
     console.log(`ALL ${passed} RHYTHM MATCH TESTS PASSED.`);
   })

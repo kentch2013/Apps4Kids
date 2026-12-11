@@ -156,14 +156,14 @@ test("3. createProceduralSampleBank renders all 14 one-shot AudioBuffers and hon
     assert.ok(bank[key] && bank[key].length > 0, `Missing synthesized AudioBuffer for ${key}`);
   }
 
-  const customKick = { custom: true, length: 128 };
+  const customMarimbaC4 = { custom: true, length: 128 };
   const seq = Sequencer.createSequencer({
-    sampleBank: { kick: customKick },
+    sampleBank: { marimbaC4: customMarimbaC4 },
     setIntervalFn: () => 1,
     clearIntervalFn: () => {},
   });
   seq.start({ audioCtx: ctx, grooveId: "sunny-marimba", bpm: 90, tempoMode: "steady" });
-  const usedCustom = ctx._scheduledSources.some((s) => s.buffer === customKick);
+  const usedCustom = ctx._scheduledSources.some((s) => s.buffer === customMarimbaC4);
   assert.strictEqual(usedCustom, true, "Sequencer must prefer custom sampleBank overrides when supplied");
   seq.stop();
 });
@@ -611,6 +611,96 @@ test("12. All 6 grooves exclude woodblockHi/woodblockLo/bell and Surprise Speed 
     0,
     `Surprise Speed tempo shift must schedule 0 transition chime notes (found ${chimeSources.length})`
   );
+});
+
+// 13. Issue #130: Melody-only default grooves (marimba* only) and opt-in metronome overlay (default OFF)
+test("13. All 6 grooves play melody-only marimba voices by default and support opt-in metronome overlay", () => {
+  const melodyKeys = new Set([
+    "marimbaC4",
+    "marimbaD4",
+    "marimbaE4",
+    "marimbaG4",
+    "marimbaA4",
+    "marimbaC5",
+  ]);
+  for (const groove of Sequencer.GROOVES) {
+    let totalMelodyNotes = 0;
+    for (let stepIdx = 0; stepIdx < groove.steps.length; stepIdx++) {
+      const insts = groove.steps[stepIdx] || [];
+      for (const key of insts) {
+        assert.strictEqual(
+          melodyKeys.has(key),
+          true,
+          `Groove "${groove.id}" step ${stepIdx} must only include melody voice (found "${key}")`
+        );
+        totalMelodyNotes++;
+      }
+    }
+    assert.ok(totalMelodyNotes >= 4, `Groove "${groove.id}" must retain at least 4 melody notes`);
+  }
+
+  // Default metronomeEnabled === false: zero woodblockHi/woodblockLo scheduled
+  const ctx = createMockAudioContext();
+  const taggedBank = {};
+  for (const key of Sequencer.INSTRUMENT_KEYS) {
+    taggedBank[key] = { _key: key, length: 128 };
+  }
+  const seq = Sequencer.createSequencer({
+    sampleBank: taggedBank,
+    setIntervalFn: () => 1,
+    clearIntervalFn: () => {},
+  });
+  assert.strictEqual(typeof seq.setMetronomeEnabled, "function", "Sequencer must expose setMetronomeEnabled()");
+  assert.strictEqual(typeof seq.isMetronomeEnabled, "function", "Sequencer must expose isMetronomeEnabled()");
+  assert.strictEqual(seq.isMetronomeEnabled(), false, "Metronome must default to false");
+
+  seq.start({ audioCtx: ctx, grooveId: "sunny-marimba", bpm: 90, tempoMode: "steady" });
+  assert.strictEqual(seq.getState().metronomeEnabled, false, "getState().metronomeEnabled must default to false");
+  for (let t = 0.05; t <= 2.6; t += 0.05) {
+    ctx.currentTime = t;
+    seq.tickScheduler();
+  }
+  const defaultKeys = ctx._scheduledSources.map((s) => s.buffer && s.buffer._key);
+  assert.strictEqual(defaultKeys.includes("woodblockHi"), false, "Default playback must schedule 0 woodblockHi");
+  assert.strictEqual(defaultKeys.includes("woodblockLo"), false, "Default playback must schedule 0 woodblockLo");
+  assert.strictEqual(defaultKeys.includes("kick"), false, "Default playback must schedule 0 kick");
+  assert.strictEqual(defaultKeys.includes("shaker"), false, "Default playback must schedule 0 shaker");
+  assert.strictEqual(defaultKeys.includes("bassC3"), false, "Default playback must schedule 0 bassC3");
+  assert.ok(defaultKeys.some((k) => melodyKeys.has(k)), "Default playback must schedule melody notes");
+
+  // Opt-in setMetronomeEnabled(true) schedules woodblockHi on Beat 1 and woodblockLo on Beats 2-4 without mutating GROOVES
+  const beforeCount = ctx._scheduledSources.length;
+  const enabledRes = seq.setMetronomeEnabled(true);
+  assert.strictEqual(enabledRes, true);
+  assert.strictEqual(seq.isMetronomeEnabled(), true);
+  assert.strictEqual(seq.getState().metronomeEnabled, true);
+  for (let t = 2.65; t <= 6.0; t += 0.05) {
+    ctx.currentTime = t;
+    seq.tickScheduler();
+  }
+  const optInKeys = ctx._scheduledSources.slice(beforeCount).map((s) => s.buffer && s.buffer._key);
+  assert.strictEqual(optInKeys.includes("woodblockHi"), true, "Opt-in metronome must schedule woodblockHi on Beat 1");
+  assert.strictEqual(optInKeys.includes("woodblockLo"), true, "Opt-in metronome must schedule woodblockLo on Beats 2-4");
+
+  // GROOVES must remain immutable (zero woodblocks injected into groove.steps)
+  const sunny = Sequencer.getGroove("sunny-marimba");
+  for (const step of sunny.steps) {
+    assert.strictEqual(step.includes("woodblockHi"), false, "GROOVES must not be mutated by metronome overlay");
+    assert.strictEqual(step.includes("woodblockLo"), false, "GROOVES must not be mutated by metronome overlay");
+  }
+
+  // Turning metronome back off stops scheduling woodblocks
+  const offCount = ctx._scheduledSources.length;
+  seq.setMetronomeEnabled(false);
+  assert.strictEqual(seq.isMetronomeEnabled(), false);
+  for (let t = 6.05; t <= 9.0; t += 0.05) {
+    ctx.currentTime = t;
+    seq.tickScheduler();
+  }
+  const afterOffKeys = ctx._scheduledSources.slice(offCount).map((s) => s.buffer && s.buffer._key);
+  assert.strictEqual(afterOffKeys.includes("woodblockHi"), false, "Disabling metronome must stop woodblockHi");
+  assert.strictEqual(afterOffKeys.includes("woodblockLo"), false, "Disabling metronome must stop woodblockLo");
+  seq.stop();
 });
 
 testLoadSampleBankAndHotSwap()
