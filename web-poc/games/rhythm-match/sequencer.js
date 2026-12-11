@@ -53,14 +53,14 @@
       defaultBpm: 90,
       stepsPerBar: STEPS_PER_BAR,
       steps: [
-        ["kick", "bassC3", "marimbaC4"],
-        ["shaker", "marimbaE4"],
+        ["marimbaC4"],
+        ["marimbaE4"],
         ["marimbaG4"],
-        ["shaker"],
-        ["kick", "bassF2", "marimbaA4"],
-        ["shaker", "marimbaG4"],
-        ["bassG2", "marimbaE4"],
-        ["shaker", "marimbaD4"],
+        [],
+        ["marimbaA4"],
+        ["marimbaG4"],
+        ["marimbaE4"],
+        ["marimbaD4"],
       ],
     },
     {
@@ -69,14 +69,14 @@
       defaultBpm: 90,
       stepsPerBar: STEPS_PER_BAR,
       steps: [
-        ["kick", "bassC3", "marimbaG4"],
-        ["marimbaA4"],
-        ["shaker", "marimbaC5"],
         ["marimbaG4"],
-        ["kick", "bassG2", "marimbaE4"],
-        ["shaker", "marimbaG4"],
-        ["bassF2", "marimbaD4"],
-        ["shaker", "marimbaE4"],
+        ["marimbaA4"],
+        ["marimbaC5"],
+        ["marimbaG4"],
+        ["marimbaE4"],
+        ["marimbaG4"],
+        ["marimbaD4"],
+        ["marimbaE4"],
       ],
     },
     {
@@ -85,13 +85,13 @@
       defaultBpm: 90,
       stepsPerBar: STEPS_PER_BAR,
       steps: [
-        ["kick", "bassC3", "marimbaC4"],
-        ["shaker"],
-        ["shaker", "marimbaE4"],
-        ["shaker"],
-        ["kick", "bassG2", "marimbaG4"],
-        ["shaker"],
-        ["shaker", "marimbaC5"],
+        ["marimbaC4"],
+        [],
+        ["marimbaE4"],
+        [],
+        ["marimbaG4"],
+        [],
+        ["marimbaC5"],
         ["marimbaG4"],
       ],
     },
@@ -101,14 +101,14 @@
       defaultBpm: 90,
       stepsPerBar: STEPS_PER_BAR,
       steps: [
-        ["kick", "bassC3", "marimbaC4", "shaker"],
-        ["shaker", "marimbaD4"],
-        ["shaker", "marimbaG4"],
-        ["kick", "shaker"],
-        ["bassF2", "marimbaE4"],
-        ["shaker", "marimbaG4"],
-        ["kick", "bassG2", "shaker"],
-        ["shaker", "marimbaA4"],
+        ["marimbaC4"],
+        ["marimbaD4"],
+        ["marimbaG4"],
+        [],
+        ["marimbaE4"],
+        ["marimbaG4"],
+        [],
+        ["marimbaA4"],
       ],
     },
     {
@@ -117,14 +117,14 @@
       defaultBpm: 90,
       stepsPerBar: STEPS_PER_BAR,
       steps: [
-        ["kick", "bassC3", "marimbaC5"],
+        ["marimbaC5"],
         ["marimbaA4"],
         ["marimbaG4"],
-        ["shaker"],
-        ["kick", "bassF2", "marimbaE4"],
+        [],
+        ["marimbaE4"],
         ["marimbaG4"],
-        ["bassG2", "marimbaD4"],
-        ["shaker", "marimbaC4"],
+        ["marimbaD4"],
+        ["marimbaC4"],
       ],
     },
     {
@@ -133,13 +133,13 @@
       defaultBpm: 75,
       stepsPerBar: STEPS_PER_BAR,
       steps: [
-        ["kick", "bassC3", "marimbaC4"],
+        ["marimbaC4"],
         [],
         ["marimbaE4"],
         [],
-        ["bassF2", "marimbaG4"],
+        ["marimbaG4"],
         [],
-        ["bassG2", "marimbaE4"],
+        ["marimbaE4"],
         ["marimbaC4"],
       ],
     },
@@ -378,6 +378,7 @@
     let barIndex = 0;
     let nextShiftBar = 2;
     let activeSources = [];
+    let metronomeEnabled = Boolean(cfg.metronomeEnabled);
 
     function pickNextShiftOffset() {
       const r = Number(rngFn());
@@ -460,7 +461,11 @@
         }
       }
 
-      const instruments = (groove && groove.steps && groove.steps[stepInBar]) || [];
+      const baseInstruments = (groove && groove.steps && groove.steps[stepInBar]) || [];
+      const instruments = baseInstruments.slice();
+      if (metronomeEnabled && stepInBar % STEPS_PER_BEAT === 0) {
+        instruments.push(stepInBar === 0 ? "woodblockHi" : "woodblockLo");
+      }
       const stepGain = computeStepGainScale(instruments.length);
       for (let i = 0; i < instruments.length; i++) {
         playSample(instruments[i], whenSec, stepGain);
@@ -541,6 +546,9 @@
       currentBpm = clampBpm(opts.bpm !== undefined ? opts.bpm : groove.defaultBpm);
       pendingBpm = null;
       tempoMode = opts.tempoMode === "steady" ? "steady" : "surprise";
+      if (opts.metronomeEnabled !== undefined) {
+        metronomeEnabled = Boolean(opts.metronomeEnabled);
+      }
       rngFn = typeof opts.rng === "function" ? opts.rng : Math.random;
       onBeatCb = typeof opts.onBeat === "function" ? opts.onBeat : null;
       onTempoChangeCb = typeof opts.onTempoChange === "function" ? opts.onTempoChange : null;
@@ -574,6 +582,15 @@
       if (!nextBank || typeof nextBank !== "object") return false;
       sampleBank = sampleBank ? Object.assign({}, sampleBank, nextBank) : Object.assign({}, nextBank);
       return true;
+    }
+
+    function setMetronomeEnabled(enabled) {
+      metronomeEnabled = Boolean(enabled);
+      return metronomeEnabled;
+    }
+
+    function isMetronomeEnabled() {
+      return metronomeEnabled;
     }
 
     function stop() {
@@ -619,6 +636,7 @@
         grooveId: groove.id,
         grooveName: groove.name,
         barIndex: barIndex,
+        metronomeEnabled: metronomeEnabled,
       };
     }
 
@@ -627,6 +645,8 @@
       stop: stop,
       setBpm: setBpm,
       setSampleBank: setSampleBank,
+      setMetronomeEnabled: setMetronomeEnabled,
+      isMetronomeEnabled: isMetronomeEnabled,
       tickScheduler: tickScheduler,
       getState: getState,
       listGrooves: listGrooves,
