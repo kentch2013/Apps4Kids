@@ -3,7 +3,8 @@
 .rhythm-board[hidden],
 .rhythm-settings-drawer[hidden],
 .rhythm-status-banner[hidden],
-.rhythm-retry-btn[hidden] {
+.rhythm-retry-btn[hidden],
+.rhythm-rescue-btn[hidden] {
   display: none;
 }
 .rhythm-status-banner {
@@ -350,4 +351,30 @@
   font-size: 0.85rem;
   font-weight: 600;
   color: #475569;
+}
+.rhythm-tap-btn {
+  width: 100%;
+  min-height: 56px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  border-radius: 16px;
+}
+.rhythm-rescue-btn {
+  width: 100%;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 2px solid #f59e0b;
+  background: #fffbeb;
+  color: #92400e;
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.rhythm-input-toggle,
+.rhythm-metronome-toggle {
+  min-height: 44px;
+  min-width: 44px;
 }
