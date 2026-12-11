@@ -998,6 +998,37 @@ const WEB_POC_DIR = path.join(ROOT, "web-poc");
     );
   }
 
+  // 14. Tap-first default, #rhythmInputModeList, #rhythmAudioRescueBtn [hidden] hygiene, and localStorage preference helpers
+  {
+    const indexHtml = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
+    const rhythmCss = fs.readFileSync(path.join(WEB_POC_DIR, "games", "rhythm-match", "styles.css"), "utf8");
+    const rhythmAppSrc = fs.readFileSync(path.join(WEB_POC_DIR, "games", "rhythm-match", "app.js"), "utf8");
+    const apiKeyStoreSrc = fs.readFileSync(path.join(WEB_POC_DIR, "shared", "api-key-store.js"), "utf8");
+
+    assert.ok(
+      indexHtml.includes('id="rhythmInputModeList"'),
+      "web-poc/index.html must include #rhythmInputModeList inside #rhythmSetupCard"
+    );
+    assert.ok(
+      rhythmCss.includes(".rhythm-rescue-btn[hidden]"),
+      "web-poc/games/rhythm-match/styles.css must hide .rhythm-rescue-btn[hidden]"
+    );
+    assert.ok(
+      rhythmAppSrc.includes("rhythmTapBtn") &&
+        rhythmAppSrc.includes("rhythmAudioRescueBtn") &&
+        rhythmAppSrc.includes("rhythmDrawerInputToggle"),
+      "web-poc/games/rhythm-match/app.js must wire #rhythmTapBtn, #rhythmAudioRescueBtn, and #rhythmDrawerInputToggle"
+    );
+    assert.ok(
+      apiKeyStoreSrc.includes("getRhythmInputMode") &&
+        apiKeyStoreSrc.includes("setRhythmInputMode") &&
+        apiKeyStoreSrc.includes("getRhythmMicDeviceId") &&
+        apiKeyStoreSrc.includes("getRhythmGrooveId") &&
+        apiKeyStoreSrc.includes("getRhythmTempoMode"),
+      "web-poc/shared/api-key-store.js must export Rhythm Match localStorage preference helpers"
+    );
+  }
+
   console.log(
     "VOICE HARDENING TESTS PASSED | AudioWorkletNode, reusable 16kHz buffer, Web Audio SFX pre-decode, local HTTPS servers, missing-cert guard, quiet-window FP counter, CSP worker policy, createModel() fallback, same-origin Vosk modelUrl resolution, offline SW navigate fallback, CSS [hidden] enforcement, manifest-driven SW precaching, inline favicon / CSP img-src guard, dev staging helper, and Issue #125 mic isolation verified."
   );
