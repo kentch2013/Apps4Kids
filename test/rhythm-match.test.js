@@ -417,7 +417,7 @@ test("9. RhythmApp runs 100% offline with RhythmSequencer, Beat-1 clap cues, dyn
   assert.strictEqual(seqStartedOpts.tempoMode, "surprise");
   assert.ok(board.innerHTML.includes("is-beat-one"), "Beat 1 must apply is-beat-one class");
   assert.ok(board.innerHTML.includes("is-clap-cue"), "Beat 1 must apply is-clap-cue class");
-  assert.ok(board.innerHTML.includes("TAP!"), "Beat 1 must display TAP! visual cue in default Tap mode");
+  assert.ok(board.innerHTML.includes("CLAP!"), "Beat 1 must display CLAP! visual cue in default Clap mode");
   assert.ok(board.innerHTML.includes("is-hop"), "Beat 1 must apply is-hop bunny animation class");
 
   // Simulate bar-boundary tempo shift to Fast (110 BPM)
@@ -1413,15 +1413,15 @@ async function testIssue130MetronomeDrawerToggle() {
   console.log("PASS: 15. Issue #130 #rhythmDrawerMetronomeToggle defaults OFF and toggles live sequencer metronome");
 }
 
-// 16. Tap-first (Mic Off) default, Tap/Spacebar scoring, 1-tap audio rescue, drawer toggle, and localStorage persistence
+// 16. Clap-first (Mic On) default, optional Tap/Spacebar scoring, 1-tap audio rescue, drawer toggle, setup chip order, and docs/RHYTHM_AUDIO_SETUP.md
 async function testTapFirstPersistenceAndRescue() {
-  // 16a. ApiKeyStore persistence, validation, and throw-safety for Rhythm Match preferences
+  // 16a. ApiKeyStore persistence, validation, and throw-safety for Rhythm Match preferences (Clap-first default)
   const store = createMemoryStorage();
-  assert.strictEqual(ApiKeyStore.getRhythmInputMode(store), "tap", "Default inputMode must be 'tap'");
-  assert.strictEqual(ApiKeyStore.setRhythmInputMode("mic", store), "mic");
-  assert.strictEqual(ApiKeyStore.getRhythmInputMode(store), "mic");
-  assert.strictEqual(ApiKeyStore.setRhythmInputMode("invalid-mode", store), "tap", "Invalid inputMode must fall back to 'tap'");
+  assert.strictEqual(ApiKeyStore.getRhythmInputMode(store), "mic", "Default inputMode must be 'mic' (Clap-first)");
+  assert.strictEqual(ApiKeyStore.setRhythmInputMode("tap", store), "tap");
   assert.strictEqual(ApiKeyStore.getRhythmInputMode(store), "tap");
+  assert.strictEqual(ApiKeyStore.setRhythmInputMode("invalid-mode", store), "mic", "Invalid inputMode must fall back to 'mic'");
+  assert.strictEqual(ApiKeyStore.getRhythmInputMode(store), "mic");
 
   assert.strictEqual(ApiKeyStore.getRhythmMicDeviceId(store), "", "Default micDeviceId must be empty string");
   assert.strictEqual(ApiKeyStore.setRhythmMicDeviceId("  usb-mic-42  ", store), "usb-mic-42");
@@ -1446,8 +1446,8 @@ async function testTapFirstPersistenceAndRescue() {
     setItem() { throw new Error("blocked"); },
     removeItem() { throw new Error("blocked"); },
   };
-  assert.strictEqual(ApiKeyStore.getRhythmInputMode(throwingStore), "tap");
-  assert.strictEqual(ApiKeyStore.setRhythmInputMode("mic", throwingStore), "mic");
+  assert.strictEqual(ApiKeyStore.getRhythmInputMode(throwingStore), "mic");
+  assert.strictEqual(ApiKeyStore.setRhythmInputMode("tap", throwingStore), "tap");
   assert.strictEqual(ApiKeyStore.getRhythmMicDeviceId(throwingStore), "");
   assert.strictEqual(ApiKeyStore.setRhythmMicDeviceId("dev-1", throwingStore), "dev-1");
   assert.strictEqual(ApiKeyStore.getRhythmGrooveId(throwingStore), "");
@@ -1455,7 +1455,7 @@ async function testTapFirstPersistenceAndRescue() {
   assert.strictEqual(ApiKeyStore.getRhythmTempoMode(throwingStore), "surprise");
   assert.strictEqual(ApiKeyStore.setRhythmTempoMode("steady", throwingStore), "steady");
 
-  // 16b. Default inputMode === 'tap' triggers ZERO micListener.start() calls and scores via #rhythmTapBtn & Spacebar with >=180ms debounce
+  // 16b. Default inputMode === 'mic' starts MicRhythm immediately, shows #rhythmAudioRescueBtn, and displays Clap prompt
   let micStarts = 0;
   let micStops = 0;
   let ctxResumeCalls = 0;
@@ -1465,7 +1465,7 @@ async function testTapFirstPersistenceAndRescue() {
   const fakeCtx = {
     currentTime: 0,
     state: "suspended",
-    destination: { id: "dest-tap-first" },
+    destination: { id: "dest-clap-first" },
     resume() {
       ctxResumeCalls++;
       this.state = "running";
@@ -1544,7 +1544,7 @@ async function testTapFirstPersistenceAndRescue() {
   }
 
   const tapBtn = makeBtnMock("rhythmTapBtn", false);
-  const rescueBtn = makeBtnMock("rhythmAudioRescueBtn", true);
+  const rescueBtn = makeBtnMock("rhythmAudioRescueBtn", false);
   const drawerInputToggle = makeBtnMock("rhythmDrawerInputToggle", false);
   const micSelect = makeBtnMock("rhythmDrawerMicSelect", false);
   const keyListeners = {};
@@ -1586,14 +1586,26 @@ async function testTapFirstPersistenceAndRescue() {
   ctrl.createEngineForSession([], { tier: 1, rhythmOptions: { bpm: 80, durationSec: 60 } });
   ctrl.startRound(1000);
 
-  assert.strictEqual(micStarts, 0, "Default Tap mode must trigger ZERO micListener.start() / getUserMedia calls");
+  assert.strictEqual(micStarts, 1, "Default Clap mode must start MicRhythm immediately on startRound()");
   assert.ok(boardEl.innerHTML.includes('id="rhythmTapBtn"'), "Board must render #rhythmTapBtn");
   assert.ok(boardEl.innerHTML.includes('id="rhythmDrawerInputToggle"'), "Drawer must render #rhythmDrawerInputToggle");
   assert.ok(
-    boardEl.innerHTML.includes('id="rhythmAudioRescueBtn"') && boardEl.innerHTML.includes("hidden"),
-    "#rhythmAudioRescueBtn must be hidden in Tap mode"
+    boardEl.innerHTML.includes('id="rhythmAudioRescueBtn"') && !boardEl.innerHTML.includes('id="rhythmAudioRescueBtn" type="button" class="rhythm-rescue-btn" hidden'),
+    "#rhythmAudioRescueBtn must be visible in default Clap (Mic On) mode"
   );
-  assert.ok(boardEl.innerHTML.includes("Tap on Beat 1!"), "Tap mode must show Tap prompt text");
+  assert.ok(boardEl.innerHTML.includes("Tap or Clap on Beat 1!"), "Clap mode must show Clap/Tap button prompt text");
+
+  // 16c. Clicking #rhythmAudioRescueBtn immediately stops mic, flips to 'tap', persists 'tap', hides rescue btn, and keeps song running
+  const seqStopsBeforeRescue = seqStops;
+  fakeCtx.state = "suspended";
+  rescueBtn.click();
+  assert.ok(micStops >= 1, "Clicking #rhythmAudioRescueBtn must immediately stop MicRhythm");
+  assert.strictEqual(ApiKeyStore.getRhythmInputMode(persistedStore), "tap", "Audio rescue must persist 'tap' to storage");
+  assert.strictEqual(rescueBtn.hidden, true, "Audio rescue must hide #rhythmAudioRescueBtn");
+  assert.strictEqual(drawerInputToggle.getAttribute("aria-pressed"), "false");
+  assert.strictEqual(seqStops, seqStopsBeforeRescue, "Audio rescue must keep the active sequencer running without restarting");
+  assert.strictEqual(fakeCtx.state, "running", "Audio rescue must resume playback AudioContext if suspended");
+  assert.strictEqual(ctrl.getState().status, "playing", "Active round must remain playing after audio rescue");
 
   // Click #rhythmTapBtn on Beat 1 (t=1000ms -> elapsed 0ms) -> scored!
   tapBtn.click();
@@ -1617,9 +1629,23 @@ async function testTapFirstPersistenceAndRescue() {
   assert.strictEqual(prevented, true, "Spacebar during active round must call preventDefault()");
   assert.strictEqual(ctrl.getState().hits, 2, "Pressing Spacebar on beat must score a hit");
 
-  // 16c. #rhythmDrawerInputToggle switches live to 'mic', persists, shows #rhythmAudioRescueBtn, and starts MicRhythm
+  // 16d. Persisted 'tap' mode is respected on a fresh session (0 additional micStarts)
+  const micStartsBeforePersistedTap = micStarts;
+  ctrl.unmount();
+  assert.strictEqual(keyListeners.keydown, undefined, "unmount() must detach keydown listener");
+
+  ctrl.createEngineForSession([], { tier: 1, rhythmOptions: { bpm: 80, durationSec: 60 } });
+  ctrl.startRound(2000);
+  assert.strictEqual(
+    micStarts,
+    micStartsBeforePersistedTap,
+    "Persisted 'tap' mode in storage must trigger ZERO micListener.start() calls on relaunch"
+  );
+  assert.ok(boardEl.innerHTML.includes("Tap on Beat 1!"), "Persisted Tap mode must show Tap prompt text");
+
+  // #rhythmDrawerInputToggle switches live back to 'mic', persists, shows #rhythmAudioRescueBtn, and starts MicRhythm
   drawerInputToggle.click();
-  assert.strictEqual(micStarts, 1, "Toggling drawer input to Clap (Mic On) must start MicRhythm");
+  assert.strictEqual(micStarts, micStartsBeforePersistedTap + 1, "Toggling drawer input back to Clap (Mic On) must start MicRhythm");
   assert.strictEqual(ApiKeyStore.getRhythmInputMode(persistedStore), "mic", "Drawer toggle must persist 'mic' to storage");
   assert.strictEqual(rescueBtn.hidden, false, "#rhythmAudioRescueBtn must become visible in Mic mode");
   assert.strictEqual(drawerInputToggle.getAttribute("aria-pressed"), "true");
@@ -1628,26 +1654,36 @@ async function testTapFirstPersistenceAndRescue() {
   micSelect.change("usb-mic-99");
   assert.strictEqual(ApiKeyStore.getRhythmMicDeviceId(persistedStore), "usb-mic-99", "#rhythmDrawerMicSelect change must persist deviceId");
 
-  // 16d. Clicking #rhythmAudioRescueBtn immediately stops mic, flips to 'tap', persists 'tap', hides rescue btn, and keeps song running
-  const seqStopsBeforeRescue = seqStops;
-  fakeCtx.state = "suspended";
-  rescueBtn.click();
-  assert.ok(micStops >= 1, "Clicking #rhythmAudioRescueBtn must immediately stop MicRhythm");
-  assert.strictEqual(ApiKeyStore.getRhythmInputMode(persistedStore), "tap", "Audio rescue must persist 'tap' to storage");
-  assert.strictEqual(rescueBtn.hidden, true, "Audio rescue must hide #rhythmAudioRescueBtn");
-  assert.strictEqual(drawerInputToggle.getAttribute("aria-pressed"), "false");
-  assert.strictEqual(seqStops, seqStopsBeforeRescue, "Audio rescue must keep the active sequencer running without restarting");
-  assert.strictEqual(fakeCtx.state, "running", "Audio rescue must resume playback AudioContext if suspended");
-  assert.strictEqual(ctrl.getState().status, "playing", "Active round must remain playing after audio rescue");
-
   ctrl.unmount();
-  assert.strictEqual(keyListeners.keydown, undefined, "unmount() must detach keydown listener");
 
   // 16e. Verify metronomeEnabled is NOT persisted (still resets to false on fresh controller)
   assert.strictEqual(persistedStore.getItem("apps4kids_rhythm_metronome"), null, "metronomeEnabled must not be persisted");
 
+  // 16f. Verify renderRhythmSetupOptions renders 'Clap (Mic On)' first and 'Tap / Spacebar (Optional)' second
+  const setupInputListEl = { innerHTML: "", querySelectorAll() { return []; } };
+  const setupCardEl = { hidden: true };
+  const fakeSetupDoc = {
+    getElementById(id) {
+      if (id === "rhythmSetupCard") return setupCardEl;
+      if (id === "rhythmInputModeList") return setupInputListEl;
+      return null;
+    },
+  };
+  RhythmApp.renderRhythmSetupOptions(true, fakeSetupDoc);
+  const idxMicChip = setupInputListEl.innerHTML.indexOf("Clap (Mic On)");
+  const idxTapChip = setupInputListEl.innerHTML.indexOf("Tap / Spacebar (Optional)");
+  assert.ok(idxMicChip >= 0 && idxTapChip > idxMicChip, "Setup chips must render 'Clap (Mic On)' first and 'Tap / Spacebar (Optional)' second");
+
+  // 16g. Verify docs/RHYTHM_AUDIO_SETUP.md exists with Windows Realtek, mobile playtesting, and iOS AVAudioSession sections
+  const setupDocPath = path.join(__dirname, "..", "docs", "RHYTHM_AUDIO_SETUP.md");
+  assert.ok(fs.existsSync(setupDocPath), "docs/RHYTHM_AUDIO_SETUP.md must exist");
+  const setupDocText = fs.readFileSync(setupDocPath, "utf8");
+  assert.ok(setupDocText.includes("mmsys.cpl"), "docs/RHYTHM_AUDIO_SETUP.md must document Windows mmsys.cpl fix");
+  assert.ok(setupDocText.includes("stage:live"), "docs/RHYTHM_AUDIO_SETUP.md must document mobile playtesting via npm run stage:live");
+  assert.ok(setupDocText.includes("AVAudioSession"), "docs/RHYTHM_AUDIO_SETUP.md must document future iOS AVAudioSession contract");
+
   passed++;
-  console.log("PASS: 16. Tap-first default (0 getUserMedia), Tap/Spacebar scoring, 1-tap audio rescue, drawer toggle, and localStorage persistence");
+  console.log("PASS: 16. Clap-first default, optional Tap/Spacebar scoring, 1-tap audio rescue, persisted Tap respect, setup chip order, and audio setup docs");
 }
 
 // 17. Issue #135: Pending getUserMedia() abort guard, one-shot rescue relaunch flag, reloadPage trigger, and host.js auto-relaunch
