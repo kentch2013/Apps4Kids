@@ -292,6 +292,69 @@
     return foods;
   }
 
+  function relocateFoodTile(state, hitFood, rng) {
+    if (!state || !hitFood) {
+      return { relocated: false, prevX: null, prevY: null, x: null, y: null };
+    }
+    const rand =
+      typeof rng === "function"
+        ? rng
+        : typeof state._rng === "function"
+          ? state._rng
+          : Math.random;
+    const cols = state.cols;
+    const rows = state.rows;
+    const prevX = hitFood.x;
+    const prevY = hitFood.y;
+
+    const occupied = new Set();
+    for (const seg of state.snake) {
+      occupied.add(cellKey(seg.x, seg.y));
+    }
+    for (const food of state.foods) {
+      if (food.id === hitFood.id) continue;
+      markFoodOccupied(food.x, food.y, occupied);
+    }
+
+    // Prefer aligned 2x2 super-cell slots first (excluding previous origin)
+    const alignedCandidates = [];
+    for (let y = 0; y + FOOD_SIZE <= rows; y += FOOD_SIZE) {
+      for (let x = 0; x + FOOD_SIZE <= cols; x += FOOD_SIZE) {
+        if (x === prevX && y === prevY) continue;
+        if (canPlaceFoodAt(x, y, cols, rows, occupied)) {
+          alignedCandidates.push({ x, y });
+        }
+      }
+    }
+
+    let chosen = null;
+    if (alignedCandidates.length > 0) {
+      chosen = alignedCandidates[Math.floor(rand() * alignedCandidates.length)];
+    } else {
+      // Fallback: any valid non-overlapping 2x2 coordinate (excluding previous origin)
+      const fallbackCandidates = [];
+      for (let y = 0; y + FOOD_SIZE <= rows; y += 1) {
+        for (let x = 0; x + FOOD_SIZE <= cols; x += 1) {
+          if (x === prevX && y === prevY) continue;
+          if (canPlaceFoodAt(x, y, cols, rows, occupied)) {
+            fallbackCandidates.push({ x, y });
+          }
+        }
+      }
+      if (fallbackCandidates.length > 0) {
+        chosen = fallbackCandidates[Math.floor(rand() * fallbackCandidates.length)];
+      }
+    }
+
+    if (!chosen) {
+      return { relocated: false, prevX, prevY, x: prevX, y: prevY };
+    }
+
+    hitFood.x = chosen.x;
+    hitFood.y = chosen.y;
+    return { relocated: true, prevX, prevY, x: chosen.x, y: chosen.y };
+  }
+
   function createGameState(options) {
     const opts = options && typeof options === "object" ? options : {};
     const cols = Number.isInteger(opts.cols) && opts.cols >= 6 ? opts.cols : DEFAULT_COLS;
@@ -339,6 +402,7 @@
       eatenCount: 0,
       wrongBoops: 0,
       lastEvent: null,
+      _rng: rand,
     };
   }
 
@@ -385,7 +449,7 @@
     return Math.min(MUNCH_BITES, Math.max(1, stage));
   }
 
-  function tick(state, dtMs) {
+  function tick(state, dtMs, rng) {
     if (!state) {
       throw new Error("tick requires a valid game state");
     }
@@ -498,12 +562,16 @@
         };
       }
 
-      // Wrong-sequence tile: forgiving boop without segment loss or game over
+      // Wrong-sequence tile: forgiving boop without segment loss or game over;
+      // respawn the wrongly eaten tile in a new unoccupied 2x2 slot
+      const relocation = relocateFoodTile(state, hitFood, rng);
       state.wrongBoops += 1;
       state.lastEvent = "wrong_boop";
       return {
         event: "wrong_boop",
         food: hitFood,
+        relocated: relocation.relocated,
+        relocatedFrom: { x: relocation.prevX, y: relocation.prevY },
         expectedLabel: getExpectedLabel(state),
         wrapped: nextHead.wrapped,
         wrappedEdge: nextHead.wrappedEdge,
@@ -547,6 +615,7 @@
     isPointInFoodTile,
     resolveSequenceConfig,
     spawnFoodTiles,
+    relocateFoodTile,
     createGameState,
     queueDirection,
     getExpectedLabel,

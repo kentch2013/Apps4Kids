@@ -92,7 +92,7 @@
       return { shellReady: false, voskCached: false };
     }
     const cacheName =
-      opts.cacheName || (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v44";
+      opts.cacheName || (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v45";
     const baseHref = opts.baseHref;
     const requiredShell = opts.requiredShellUrls || REQUIRED_SHELL_URLS;
     const optionalVosk = opts.optionalVoskUrls || OPTIONAL_VOSK_URLS;

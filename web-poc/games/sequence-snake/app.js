@@ -335,14 +335,6 @@
           (fh - 6) +
           '" rx="14" />'
       );
-      // Leaf stem accent at top of tile
-      parts.push(
-        '<ellipse class="snake-food-leaf" cx="' +
-          (fx + fw * 0.5) +
-          '" cy="' +
-          (fy + 6) +
-          '" rx="8" ry="3.5" />'
-      );
       parts.push(
         '<text class="snake-food-label" x="' +
           (fx + fw * 0.5) +
