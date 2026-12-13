@@ -692,3 +692,134 @@ test("17. Offline Sequence Snake voice-eval fixtures cover directions, rapid par
     );
   }
 });
+
+// 18. Issue #142: Wrong-answer tile respawns elsewhere on wrong_boop & uniform tile border (no green dot)
+test("18. Wrong-answer tile respawns to an unoccupied 2x2 slot on wrong_boop and tiles omit snake-food-leaf", () => {
+  const SnakeApp = require(path.join(ROOT, "web-poc/games/sequence-snake/app.js"));
+  const Critters = require(path.join(ROOT, "web-poc/shared/critters.js"));
+
+  assert.strictEqual(
+    typeof Engine.relocateFoodTile,
+    "function",
+    "Engine must export relocateFoodTile"
+  );
+
+  // 18a. On wrong_boop, hit tile relocates away from previous (x, y) without overlapping snake or other foods
+  const state = Engine.createGameState({
+    mode: "numbers_1_5",
+    rng: makeSeededRng(142),
+  });
+  const tile4 = state.foods.find((f) => f.label === "4");
+  assert.ok(tile4, "Expected tile '4' in numbers_1_5");
+  const prevX = tile4.x;
+  const prevY = tile4.y;
+  const lenBefore = state.snake.length;
+
+  state.snake = [
+    { x: Engine.wrapCoord(tile4.x - 1, state.cols), y: tile4.y },
+    { x: Engine.wrapCoord(tile4.x - 2, state.cols), y: tile4.y },
+    { x: Engine.wrapCoord(tile4.x - 3, state.cols), y: tile4.y },
+  ];
+  state.direction = "right";
+
+  const boop = Engine.tick(state, 480);
+  assert.strictEqual(boop.event, "wrong_boop");
+  assert.strictEqual(boop.relocated, true, "Wrongly hit tile must relocate when free 2x2 slots exist");
+  assert.deepStrictEqual(boop.relocatedFrom, { x: prevX, y: prevY });
+  assert.strictEqual(state.snake.length, lenBefore, "No segment loss on wrong_boop");
+  assert.strictEqual(state.foods.length, 5, "All 5 tiles remain on board after relocation");
+  assert.strictEqual(state.expectedIndex, 0, "expectedIndex must not advance on wrong_boop");
+  assert.strictEqual(state.wrongBoops, 1);
+  assert.ok(
+    tile4.x !== prevX || tile4.y !== prevY,
+    `Relocated tile '4' must move away from (${prevX},${prevY})`
+  );
+  assert.ok(
+    tile4.x >= 0 &&
+      tile4.y >= 0 &&
+      tile4.x + Engine.FOOD_SIZE <= state.cols &&
+      tile4.y + Engine.FOOD_SIZE <= state.rows,
+    "Relocated tile must stay inside grid bounds"
+  );
+
+  const newCells = new Set(Engine.getFoodCells(tile4).map((c) => `${c.x},${c.y}`));
+  for (const seg of state.snake) {
+    assert.strictEqual(
+      newCells.has(`${seg.x},${seg.y}`),
+      false,
+      `Relocated tile must not overlap snake segment at (${seg.x},${seg.y})`
+    );
+  }
+  for (const other of state.foods) {
+    if (other.id === tile4.id) continue;
+    for (const c of Engine.getFoodCells(other)) {
+      assert.strictEqual(
+        newCells.has(`${c.x},${c.y}`),
+        false,
+        `Relocated tile must not overlap food '${other.label}' at (${c.x},${c.y})`
+      );
+    }
+  }
+
+  // 18b. Graceful no-crash fallback when grid has zero alternative free 2x2 slots
+  const fullState = Engine.createGameState({
+    cols: 6,
+    rows: 6,
+    mode: "numbers_1_5",
+    rng: makeSeededRng(7),
+  });
+  const blockedTile = fullState.foods[1];
+  const blockedPrevX = blockedTile.x;
+  const blockedPrevY = blockedTile.y;
+  const occupiedSnake = [];
+  for (let y = 0; y < fullState.rows; y += 1) {
+    for (let x = 0; x < fullState.cols; x += 1) {
+      occupiedSnake.push({ x, y });
+    }
+  }
+  fullState.snake = occupiedSnake;
+  const fallbackRes = Engine.relocateFoodTile(fullState, blockedTile, makeSeededRng(9));
+  assert.strictEqual(fallbackRes.relocated, false, "Should gracefully report relocated=false when no 2x2 slot is free");
+  assert.strictEqual(blockedTile.x, blockedPrevX);
+  assert.strictEqual(blockedTile.y, blockedPrevY);
+
+  // 18c. Rendered food tiles have uniform border (rect.snake-food-card + text.snake-food-label, zero snake-food-leaf)
+  const mockBoard = { innerHTML: "" };
+  const ctrl = SnakeApp.createController({
+    engineMod: Engine,
+    voiceMod: Voice,
+    crittersMod: Critters,
+    boardEl: mockBoard,
+    setIntervalFn: () => 1,
+    clearIntervalFn: () => {},
+    setTimeoutFn: () => 1,
+    clearTimeoutFn: () => {},
+  });
+  ctrl.mount(mockBoard, { snakeOptions: { mode: "numbers_1_5", avatarId: "green" } });
+  ctrl.startRound();
+  assert.ok(
+    mockBoard.innerHTML.includes('class="snake-food-card"'),
+    "Rendered board must include rect.snake-food-card"
+  );
+  assert.ok(
+    mockBoard.innerHTML.includes('class="snake-food-label"'),
+    "Rendered board must include text.snake-food-label"
+  );
+  assert.strictEqual(
+    mockBoard.innerHTML.includes("snake-food-leaf"),
+    false,
+    "Rendered food tiles must NOT include green top dot (snake-food-leaf)"
+  );
+  ctrl.unmount();
+
+  // 18d. Stylesheet removes unused .snake-food-leaf rule
+  const cssSrc = fs.readFileSync(
+    path.join(ROOT, "web-poc/games/sequence-snake/styles.css"),
+    "utf8"
+  );
+  assert.strictEqual(
+    cssSrc.includes(".snake-food-leaf"),
+    false,
+    "sequence-snake/styles.css must not define unused .snake-food-leaf rule"
+  );
+});
