@@ -11,6 +11,7 @@
   const DEFAULT_MODEL_URL = "./spike-voice/vendor/vosk/vosk-model-small-en-us-0.15.tar.gz";
   const DEFAULT_SCRIPT_URL = "./spike-voice/vendor/vosk/vosk.js";
   const DEFAULT_FRAME_SIZE = 4096;
+  const loadedWorkletModulesByCtx = typeof WeakMap === "function" ? new WeakMap() : null;
 
   function createVoiceController(options) {
     const opts = options || {};
@@ -51,6 +52,30 @@
     let stageAStart = 0;
     let vadThreshold = 0.02;
     let stageBSession = null;
+    let audioSessionActivated = false;
+
+    function getNavigatorObj() {
+      return opts.navigatorObj || (root && root.navigator) || null;
+    }
+
+    function setAudioSessionPlayAndRecord() {
+      try {
+        const nav = getNavigatorObj();
+        if (nav && nav.audioSession && typeof nav.audioSession === "object") {
+          nav.audioSession.type = "play-and-record";
+        }
+      } catch (_audioSessionErr) {}
+    }
+
+    function resetAudioSessionAfterStop() {
+      try {
+        const nav = getNavigatorObj();
+        if (nav && nav.audioSession && typeof nav.audioSession === "object") {
+          nav.audioSession.type = "playback";
+          nav.audioSession.type = "auto";
+        }
+      } catch (_audioSessionErr) {}
+    }
 
     function getUserMediaFn() {
       if (typeof opts.getUserMediaFn === "function") {
@@ -85,9 +110,19 @@
           autoGainControl: true,
         },
       };
-      const localStream = await gum(micConstraints);
-      mediaStream = localStream;
-      return localStream;
+      setAudioSessionPlayAndRecord();
+      audioSessionActivated = true;
+      try {
+        const localStream = await gum(micConstraints);
+        mediaStream = localStream;
+        return localStream;
+      } catch (err) {
+        if (audioSessionActivated) {
+          audioSessionActivated = false;
+          resetAudioSessionAfterStop();
+        }
+        throw err;
+      }
     }
 
     function getMediaStream() {
@@ -239,7 +274,17 @@
         WorkletCtor
       ) {
         try {
-          await audioCtx.audioWorklet.addModule(workletUrl);
+          let loadedUrls = loadedWorkletModulesByCtx ? loadedWorkletModulesByCtx.get(audioCtx) : null;
+          if (!loadedUrls || !loadedUrls.has(workletUrl)) {
+            await audioCtx.audioWorklet.addModule(workletUrl);
+            if (loadedWorkletModulesByCtx) {
+              if (!loadedUrls) {
+                loadedUrls = new Set();
+                loadedWorkletModulesByCtx.set(audioCtx, loadedUrls);
+              }
+              loadedUrls.add(workletUrl);
+            }
+          }
           const workletNode = new WorkletCtor(audioCtx, "apps4kids-pcm-capture", {
             processorOptions: { frameSize: captureFrameSize },
           });
@@ -347,6 +392,10 @@
           }
         } catch (_e) {}
         recognizer = null;
+      }
+      if (audioSessionActivated) {
+        audioSessionActivated = false;
+        resetAudioSessionAfterStop();
       }
     }
 

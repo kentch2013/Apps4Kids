@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#f0f9ff" />
   <!-- 'unsafe-eval' and blob: worker-src are required specifically by the local vosk-browser Emscripten bundle in this offline web PoC and will be removed when migrating to native iOS/WKWebView. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self' data: blob:; worker-src 'self' blob:;" />
   <title>Apps4Kids — Voice Learning Games PoC</title>
@@ -23,7 +27,7 @@
       <header class="setup-header">
         <div class="setup-brand">
           <h1>Apps4Kids</h1>
-          <span id="appVersionBadge" class="version-badge">v0.1.0 &middot; SW v45</span>
+          <span id="appVersionBadge" class="version-badge">v0.1.0 &middot; SW v46</span>
         </div>
         <span id="swStatus" class="status-pill">Loading...</span>
       </header>

@@ -37,6 +37,43 @@ function isAllowedPath(fullPath) {
   return ALLOWED_ROOTS.some((dir) => fullPath === dir || fullPath.startsWith(dir + path.sep));
 }
 
+function parseByteRange(rangeHeader, totalSize) {
+  if (typeof rangeHeader !== "string" || typeof totalSize !== "number" || totalSize <= 0) {
+    return { ok: false };
+  }
+  const trimmed = rangeHeader.trim();
+  if (!/^bytes=/i.test(trimmed)) {
+    return { ok: false };
+  }
+  const firstSpec = trimmed.slice(6).split(",")[0].trim();
+  const match = firstSpec.match(/^(\d*)-(\d*)$/);
+  if (!match) {
+    return { ok: false };
+  }
+  const startStr = match[1];
+  const endStr = match[2];
+  if (startStr === "" && endStr === "") {
+    return { ok: false };
+  }
+  let start;
+  let end;
+  if (startStr === "") {
+    const suffixLen = parseInt(endStr, 10);
+    if (!Number.isFinite(suffixLen) || suffixLen <= 0) {
+      return { ok: false };
+    }
+    start = Math.max(0, totalSize - suffixLen);
+    end = totalSize - 1;
+  } else {
+    start = parseInt(startStr, 10);
+    end = endStr === "" ? totalSize - 1 : Math.min(parseInt(endStr, 10), totalSize - 1);
+  }
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= totalSize || start > end) {
+    return { ok: false };
+  }
+  return { ok: true, start, end };
+}
+
 function parseServerArgs(argv, env) {
   const args = Array.isArray(argv) ? argv : [];
   const e = env || process.env;
@@ -125,11 +162,36 @@ function requestHandler(req, res) {
     const headers = {
       "Content-Type": MIME[ext] || "application/octet-stream",
       "Content-Length": stat.size,
+      "Accept-Ranges": "bytes",
       "Cross-Origin-Opener-Policy": "same-origin",
       "Cross-Origin-Embedder-Policy": "require-corp",
     };
     if (cleanUrl === "/web-poc/sw.js") {
       headers["Service-Worker-Allowed"] = "/";
+    }
+    const rangeHeader = req.headers && req.headers.range;
+    if (rangeHeader) {
+      const parsed = parseByteRange(rangeHeader, stat.size);
+      if (!parsed.ok) {
+        res.writeHead(416, {
+          "Content-Range": `bytes */${stat.size}`,
+          "Accept-Ranges": "bytes",
+          "Cross-Origin-Opener-Policy": "same-origin",
+          "Cross-Origin-Embedder-Policy": "require-corp",
+        });
+        res.end();
+        return;
+      }
+      const chunkSize = parsed.end - parsed.start + 1;
+      headers["Content-Range"] = `bytes ${parsed.start}-${parsed.end}/${stat.size}`;
+      headers["Content-Length"] = chunkSize;
+      res.writeHead(206, headers);
+      if (req.method === "HEAD") {
+        res.end();
+        return;
+      }
+      fs.createReadStream(fullPath, { start: parsed.start, end: parsed.end }).pipe(res);
+      return;
     }
     res.writeHead(200, headers);
     if (req.method === "HEAD") {
@@ -210,4 +272,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { server, isAllowedPath, parseServerArgs, createServerInstance, getLanAddresses, validateTlsCertFiles };
+module.exports = { server, isAllowedPath, parseByteRange, parseServerArgs, createServerInstance, getLanAddresses, validateTlsCertFiles };

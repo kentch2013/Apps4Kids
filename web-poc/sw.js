@@ -12,7 +12,7 @@ const PRECACHE_MANIFEST =
       : { PRECACHE_ASSETS: (typeof self !== "undefined" && self.APPS4KIDS_PRECACHE_ASSETS) || [] };
 
 const CACHE_PREFIX = "apps4kids-webpoc-";
-const CACHE_NAME = "apps4kids-webpoc-v45";
+const CACHE_NAME = "apps4kids-webpoc-v46";
 const MANIFEST_URL = "../assets/manifest.json";
 const PRECACHE_ASSETS = Array.isArray(PRECACHE_MANIFEST.PRECACHE_ASSETS)
   ? PRECACHE_MANIFEST.PRECACHE_ASSETS
@@ -195,8 +195,15 @@ if (typeof self !== "undefined" && typeof self.addEventListener === "function") 
             return createOfflineConfigLocalResponse();
           });
         }
-        return cache.match(event.request).then(function (cached) {
-          if (cached) return cached;
+        const rangeHeader =
+          event.request.headers && typeof event.request.headers.get === "function"
+            ? event.request.headers.get("range")
+            : null;
+        const cacheLookup = rangeHeader ? cache.match(event.request.url) : cache.match(event.request);
+        return cacheLookup.then(function (cached) {
+          if (cached) {
+            return rangeHeader ? createRangeResponse(cached, rangeHeader) : cached;
+          }
           return fetch(event.request)
             .then(function (networkRes) {
               if (networkRes && networkRes.status === 200) {
@@ -217,6 +224,78 @@ if (typeof self !== "undefined" && typeof self.addEventListener === "function") 
       })
     );
   });
+}
+
+function parseByteRange(rangeHeader, totalSize) {
+  if (typeof rangeHeader !== "string" || typeof totalSize !== "number" || totalSize <= 0) {
+    return { ok: false };
+  }
+  const trimmed = rangeHeader.trim();
+  if (!/^bytes=/i.test(trimmed)) {
+    return { ok: false };
+  }
+  const firstSpec = trimmed.slice(6).split(",")[0].trim();
+  const match = firstSpec.match(/^(\d*)-(\d*)$/);
+  if (!match) {
+    return { ok: false };
+  }
+  const startStr = match[1];
+  const endStr = match[2];
+  if (startStr === "" && endStr === "") {
+    return { ok: false };
+  }
+  let start;
+  let end;
+  if (startStr === "") {
+    const suffixLen = parseInt(endStr, 10);
+    if (!Number.isFinite(suffixLen) || suffixLen <= 0) {
+      return { ok: false };
+    }
+    start = Math.max(0, totalSize - suffixLen);
+    end = totalSize - 1;
+  } else {
+    start = parseInt(startStr, 10);
+    end = endStr === "" ? totalSize - 1 : Math.min(parseInt(endStr, 10), totalSize - 1);
+  }
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start >= totalSize || start > end) {
+    return { ok: false };
+  }
+  return { ok: true, start: start, end: end };
+}
+
+async function createRangeResponse(cachedResponse, rangeHeader, ResponseCtor) {
+  if (!cachedResponse || typeof rangeHeader !== "string" || !rangeHeader.trim()) {
+    return cachedResponse;
+  }
+  const Ctor = ResponseCtor || (typeof Response === "function" ? Response : null);
+  const buf = await cachedResponse.arrayBuffer();
+  const total = buf.byteLength;
+  const parsed = parseByteRange(rangeHeader, total);
+  if (!parsed.ok) {
+    const errHeaders = {
+      "Content-Range": "bytes */" + total,
+      "Accept-Ranges": "bytes",
+    };
+    if (Ctor) {
+      return new Ctor(null, { status: 416, statusText: "Range Not Satisfiable", headers: errHeaders });
+    }
+    return { status: 416, statusText: "Range Not Satisfiable", headers: errHeaders, body: null };
+  }
+  const sliced = buf.slice(parsed.start, parsed.end + 1);
+  const contentType =
+    cachedResponse.headers && typeof cachedResponse.headers.get === "function"
+      ? cachedResponse.headers.get("Content-Type") || "application/octet-stream"
+      : "application/octet-stream";
+  const headers = {
+    "Content-Type": contentType,
+    "Content-Range": "bytes " + parsed.start + "-" + parsed.end + "/" + total,
+    "Accept-Ranges": "bytes",
+    "Content-Length": String(sliced.byteLength),
+  };
+  if (Ctor) {
+    return new Ctor(sliced, { status: 206, statusText: "Partial Content", headers: headers });
+  }
+  return { status: 206, statusText: "Partial Content", headers: headers, body: sliced };
 }
 
 function isLocalConfigPath(pathname) {
@@ -244,6 +323,8 @@ if (typeof module === "object" && module.exports) {
     PRECACHE_ASSETS,
     OPTIONAL_VOSK_ASSETS,
     resolveNavigateFallbackUrl,
+    parseByteRange,
+    createRangeResponse,
     isLocalConfigPath,
     createOfflineConfigLocalResponse,
     extractManifestAssetUrls,

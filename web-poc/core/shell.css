@@ -8,12 +8,16 @@ html, body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: #f0f9ff;
   color: #0f172a;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
 }
 .app-shell {
   max-width: 480px;
   min-height: 100vh;
+  min-height: 100dvh;
   margin: 0 auto;
-  padding: 12px 14px;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));
   display: flex;
   flex-direction: column;
 }
@@ -301,6 +305,11 @@ html, body {
   flex: 1;
   display: flex;
   flex-direction: column;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
 }
 .game-hud {
   display: flex;
@@ -496,4 +505,46 @@ html, body {
   width: 52px;
   height: 52px;
   object-fit: contain;
+}
+button,
+summary,
+.toggle-btn,
+.chip,
+.game-card,
+.primary-btn,
+.ghost-btn,
+.exit-icon-btn,
+.sim-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .app-shell {
+    max-width: 640px;
+    padding-top: calc(6px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  }
+  .setup-header {
+    margin-bottom: 4px;
+  }
+  .game-hud {
+    margin-bottom: 6px;
+  }
+  .card {
+    padding: 8px 10px;
+    margin-bottom: 6px;
+  }
 }
