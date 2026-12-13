@@ -178,9 +178,6 @@
   stroke: #d97706;
   stroke-width: 3.5;
 }
-.snake-food-leaf {
-  fill: #4ade80;
-}
 .snake-food-label {
   fill: #0f172a;
   font-size: 28px;
