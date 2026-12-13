@@ -127,6 +127,29 @@ runTest("4. Scoped stylesheet ownership boundaries (shell vs. per-game selectors
   }
 });
 
+runTest("5. Cross-device mobile CSS & PWA meta polish (safe-area, dvh, touch-action, reduced-motion, landscape, iOS meta)", () => {
+  const shellCss = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell.css"), "utf8");
+  const bubbleCss = fs.readFileSync(path.join(WEB_POC_DIR, "games", "fact-bubble-shooter", "styles.css"), "utf8");
+  const html = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
+
+  assert.ok(shellCss.includes("safe-area-inset-top"), "core/shell.css must include env(safe-area-inset-top)");
+  assert.ok(shellCss.includes("safe-area-inset-left"), "core/shell.css must include env(safe-area-inset-left)");
+  assert.ok(shellCss.includes("safe-area-inset-right"), "core/shell.css must include env(safe-area-inset-right)");
+  assert.ok(shellCss.includes("100dvh"), "core/shell.css must include progressive min-height: 100dvh");
+  assert.ok(shellCss.includes("touch-action: manipulation"), "core/shell.css must include touch-action: manipulation");
+  assert.ok(shellCss.includes("-webkit-tap-highlight-color: transparent"), "core/shell.css must disable iOS tap highlight");
+  assert.ok(shellCss.includes("-webkit-touch-callout: none"), "core/shell.css must disable iOS long-press callout");
+  assert.ok(shellCss.includes("overscroll-behavior: none"), "core/shell.css must prevent pull-to-refresh overscroll");
+  assert.ok(shellCss.includes("prefers-reduced-motion: reduce"), "core/shell.css must include prefers-reduced-motion media query");
+  assert.ok(shellCss.includes("orientation: landscape"), "core/shell.css must include compact landscape media query");
+
+  assert.ok(bubbleCss.includes("58dvh"), "fact-bubble-shooter/styles.css must include progressive max-height: 58dvh");
+
+  assert.ok(html.includes('name="apple-mobile-web-app-capable"'), "index.html must include apple-mobile-web-app-capable meta tag");
+  assert.ok(html.includes('name="apple-mobile-web-app-status-bar-style"'), "index.html must include apple-mobile-web-app-status-bar-style meta tag");
+  assert.ok(html.includes('name="theme-color"'), "index.html must include theme-color meta tag");
+});
+
 if (!process.exitCode) {
-  console.log(`ALL STYLES SPLIT TESTS PASSED (${passed}/4)`);
+  console.log(`ALL STYLES SPLIT TESTS PASSED (${passed}/5)`);
 }

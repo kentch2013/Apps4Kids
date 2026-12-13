@@ -166,7 +166,7 @@
       stopPreviewGroove(d);
       return false;
     }
-    if (ctx.state === "suspended" && typeof ctx.resume === "function") {
+    if ((ctx.state === "suspended" || ctx.state === "interrupted") && typeof ctx.resume === "function") {
       try {
         const p = ctx.resume();
         if (p && typeof p.catch === "function") p.catch(function () {});
@@ -324,7 +324,7 @@
     }
 
     function resumeIfSuspended(ctx) {
-      if (ctx && ctx.state === "suspended" && typeof ctx.resume === "function") {
+      if (ctx && (ctx.state === "suspended" || ctx.state === "interrupted") && typeof ctx.resume === "function") {
         try {
           const p = ctx.resume();
           if (p && typeof p.catch === "function") {
@@ -687,8 +687,16 @@
         });
       }
       if (tapBtn) {
+        let lastPointerDownTs = -Infinity;
+        tapBtn.addEventListener("pointerdown", function (ev) {
+          if (ev && typeof ev.button === "number" && ev.button !== 0) return;
+          lastPointerDownTs = nowFn();
+          handleTapInput(lastPointerDownTs);
+        });
         tapBtn.addEventListener("click", function () {
-          handleTapInput(nowFn());
+          const ts = nowFn();
+          if (ts - lastPointerDownTs < 400) return;
+          handleTapInput(ts);
         });
       }
       if (inputToggle) {

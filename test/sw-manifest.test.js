@@ -125,6 +125,142 @@ runTest("4. web-poc/sw.js, offline-cache.js, core/version.js, and index.html con
   assert.ok(html.includes(`SW ${expectedTag}`), `index.html #appVersionBadge must reflect SW ${expectedTag}`);
 });
 
-if (!process.exitCode) {
-  console.log(`SW MANIFEST TESTS PASSED (${passed}/4)`);
+async function runAsyncTest(name, fn) {
+  try {
+    await fn();
+    passed++;
+    console.log(`PASS: ${name}`);
+  } catch (err) {
+    console.error(`FAIL: ${name}`);
+    console.error(err && err.stack ? err.stack : err);
+    process.exitCode = 1;
+  }
 }
+
+async function runRangeTests() {
+  const http = require("http");
+  const swMod = require(path.join(WEB_POC_DIR, "sw.js"));
+  const serveMod = require(path.join(ROOT, "scripts", "serve-web-poc.js"));
+
+  await runAsyncTest("5. web-poc/sw.js createRangeResponse() serves 206 Partial Content, 416 on invalid range, and 200 passthrough", async () => {
+    assert.strictEqual(typeof swMod.parseByteRange, "function", "sw.js must export parseByteRange");
+    assert.strictEqual(typeof swMod.createRangeResponse, "function", "sw.js must export createRangeResponse");
+
+    const sampleBytes = new Uint8Array(Array.from({ length: 24 }, (_, i) => i + 10));
+    function makeCachedRes() {
+      return {
+        status: 200,
+        headers: {
+          get(name) {
+            return String(name).toLowerCase() === "content-type" ? "audio/wav" : null;
+          },
+        },
+        async arrayBuffer() {
+          return sampleBytes.buffer.slice(0);
+        },
+      };
+    }
+
+    // 5a. No Range header -> returns original cached response untouched
+    const orig = makeCachedRes();
+    const passthrough = await swMod.createRangeResponse(orig, null);
+    assert.strictEqual(passthrough, orig, "No Range header must return original cached response");
+
+    // 5b. iOS Safari probe: bytes=0-1
+    const probeRes = await swMod.createRangeResponse(makeCachedRes(), "bytes=0-1");
+    assert.strictEqual(probeRes.status, 206, "bytes=0-1 must return 206 Partial Content");
+    const probeContentRange = typeof probeRes.headers.get === "function"
+      ? probeRes.headers.get("Content-Range")
+      : probeRes.headers["Content-Range"];
+    const probeAcceptRanges = typeof probeRes.headers.get === "function"
+      ? probeRes.headers.get("Accept-Ranges")
+      : probeRes.headers["Accept-Ranges"];
+    const probeContentLength = typeof probeRes.headers.get === "function"
+      ? probeRes.headers.get("Content-Length")
+      : probeRes.headers["Content-Length"];
+    assert.strictEqual(probeContentRange, "bytes 0-1/24");
+    assert.strictEqual(probeAcceptRanges, "bytes");
+    assert.strictEqual(String(probeContentLength), "2");
+    const probeBuf = typeof probeRes.arrayBuffer === "function"
+      ? new Uint8Array(await probeRes.arrayBuffer())
+      : new Uint8Array(probeRes.body);
+    assert.deepStrictEqual(Array.from(probeBuf), [10, 11]);
+
+    // 5c. Mid-file slice: bytes=10-19
+    const midRes = await swMod.createRangeResponse(makeCachedRes(), "bytes=10-19");
+    assert.strictEqual(midRes.status, 206);
+    const midContentRange = typeof midRes.headers.get === "function"
+      ? midRes.headers.get("Content-Range")
+      : midRes.headers["Content-Range"];
+    assert.strictEqual(midContentRange, "bytes 10-19/24");
+    const midBuf = typeof midRes.arrayBuffer === "function"
+      ? new Uint8Array(await midRes.arrayBuffer())
+      : new Uint8Array(midRes.body);
+    assert.deepStrictEqual(Array.from(midBuf), [20, 21, 22, 23, 24, 25, 26, 27, 28, 29]);
+
+    // 5d. Unsatisfiable range -> 416
+    const badRes = await swMod.createRangeResponse(makeCachedRes(), "bytes=100-200");
+    assert.strictEqual(badRes.status, 416, "Out-of-bounds Range must return 416");
+    const badContentRange = typeof badRes.headers.get === "function"
+      ? badRes.headers.get("Content-Range")
+      : badRes.headers["Content-Range"];
+    assert.strictEqual(badContentRange, "bytes */24");
+  });
+
+  await runAsyncTest("6. scripts/serve-web-poc.js serves Accept-Ranges, 206 Partial Content, and 416 for Range requests", async () => {
+    assert.strictEqual(typeof serveMod.parseByteRange, "function", "serve-web-poc.js must export parseByteRange");
+
+    const testServer = serveMod.createServerInstance({ httpsEnabled: false });
+    await new Promise((resolve) => testServer.listen(0, "127.0.0.1", resolve));
+    const port = testServer.address().port;
+
+    function reqRange(rangeHeader) {
+      return new Promise((resolve, reject) => {
+        const headers = rangeHeader ? { Range: rangeHeader } : {};
+        const req = http.request(
+          { hostname: "127.0.0.1", port, path: "/web-poc/core/version.js", method: "GET", headers },
+          (res) => {
+            const chunks = [];
+            res.on("data", (c) => chunks.push(c));
+            res.on("end", () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+          }
+        );
+        req.on("error", reject);
+        req.end();
+      });
+    }
+
+    try {
+      const full = await reqRange(null);
+      assert.strictEqual(full.status, 200);
+      assert.strictEqual(full.headers["accept-ranges"], "bytes");
+
+      const probe = await reqRange("bytes=0-1");
+      assert.strictEqual(probe.status, 206);
+      assert.strictEqual(probe.headers["accept-ranges"], "bytes");
+      assert.strictEqual(probe.headers["content-range"], `bytes 0-1/${full.body.length}`);
+      assert.strictEqual(probe.body.length, 2);
+      assert.deepStrictEqual(probe.body, full.body.subarray(0, 2));
+
+      const slice = await reqRange("bytes=10-19");
+      assert.strictEqual(slice.status, 206);
+      assert.strictEqual(slice.headers["content-range"], `bytes 10-19/${full.body.length}`);
+      assert.deepStrictEqual(slice.body, full.body.subarray(10, 20));
+
+      const oob = await reqRange("bytes=999999-1000000");
+      assert.strictEqual(oob.status, 416);
+      assert.strictEqual(oob.headers["content-range"], `bytes */${full.body.length}`);
+    } finally {
+      await new Promise((resolve) => testServer.close(resolve));
+    }
+  });
+
+  if (!process.exitCode) {
+    console.log(`SW MANIFEST TESTS PASSED (${passed}/6)`);
+  }
+}
+
+runRangeTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

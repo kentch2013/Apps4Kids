@@ -492,7 +492,159 @@ async function main() {
     assert.strictEqual(audioCloseCount, 1, "teardownSession() must still close audioEngine cleanly");
   });
 
-  console.log("ALL 6 SHELL REGISTRY TESTS PASSED.");
+  // 7. visibilitychange, pagehide, and guarded Screen Wake Lock lifecycle in host.js
+  await runTest("7. host.js wires visibilitychange, pagehide, and guarded navigator.wakeLock during gameplay", async () => {
+    const HostMod = require(path.join(WEB_POC_DIR, "core", "shell", "host.js"));
+    const RegistryMod = require(path.join(WEB_POC_DIR, "core", "shell", "registry.js"));
+    const reg = RegistryMod.createRegistry();
+    reg.register({
+      id: "wake-alpha",
+      name: "Wake Alpha",
+      boardId: "moleGrid",
+      createController() {
+        return {
+          createEngineForSession: () => ({ getGrammar: () => ["red"], getState: () => ({ bops: 0, roundTargetBops: 3 }) }),
+          startRound() {},
+          unmount() {},
+        };
+      },
+    });
+
+    const docListeners = {};
+    const winListeners = {};
+    const doc = {
+      visibilityState: "visible",
+      getElementById: () => null,
+      querySelectorAll: () => [],
+      createElement: () => ({ addEventListener() {}, setAttribute() {} }),
+      addEventListener(type, fn) {
+        docListeners[type] = fn;
+      },
+    };
+    const win = {
+      addEventListener(type, fn) {
+        winListeners[type] = fn;
+      },
+    };
+
+    let wakeRequestCount = 0;
+    let wakeReleaseCount = 0;
+    const mockNav = {
+      wakeLock: {
+        async request(type) {
+          assert.strictEqual(type, "screen");
+          wakeRequestCount += 1;
+          return {
+            released: false,
+            async release() {
+              this.released = true;
+              wakeReleaseCount += 1;
+            },
+            addEventListener() {},
+          };
+        },
+      },
+    };
+
+    let gatedVal = false;
+    let phaseVal = "idle";
+    let teardownCount = 0;
+    let suspendCount = 0;
+    let ensureCount = 0;
+    let stopPlaybackCount = 0;
+
+    const host = HostMod.createHost({
+      document: doc,
+      window: win,
+      navigator: mockNav,
+      registry: reg,
+      launcher: {
+        buildSessionConfig: (_m, cfg) => ({ gameId: cfg.gameId, domains: cfg.domains, tier: cfg.tier }),
+        getEligibleGames: (m) => m.games || [],
+      },
+      fetchFn: async (url) => {
+        if (url.includes("games.manifest.json")) {
+          return { json: async () => ({ domains: [], games: [{ id: "wake-alpha", name: "Wake Alpha", tagline: "Test" }] }) };
+        }
+        return { json: async () => ({}) };
+      },
+      audioEngineMod: {
+        createAudioEngine: () => ({
+          ensureContext: async () => {
+            ensureCount += 1;
+            return { state: "running" };
+          },
+          suspendContext: async () => {
+            suspendCount += 1;
+          },
+          getContext: () => ({ state: "running" }),
+          predecodeSfx: async () => {},
+          playSfx: () => {},
+          playAudioRel: async () => {},
+          playSequence: async () => true,
+          stopPlayback: () => {
+            stopPlaybackCount += 1;
+          },
+          close: () => {},
+        }),
+      },
+      voiceControllerMod: {
+        createVoiceController: () => ({
+          unlockMic: async () => null,
+          getMediaStream: () => null,
+          setMediaStream() {},
+          initRecognizer: async () => ({ mode: "dry-run" }),
+          getRecognizer: () => ({ mode: "dry-run" }),
+          setPhase(p) {
+            phaseVal = p;
+          },
+          getPhase: () => phaseVal,
+          setGated(g) {
+            gatedVal = Boolean(g);
+          },
+          isGated: () => gatedVal,
+          teardown() {
+            teardownCount += 1;
+            phaseVal = "idle";
+          },
+        }),
+      },
+    });
+
+    await host.init();
+    assert.strictEqual(typeof docListeners.visibilitychange, "function", "host.js must bind document visibilitychange");
+    assert.strictEqual(typeof winListeners.pagehide, "function", "host.js must bind window pagehide");
+
+    host.setSelectedGameId("wake-alpha");
+    await host.initializeSessionAndAudio({ skipCalibration: true });
+    await Promise.resolve();
+    assert.strictEqual(wakeRequestCount, 1, "beginGameplay() must request screen wakeLock");
+
+    // Background tab -> gates mic, stops playback, suspends audio
+    doc.visibilityState = "hidden";
+    docListeners.visibilitychange();
+    assert.strictEqual(gatedVal, true, "visibilitychange(hidden) must gate voice capture");
+    assert.strictEqual(stopPlaybackCount, 1, "visibilitychange(hidden) must stop active audio playback");
+    assert.strictEqual(suspendCount, 1, "visibilitychange(hidden) must suspend AudioContext");
+
+    // Foreground return -> restores mic gate, resumes AudioContext, re-acquires wakeLock if needed
+    doc.visibilityState = "visible";
+    const ensureBefore = ensureCount;
+    docListeners.visibilitychange();
+    await Promise.resolve();
+    assert.strictEqual(gatedVal, false, "visibilitychange(visible) must restore mic gate");
+    assert.strictEqual(ensureCount, ensureBefore + 1, "visibilitychange(visible) must resume AudioContext");
+
+    // Round win releases wakeLock
+    host.finishRoundWin(3, 3);
+    assert.strictEqual(wakeReleaseCount, 1, "finishRoundWin() must release screen wakeLock");
+
+    // pagehide triggers full teardownSession()
+    winListeners.pagehide();
+    assert.strictEqual(teardownCount, 1, "pagehide must invoke teardownSession()");
+  });
+
+  console.log("ALL 7 SHELL REGISTRY TESTS PASSED.");
 }
 
 main().catch((err) => {

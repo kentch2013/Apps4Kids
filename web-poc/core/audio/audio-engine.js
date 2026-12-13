@@ -47,6 +47,14 @@
       }
     }
 
+    function isContextResumable(ctx) {
+      return Boolean(
+        ctx &&
+        (ctx.state === "suspended" || ctx.state === "interrupted") &&
+        typeof ctx.resume === "function"
+      );
+    }
+
     async function ensureContext() {
       if (!audioCtx) {
         if (!AudioContextCtor) return null;
@@ -59,10 +67,22 @@
           masterGain.connect(audioCtx.destination);
         }
       }
-      if (audioCtx.state === "suspended" && typeof audioCtx.resume === "function") {
-        await audioCtx.resume();
+      if (isContextResumable(audioCtx)) {
+        try {
+          await audioCtx.resume();
+        } catch (_resumeErr) {
+          // Best-effort resume; iOS Safari may require a fresh user gesture after interruption
+        }
       }
       return audioCtx;
+    }
+
+    async function suspendContext() {
+      if (audioCtx && audioCtx.state === "running" && typeof audioCtx.suspend === "function") {
+        try {
+          await audioCtx.suspend();
+        } catch (_suspendErr) {}
+      }
     }
 
     function getContext() {
@@ -143,6 +163,14 @@
 
     function playSfx(key, assetsManifest) {
       if (audioCtx && sfxBuffers[key]) {
+        if (audioCtx.state !== "running" && typeof audioCtx.resume === "function") {
+          try {
+            const resumePromise = audioCtx.resume();
+            if (resumePromise && typeof resumePromise.catch === "function") {
+              resumePromise.catch(function () {});
+            }
+          } catch (_resumeErr) {}
+        }
         try {
           const src = audioCtx.createBufferSource();
           src.buffer = sfxBuffers[key];
@@ -222,6 +250,7 @@
 
     return {
       ensureContext: ensureContext,
+      suspendContext: suspendContext,
       getContext: getContext,
       getMasterGain: getMasterGain,
       setMasterVolume: setMasterVolume,

@@ -2135,6 +2135,112 @@ async function testIssue139CrossDeviceAudioHardeningAndHelp() {
   console.log("PASS: 18. Issue #139 voiceIsolation: false (+ fallback), guarded iOS audioSession, Settings-drawer Audio Help, and OEM AI NR docs");
 }
 
+async function testIssue140InterruptedResumeAndPointerDownTap() {
+  let resumeCalls = 0;
+  const fakeInterruptedCtx = {
+    state: "interrupted",
+    currentTime: 0,
+    destination: { kind: "dest" },
+    resume() {
+      resumeCalls += 1;
+      this.state = "running";
+      return Promise.resolve();
+    },
+    createGain() {
+      return { gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {}, disconnect() {} };
+    },
+    createOscillator() {
+      return { type: "sine", frequency: { setValueAtTime() {}, exponentialRampToValueAtTime() {} }, connect() {}, start() {}, stop() {} };
+    },
+    createBufferSource() {
+      return { buffer: null, connect() {}, start() {}, stop() {} };
+    },
+    close() {},
+  };
+
+  let mockNow = 1000;
+  const tapListeners = {};
+  const tapBtn = {
+    id: "rhythmTapBtn",
+    textContent: "",
+    hidden: false,
+    addEventListener(type, fn) {
+      tapListeners[type] = fn;
+    },
+    dispatch(type, ev) {
+      if (tapListeners[type]) tapListeners[type](ev || {});
+    },
+  };
+  const boardEl = {
+    innerHTML: "",
+    querySelector(sel) {
+      if (sel === "#rhythmTapBtn") return tapBtn;
+      return null;
+    },
+    querySelectorAll() {
+      return [];
+    },
+  };
+
+  const ctrl = RhythmApp.createController({
+    boardEl,
+    engineMod: RhythmEngine,
+    sequencerMod: RhythmSequencer,
+    micRhythmMod: {
+      createMicRhythmListener: () => ({
+        start: async () => ({ started: true }),
+        stop() {},
+        setSensitivity() {},
+        isActive: () => false,
+      }),
+    },
+    apiKeyStoreMod: {
+      getRhythmInputMode: () => "tap",
+      setRhythmInputMode: (m) => m,
+      getMicSensitivity: () => 0.6,
+      setMicSensitivity: (v) => v,
+      getRhythmTempoMode: () => "steady",
+      setRhythmTempoMode: (m) => m,
+      getRhythmGrooveId: () => "sunny_march",
+      setRhythmGrooveId: (g) => g,
+      getRhythmMicDeviceId: () => "",
+      setRhythmMicDeviceId: (id) => id,
+    },
+    getAudioContext: () => fakeInterruptedCtx,
+    getAudioDestination: () => fakeInterruptedCtx.destination,
+    nowFn: () => mockNow,
+    renderStars() {},
+    setMicIndicator() {},
+    playSfx() {},
+    onRoundWin() {},
+  });
+
+  ctrl.createEngineForSession([], { gameId: "rhythm-match", tier: 1 });
+  ctrl.startRound(mockNow);
+  assert.strictEqual(resumeCalls >= 1, true, "startRound() must resume WebKit 'interrupted' AudioContext");
+  assert.strictEqual(fakeInterruptedCtx.state, "running");
+
+  assert.strictEqual(typeof tapListeners.pointerdown, "function", "#rhythmTapBtn must bind pointerdown for zero-latency mobile taps");
+  // pointerdown on Beat 1 (t=1000ms) scores 1 hit
+  tapBtn.dispatch("pointerdown", { button: 0 });
+  assert.strictEqual(ctrl.getState().hits, 1, "pointerdown on #rhythmTapBtn must score a hit immediately");
+
+  // Synthetic click 50ms later must be ignored by duplicate-click guard
+  mockNow = 1050;
+  tapBtn.dispatch("click", {});
+  assert.strictEqual(ctrl.getState().hits, 1, "Synthetic click right after pointerdown must not double-trigger");
+
+  // Direct click >400ms later (e.g., keyboard activation on next Beat 1 at t=3400ms) still works
+  mockNow = 3400;
+  tapBtn.dispatch("click", {});
+  assert.strictEqual(ctrl.getState().hits, 2, "Direct click without preceding pointerdown must still score");
+
+  ctrl.unmount();
+
+  passed++;
+  console.log("PASS: 19. Issue #140 WebKit 'interrupted' AudioContext resume and #rhythmTapBtn pointerdown + duplicate-click guard");
+}
+
 testServeConfigLocal()
   .then(() => testMicRhythmConstraints())
   .then(() => testAcousticKitWiringInApp())
@@ -2144,6 +2250,7 @@ testServeConfigLocal()
   .then(() => testTapFirstPersistenceAndRescue())
   .then(() => testIssue135PendingGumAbortAndReloadRescue())
   .then(() => testIssue139CrossDeviceAudioHardeningAndHelp())
+  .then(() => testIssue140InterruptedResumeAndPointerDownTap())
   .then(() => {
     console.log(`ALL ${passed} RHYTHM MATCH TESTS PASSED.`);
   })

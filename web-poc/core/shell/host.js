@@ -15,6 +15,8 @@
   function createHost(options) {
     const opts = options || {};
     const doc = opts.document || (typeof document !== "undefined" ? document : null);
+    const win = opts.window || (typeof window !== "undefined" ? window : null);
+    const nav = opts.navigator || (typeof navigator !== "undefined" ? navigator : null);
     const VersionMod = opts.versionMod || (root && root.Apps4KidsVersion) || null;
     const AudioEngineMod = opts.audioEngineMod || (root && root.Apps4KidsAudioEngine) || null;
     const VoiceControllerMod =
@@ -31,7 +33,7 @@
     const fetchFn = opts.fetchFn || (typeof fetch === "function" ? fetch.bind(root) : null);
 
     const APP_VERSION = (VersionMod && VersionMod.APP_VERSION) || "0.1.0";
-    const SW_CACHE_NAME = (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v31";
+    const SW_CACHE_NAME = (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v46";
 
     function formatVersionBadge(appVersion, cacheName) {
       if (VersionMod && typeof VersionMod.formatVersionBadge === "function") {
@@ -107,6 +109,10 @@
     let tickTimer = null;
     let audioCtx = null;
     let sessionToken = 0;
+    let wakeLockSentinel = null;
+    let wakeLockWanted = false;
+    let pausedByVisibility = false;
+    let preHideGated = false;
 
     const audioEngine = AudioEngineMod ? AudioEngineMod.createAudioEngine() : null;
     const voiceController = VoiceControllerMod
@@ -171,6 +177,99 @@
 
     function playSfx(key) {
       return audioEngine ? audioEngine.playSfx(key, assetsManifest) : undefined;
+    }
+
+    async function requestWakeLock() {
+      if (!wakeLockWanted) return null;
+      if (doc && doc.visibilityState === "hidden") return null;
+      if (!nav || !nav.wakeLock || typeof nav.wakeLock.request !== "function") return null;
+      if (wakeLockSentinel && !wakeLockSentinel.released) return wakeLockSentinel;
+      try {
+        const sentinel = await nav.wakeLock.request("screen");
+        if (!wakeLockWanted) {
+          if (sentinel && typeof sentinel.release === "function") {
+            const p = sentinel.release();
+            if (p && typeof p.catch === "function") p.catch(function () {});
+          }
+          return null;
+        }
+        wakeLockSentinel = sentinel;
+        if (sentinel && typeof sentinel.addEventListener === "function") {
+          sentinel.addEventListener("release", function () {
+            if (wakeLockSentinel === sentinel) {
+              wakeLockSentinel = null;
+            }
+          });
+        }
+        return sentinel;
+      } catch (_wakeErr) {
+        return null;
+      }
+    }
+
+    function releaseWakeLock() {
+      wakeLockWanted = false;
+      if (wakeLockSentinel) {
+        const sentinel = wakeLockSentinel;
+        wakeLockSentinel = null;
+        try {
+          if (typeof sentinel.release === "function") {
+            const p = sentinel.release();
+            if (p && typeof p.catch === "function") p.catch(function () {});
+          }
+        } catch (_wakeErr) {}
+      }
+    }
+
+    function handleVisibilityChange() {
+      if (!doc) return;
+      if (doc.visibilityState === "hidden") {
+        const hasActiveSession = Boolean(
+          activePlugin || (voiceController && voiceController.getPhase() !== "idle")
+        );
+        if (hasActiveSession) {
+          pausedByVisibility = true;
+          if (voiceController) {
+            preHideGated = voiceController.isGated();
+            voiceController.setGated(true);
+          }
+          if (audioEngine) {
+            if (typeof audioEngine.stopPlayback === "function") {
+              audioEngine.stopPlayback();
+            }
+            if (typeof audioEngine.suspendContext === "function") {
+              const p = audioEngine.suspendContext();
+              if (p && typeof p.catch === "function") p.catch(function () {});
+            } else {
+              const ctx = typeof audioEngine.getContext === "function" ? audioEngine.getContext() : null;
+              if (ctx && ctx.state === "running" && typeof ctx.suspend === "function") {
+                try {
+                  const sp = ctx.suspend();
+                  if (sp && typeof sp.catch === "function") sp.catch(function () {});
+                } catch (_suspendErr) {}
+              }
+            }
+          }
+        }
+      } else if (doc.visibilityState === "visible") {
+        if (pausedByVisibility) {
+          pausedByVisibility = false;
+          if (voiceController && voiceController.getPhase() === "playing") {
+            voiceController.setGated(preHideGated);
+          }
+          if (audioEngine && typeof audioEngine.ensureContext === "function") {
+            const rp = audioEngine.ensureContext();
+            if (rp && typeof rp.catch === "function") rp.catch(function () {});
+          }
+        }
+        if (wakeLockWanted) {
+          requestWakeLock();
+        }
+      }
+    }
+
+    function handlePageHide() {
+      teardownSession();
     }
 
     function renderBoard() {
@@ -482,6 +581,8 @@
         voiceController.setPhase("playing");
         voiceController.setGated(false);
       }
+      wakeLockWanted = true;
+      requestWakeLock();
       hideAllGameBoards(activePlugin.id);
       showScreen("game");
       if (typeof activeController.startRound === "function") {
@@ -543,6 +644,7 @@
     }
 
     function finishRoundWin(customFilled, customTotal, customWinSfx, customSummary) {
+      releaseWakeLock();
       if (tickTimer) {
         clearInterval(tickTimer);
         tickTimer = null;
@@ -565,6 +667,8 @@
 
     function teardownSession() {
       sessionToken += 1;
+      pausedByVisibility = false;
+      releaseWakeLock();
       if (tickTimer) {
         clearInterval(tickTimer);
         tickTimer = null;
@@ -902,6 +1006,12 @@
             plugin.initSetupUI(doc);
           }
         });
+      }
+      if (doc && typeof doc.addEventListener === "function") {
+        doc.addEventListener("visibilitychange", handleVisibilityChange);
+      }
+      if (win && typeof win.addEventListener === "function") {
+        win.addEventListener("pagehide", handlePageHide);
       }
     }
 
