@@ -253,7 +253,72 @@ async function main() {
     assert.deepStrictEqual(playedUrls, ["../assets/audio/prompts/hint.wav"]);
   });
 
-  console.log("ALL 5 AUDIO ENGINE TESTS PASSED.");
+  // 6. WebKit "interrupted" AudioContext resume in ensureContext(), non-blocking resume in playSfx(), and suspendContext()
+  await runTest("6. ensureContext() and playSfx() resume WebKit 'interrupted' AudioContext and suspendContext() suspends cleanly", async () => {
+    const AudioEngineMod = require(path.join(WEB_POC_DIR, "core", "audio", "audio-engine.js"));
+    let resumeCount = 0;
+    let suspendCount = 0;
+    let startedCount = 0;
+
+    class MockInterruptedAudioContext {
+      constructor() {
+        this.state = "interrupted";
+        this.destination = { kind: "destination" };
+      }
+      createGain() {
+        return { gain: { value: 1 }, connect() {}, disconnect() {} };
+      }
+      async decodeAudioData() {
+        return { decoded: true };
+      }
+      createBufferSource() {
+        return {
+          buffer: null,
+          connect() {},
+          start() {
+            startedCount += 1;
+          },
+        };
+      }
+      async resume() {
+        resumeCount += 1;
+        this.state = "running";
+      }
+      async suspend() {
+        suspendCount += 1;
+        this.state = "suspended";
+      }
+      close() {}
+    }
+
+    const engine = AudioEngineMod.createAudioEngine({
+      AudioContextCtor: MockInterruptedAudioContext,
+      fetchFn: async () => ({ ok: true, arrayBuffer: async () => new Uint8Array([1, 2, 3, 4]).buffer }),
+    });
+
+    const ctx = await engine.ensureContext();
+    assert.strictEqual(resumeCount, 1, "ensureContext() must resume when audioCtx.state === 'interrupted'");
+    assert.strictEqual(ctx.state, "running");
+
+    const manifest = { sfx: { pop: { path: "assets/audio/sfx/pop.wav" } } };
+    await engine.predecodeSfx(manifest);
+
+    // Simulate iOS screen-lock interruption between plays
+    ctx.state = "interrupted";
+    const played = engine.playSfx("pop", manifest);
+    assert.strictEqual(played, true);
+    assert.strictEqual(resumeCount, 2, "playSfx() must attempt non-blocking resume when AudioContext is not running");
+    assert.strictEqual(startedCount, 1);
+
+    // suspendContext() must suspend a running context without throwing
+    assert.strictEqual(typeof engine.suspendContext, "function", "audioEngine must expose suspendContext()");
+    ctx.state = "running";
+    await engine.suspendContext();
+    assert.strictEqual(suspendCount, 1);
+    assert.strictEqual(ctx.state, "suspended");
+  });
+
+  console.log("ALL 6 AUDIO ENGINE TESTS PASSED.");
 }
 
 main().catch((err) => {

@@ -357,7 +357,78 @@ async function main() {
     assert.deepStrictEqual(fallbackFinals, [{ text: "red", isPartial: true, timestampMs: 4321 }]);
   });
 
-  console.log("ALL 6 VOICE CONTROLLER TESTS PASSED.");
+  // 7. iOS navigator.audioSession transitions + per-AudioContext audioWorklet.addModule() deduplication
+  await runTest("7. unlockMic/teardown toggle iOS navigator.audioSession safely and attachCapture() deduplicates audioWorklet.addModule()", async () => {
+    const sessionHistory = [];
+    const mockNav = {
+      audioSession: {
+        _type: "auto",
+        get type() {
+          return this._type;
+        },
+        set type(val) {
+          this._type = val;
+          sessionHistory.push(val);
+        },
+      },
+    };
+
+    class MockWorkletNode {
+      constructor(ctx, name, options) {
+        this.ctx = ctx;
+        this.name = name;
+        this.options = options;
+        this.port = { onmessage: null };
+      }
+      connect() {}
+      disconnect() {}
+    }
+
+    const mockStream = { getTracks: () => [{ stop() {} }] };
+    const voice = VoiceControllerMod.createVoiceController({
+      calMod: CalMod,
+      resamplerMod: ResamplerMod,
+      navigatorObj: mockNav,
+      AudioWorkletNodeCtor: MockWorkletNode,
+      getUserMediaFn: async () => mockStream,
+    });
+
+    await voice.unlockMic();
+    assert.deepStrictEqual(sessionHistory, ["play-and-record"], "unlockMic() must set navigator.audioSession.type = 'play-and-record'");
+
+    const ctx = createMockAudioContext({ sampleRate: 48000 });
+    await voice.attachCapture(ctx, mockStream, 2048);
+    await voice.attachCapture(ctx, mockStream, 4096);
+    assert.strictEqual(
+      ctx.addedModules.length,
+      1,
+      "audioWorklet.addModule() must be called only once per AudioContext"
+    );
+
+    voice.teardown();
+    assert.deepStrictEqual(
+      sessionHistory,
+      ["play-and-record", "playback", "auto"],
+      "teardown() must reset navigator.audioSession.type to 'playback' then 'auto'"
+    );
+
+    // Throw-safe when navigator.audioSession setter throws
+    const throwingNav = {
+      audioSession: {
+        set type(_val) {
+          throw new Error("Simulated audioSession read-only error");
+        },
+      },
+    };
+    const voiceSafe = VoiceControllerMod.createVoiceController({
+      navigatorObj: throwingNav,
+      getUserMediaFn: async () => mockStream,
+    });
+    await voiceSafe.unlockMic();
+    voiceSafe.teardown();
+  });
+
+  console.log("ALL 7 VOICE CONTROLLER TESTS PASSED.");
 }
 
 main().catch((err) => {
