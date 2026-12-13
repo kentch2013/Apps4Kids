@@ -197,6 +197,7 @@
 
     let active = false;
     let sessionToken = 0;
+    let audioSessionActivated = false;
     let rafId = null;
     let stream = null;
     let ownsStream = false;
@@ -206,6 +207,25 @@
     let analyserNode = null;
     let muteSinkNode = null;
     let freqData = null;
+
+    function setAudioSessionPlayAndRecord(navObj) {
+      try {
+        const nav = navObj || (root && root.navigator);
+        if (nav && nav.audioSession && typeof nav.audioSession === "object") {
+          nav.audioSession.type = "play-and-record";
+        }
+      } catch (_audioSessionErr) {}
+    }
+
+    function resetAudioSessionAfterStop(navObj) {
+      try {
+        const nav = navObj || (root && root.navigator);
+        if (nav && nav.audioSession && typeof nav.audioSession === "object") {
+          nav.audioSession.type = "playback";
+          nav.audioSession.type = "auto";
+        }
+      } catch (_audioSessionErr) {}
+    }
 
     function stopMediaStreamTracks(mediaStream) {
       if (!mediaStream) return;
@@ -318,28 +338,64 @@
             return { started: false, reason: "aborted" };
           }
 
+          setAudioSessionPlayAndRecord(nav);
+          audioSessionActivated = true;
+
+          const fallbackAudioConstraints = {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+          };
           const baseAudioConstraints = {
             echoCancellation: false,
             noiseSuppression: false,
             autoGainControl: false,
+            voiceIsolation: false,
           };
           const audioConstraints = resolvedDeviceId
             ? Object.assign({}, baseAudioConstraints, { deviceId: { ideal: resolvedDeviceId } })
             : baseAudioConstraints;
 
+          async function acquireWithConstraintFallback(primaryAudio) {
+            try {
+              return await nav.mediaDevices.getUserMedia({ audio: primaryAudio });
+            } catch (gumErr) {
+              if (myToken !== sessionToken) {
+                throw gumErr;
+              }
+              const errName = gumErr && gumErr.name ? String(gumErr.name) : "";
+              if (resolvedDeviceId && (errName === "OverconstrainedError" || errName === "NotFoundError")) {
+                resolvedDeviceId = "";
+                try {
+                  return await nav.mediaDevices.getUserMedia({ audio: baseAudioConstraints });
+                } catch (baseErr) {
+                  if (myToken !== sessionToken) {
+                    throw baseErr;
+                  }
+                  const baseErrName = baseErr && baseErr.name ? String(baseErr.name) : "";
+                  if (baseErrName === "OverconstrainedError" || baseErrName === "TypeError") {
+                    return await nav.mediaDevices.getUserMedia({ audio: fallbackAudioConstraints });
+                  }
+                  throw baseErr;
+                }
+              }
+              if (errName === "OverconstrainedError" || errName === "TypeError") {
+                const retryConstraints = resolvedDeviceId
+                  ? Object.assign({}, fallbackAudioConstraints, { deviceId: { ideal: resolvedDeviceId } })
+                  : fallbackAudioConstraints;
+                return await nav.mediaDevices.getUserMedia({ audio: retryConstraints });
+              }
+              throw gumErr;
+            }
+          }
+
           try {
-            acquiredStream = await nav.mediaDevices.getUserMedia({ audio: audioConstraints });
+            acquiredStream = await acquireWithConstraintFallback(audioConstraints);
           } catch (gumErr) {
             if (myToken !== sessionToken) {
               return { started: false, reason: "aborted" };
             }
-            const errName = gumErr && gumErr.name ? String(gumErr.name) : "";
-            if (resolvedDeviceId && (errName === "OverconstrainedError" || errName === "NotFoundError")) {
-              resolvedDeviceId = "";
-              acquiredStream = await nav.mediaDevices.getUserMedia({ audio: baseAudioConstraints });
-            } else {
-              throw gumErr;
-            }
+            throw gumErr;
           }
           acquiredOwned = true;
 
@@ -503,6 +559,10 @@
         ownsAudioCtx = false;
       }
       freqData = null;
+      if (audioSessionActivated) {
+        audioSessionActivated = false;
+        resetAudioSessionAfterStop(root && root.navigator);
+      }
     }
 
     function setSensitivity(val) {

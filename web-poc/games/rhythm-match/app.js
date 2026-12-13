@@ -271,6 +271,7 @@
     let feedbackText = "Clap!";
     let feedbackTone = "neutral";
     let settingsOpen = false;
+    let audioHelpOpen = false;
     let winNotified = false;
     let localAudioCtx = null;
     let bannerText = "";
@@ -463,6 +464,7 @@
         (beatOneNow ? " is-hop" : "");
       const clapCueClasses = "rhythm-clap-cue" + (beatOneNow ? " is-active is-clap-cue" : "");
       const drawerHiddenAttr = settingsOpen ? "" : " hidden";
+      const audioHelpHiddenAttr = audioHelpOpen ? "" : " hidden";
       const bannerHiddenAttr = bannerText ? "" : " hidden";
       const rescueHiddenAttr = activeInputMode === "mic" ? "" : " hidden";
       const isMicMode = activeInputMode === "mic";
@@ -513,6 +515,17 @@
             '<div class="rhythm-drawer-row">' +
               '<label class="rhythm-drawer-label" for="rhythmDrawerSensitivity">Mic Sensitivity: <span id="rhythmDrawerSensVal">' + sensPct + "%</span></label>" +
               '<input id="rhythmDrawerSensitivity" type="range" class="rhythm-range-input" min="0.2" max="1.0" step="0.05" value="' + sens + '" />' +
+            "</div>" +
+            '<div class="rhythm-drawer-row">' +
+              '<span class="rhythm-drawer-label">Audio Help</span>' +
+              '<button type="button" id="rhythmDrawerAudioHelpToggle" class="chip rhythm-audio-help-toggle' + (audioHelpOpen ? " selected" : "") + '" aria-expanded="' + (audioHelpOpen ? "true" : "false") + '" aria-controls="rhythmDrawerAudioHelpPanel">No music or claps missed?</button>' +
+              '<div id="rhythmDrawerAudioHelpPanel" class="rhythm-audio-help-panel"' + audioHelpHiddenAttr + ">" +
+                '<ul class="rhythm-audio-help-list">' +
+                  "<li><strong>Windows laptops (Acer / ASUS / Realtek):</strong> Turn off <strong>Speaker &amp; Mic AI Noise Reduction</strong> (e.g., Acer Purified Voice Console or Realtek Audio Console), or switch from headset to speakers.</li>" +
+                  "<li><strong>iPhone / iPad / Mac:</strong> Open Control Center while playing (orange mic icon) and set <strong>Mic Mode &rarr; Standard</strong> (not <em>Voice Isolation</em>); disconnect Bluetooth headsets if music sounds muffled.</li>" +
+                  "<li><strong>Instant backup:</strong> Switch to <strong>Tap / Spacebar</strong> mode above (or use the 1-tap Audio Rescue button) for immediate full-volume music without changing device settings.</li>" +
+                "</ul>" +
+              "</div>" +
             "</div>" +
           "</div>" +
           '<div class="rhythm-visual-stage">' +
@@ -641,6 +654,8 @@
       const inputToggle = boardEl.querySelector("#rhythmDrawerInputToggle");
       const rescueBtn = boardEl.querySelector("#rhythmAudioRescueBtn");
       const tapBtn = boardEl.querySelector("#rhythmTapBtn");
+      const audioHelpToggle = boardEl.querySelector("#rhythmDrawerAudioHelpToggle");
+      const audioHelpPanel = boardEl.querySelector("#rhythmDrawerAudioHelpPanel");
 
       if (settingsBtn && drawer) {
         settingsBtn.addEventListener("click", function () {
@@ -649,6 +664,25 @@
           settingsBtn.setAttribute("aria-expanded", settingsOpen ? "true" : "false");
           if (settingsOpen) {
             refreshMicDevices();
+          } else {
+            audioHelpOpen = false;
+            if (audioHelpPanel) audioHelpPanel.hidden = true;
+            if (audioHelpToggle) {
+              audioHelpToggle.setAttribute("aria-expanded", "false");
+              if (audioHelpToggle.classList && typeof audioHelpToggle.classList.toggle === "function") {
+                audioHelpToggle.classList.toggle("selected", false);
+              }
+            }
+          }
+        });
+      }
+      if (audioHelpToggle && audioHelpPanel) {
+        audioHelpToggle.addEventListener("click", function () {
+          audioHelpOpen = !audioHelpOpen;
+          audioHelpPanel.hidden = !audioHelpOpen;
+          audioHelpToggle.setAttribute("aria-expanded", audioHelpOpen ? "true" : "false");
+          if (audioHelpToggle.classList && typeof audioHelpToggle.classList.toggle === "function") {
+            audioHelpToggle.classList.toggle("selected", audioHelpOpen);
           }
         });
       }
@@ -953,6 +987,7 @@
       isBeatOneActive = true;
       activeBeatInBar = 1;
       settingsOpen = false;
+      audioHelpOpen = false;
       lastTapMs = -Infinity;
       roundStartMs = Number.isFinite(startTimeMs) ? startTimeMs : nowFn();
       feedbackText = getDefaultPromptText();
@@ -1078,6 +1113,7 @@
       activeBeatInBar = 1;
       lastTapMs = -Infinity;
       settingsOpen = false;
+      audioHelpOpen = false;
       feedbackText = getDefaultPromptText();
       feedbackTone = "neutral";
       bannerText = "";

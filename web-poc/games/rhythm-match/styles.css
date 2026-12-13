@@ -4,7 +4,8 @@
 .rhythm-settings-drawer[hidden],
 .rhythm-status-banner[hidden],
 .rhythm-retry-btn[hidden],
-.rhythm-rescue-btn[hidden] {
+.rhythm-rescue-btn[hidden],
+.rhythm-audio-help-panel[hidden] {
   display: none;
 }
 .rhythm-status-banner {
@@ -374,7 +375,26 @@
   cursor: pointer;
 }
 .rhythm-input-toggle,
-.rhythm-metronome-toggle {
+.rhythm-metronome-toggle,
+.rhythm-audio-help-toggle {
   min-height: 44px;
   min-width: 44px;
+}
+.rhythm-audio-help-panel {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+.rhythm-audio-help-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }

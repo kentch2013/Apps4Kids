@@ -1918,6 +1918,223 @@ async function testIssue135PendingGumAbortAndReloadRescue() {
   console.log("PASS: 17. Issue #135 pending getUserMedia() abort guard, one-shot relaunch flag, reloadPage rescue, and host auto-relaunch");
 }
 
+// 18. Issue #139: voiceIsolation: false (+ fallback), guarded iOS navigator.audioSession, Settings-drawer Audio Help, and OEM AI NR docs
+async function testIssue139CrossDeviceAudioHardeningAndHelp() {
+  const prevNavDesc = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const prevAC = globalThis.AudioContext;
+
+  const fakeStream = { getTracks() { return [{ stop() {} }]; } };
+  const fakeCtx = {
+    state: "running",
+    sampleRate: 48000,
+    destination: { id: "dest" },
+    createMediaStreamSource() { return { connect() {}, disconnect() {} }; },
+    createAnalyser() { return { fftSize: 512, frequencyBinCount: 256, smoothingTimeConstant: 0.2, connect() {}, disconnect() {}, getByteFrequencyData() {} }; },
+    createGain() { return { gain: { value: 1 }, connect() {}, disconnect() {} }; },
+    close() {},
+  };
+
+  try {
+    // 18a. MicRhythm.start() requests voiceIsolation: false alongside EC/NS/AGC: false and toggles navigator.audioSession cleanly
+    const capturedConstraints = [];
+    const sessionTransitions = [];
+    let currentSessionType = "auto";
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: {
+        audioSession: {
+          get type() { return currentSessionType; },
+          set type(val) {
+            currentSessionType = val;
+            sessionTransitions.push(val);
+          },
+        },
+        mediaDevices: {
+          async getUserMedia(constraints) {
+            capturedConstraints.push(constraints);
+            return fakeStream;
+          },
+        },
+      },
+    });
+    globalThis.AudioContext = function () { return fakeCtx; };
+
+    const listener1 = MicRhythm.createMicRhythmListener({ sensitivity: 0.6 });
+    const res1 = await listener1.start();
+    assert.strictEqual(res1.started, true, "MicRhythm.start() must succeed with voiceIsolation: false and audioSession");
+    assert.strictEqual(capturedConstraints.length, 1);
+    assert.strictEqual(capturedConstraints[0].audio.echoCancellation, false);
+    assert.strictEqual(capturedConstraints[0].audio.noiseSuppression, false);
+    assert.strictEqual(capturedConstraints[0].audio.autoGainControl, false);
+    assert.strictEqual(capturedConstraints[0].audio.voiceIsolation, false, "MicRhythm must request voiceIsolation: false");
+    assert.deepStrictEqual(sessionTransitions, ["play-and-record"], "MicRhythm.start() must set navigator.audioSession.type = 'play-and-record'");
+
+    listener1.stop();
+    assert.deepStrictEqual(
+      sessionTransitions,
+      ["play-and-record", "playback", "auto"],
+      "MicRhythm.stop() must transition navigator.audioSession.type through 'playback' -> 'auto'"
+    );
+
+    // 18b. Graceful fallback when browser rejects voiceIsolation with OverconstrainedError AND throw-safe audioSession setter
+    const fallbackCalls = [];
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: {
+        audioSession: {
+          get type() { return "auto"; },
+          set type(_val) { throw new Error("read-only audioSession mock"); },
+        },
+        mediaDevices: {
+          async getUserMedia(constraints) {
+            fallbackCalls.push(constraints);
+            if (constraints && constraints.audio && Object.prototype.hasOwnProperty.call(constraints.audio, "voiceIsolation")) {
+              const err = new Error("Unsupported constraint voiceIsolation");
+              err.name = "OverconstrainedError";
+              throw err;
+            }
+            return fakeStream;
+          },
+        },
+      },
+    });
+
+    const listener2 = MicRhythm.createMicRhythmListener({ sensitivity: 0.6 });
+    const res2 = await listener2.start();
+    assert.strictEqual(res2.started, true, "MicRhythm.start() must fall back cleanly when voiceIsolation throws OverconstrainedError");
+    assert.strictEqual(fallbackCalls.length, 2, "Must retry once without voiceIsolation");
+    assert.strictEqual(fallbackCalls[1].audio.echoCancellation, false);
+    assert.strictEqual(fallbackCalls[1].audio.noiseSuppression, false);
+    assert.strictEqual(fallbackCalls[1].audio.autoGainControl, false);
+    assert.strictEqual(Object.prototype.hasOwnProperty.call(fallbackCalls[1].audio, "voiceIsolation"), false, "Fallback constraints must omit voiceIsolation");
+    listener2.stop();
+  } finally {
+    if (prevNavDesc) {
+      Object.defineProperty(globalThis, "navigator", prevNavDesc);
+    } else {
+      delete globalThis.navigator;
+    }
+    globalThis.AudioContext = prevAC;
+  }
+
+  // 18c. Settings-drawer Audio Help disclosure renders collapsed by default, toggles cleanly, and has zero inline styles
+  function makeHelpMockEl(initialAttrs) {
+    const attrs = Object.assign({}, initialAttrs || {});
+    const classes = new Set();
+    const listeners = {};
+    return {
+      hidden: Boolean(attrs.hidden),
+      textContent: "",
+      classList: {
+        add(c) { classes.add(c); },
+        remove(c) { classes.delete(c); },
+        toggle(c, force) {
+          if (typeof force === "boolean") {
+            if (force) classes.add(c); else classes.delete(c);
+            return force;
+          }
+          if (classes.has(c)) { classes.delete(c); return false; }
+          classes.add(c);
+          return true;
+        },
+        contains(c) { return classes.has(c); },
+      },
+      setAttribute(k, v) { attrs[k] = String(v); },
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+      addEventListener(ev, fn) { listeners[ev] = fn; },
+      click() { if (listeners.click) listeners.click(); },
+    };
+  }
+
+  const settingsBtn = makeHelpMockEl({ "aria-expanded": "false" });
+  const drawerEl = makeHelpMockEl({ hidden: true });
+  const audioHelpToggle = makeHelpMockEl({ "aria-expanded": "false" });
+  const audioHelpPanel = makeHelpMockEl({ hidden: true });
+
+  const boardEl = {
+    innerHTML: "",
+    querySelector(sel) {
+      if (sel === "#rhythmSettingsBtn") return settingsBtn;
+      if (sel === "#rhythmSettingsDrawer") return drawerEl;
+      if (sel === "#rhythmDrawerAudioHelpToggle") return audioHelpToggle;
+      if (sel === "#rhythmDrawerAudioHelpPanel") return audioHelpPanel;
+      return null;
+    },
+    querySelectorAll() { return []; },
+  };
+
+  const mockSeqMod = {
+    listGrooves: RhythmSequencer.listGrooves,
+    getGroove: RhythmSequencer.getGroove,
+    getTempoTierForBpm: RhythmSequencer.getTempoTierForBpm,
+    createSequencer() {
+      return {
+        start() {},
+        stop() {},
+        setBpm() {},
+        setGroove() {},
+        setMetronomeEnabled() {},
+        setSampleBank() {},
+        getCurrentBeatInfo() { return { beatInBar: 1, beatIndex: 0 }; },
+      };
+    },
+  };
+
+  const ctrl = RhythmApp.createController({
+    engineMod: RhythmEngine,
+    sequencerMod: mockSeqMod,
+    apiKeyStoreMod: ApiKeyStore,
+    micRhythmMod: null,
+    crittersMod: Critters,
+    boardEl,
+    getAudioContext: () => fakeCtx,
+    getAudioDestination: () => fakeCtx.destination,
+    requestAnimationFrameFn: () => 1,
+    cancelAnimationFrameFn: () => {},
+    setTimeoutFn: () => 1,
+    clearTimeoutFn: () => {},
+  });
+
+  ctrl.createEngineForSession([], { tier: 1, rhythmOptions: { bpm: 90, durationSec: 60, inputMode: "tap" } });
+  ctrl.startRound(1000);
+
+  assert.ok(boardEl.innerHTML.includes('id="rhythmDrawerAudioHelpToggle"'), "Settings drawer must render #rhythmDrawerAudioHelpToggle");
+  assert.ok(boardEl.innerHTML.includes('id="rhythmDrawerAudioHelpPanel"'), "Settings drawer must render #rhythmDrawerAudioHelpPanel");
+  assert.ok(boardEl.innerHTML.includes("No music or claps missed?"), "Audio Help toggle must display parent-friendly prompt");
+  assert.ok(boardEl.innerHTML.includes("Acer Purified Voice Console"), "Audio Help panel must mention Acer Purified Voice Console");
+  assert.ok(boardEl.innerHTML.includes("Mic Mode"), "Audio Help panel must mention iOS/macOS Control Center Mic Mode");
+  assert.ok(boardEl.innerHTML.includes("Tap / Spacebar"), "Audio Help panel must mention Tap / Spacebar backup");
+  assert.strictEqual(boardEl.innerHTML.includes("style="), false, "Rhythm Match board HTML must contain zero inline style= attributes");
+  assert.strictEqual(audioHelpPanel.hidden, true, "Audio Help panel must start collapsed/hidden");
+  assert.strictEqual(audioHelpToggle.getAttribute("aria-expanded"), "false");
+
+  // Open drawer, expand Audio Help, collapse Audio Help, and verify closing drawer resets Audio Help
+  settingsBtn.click();
+  assert.strictEqual(drawerEl.hidden, false);
+  audioHelpToggle.click();
+  assert.strictEqual(audioHelpPanel.hidden, false, "Clicking #rhythmDrawerAudioHelpToggle must expand Audio Help panel");
+  assert.strictEqual(audioHelpToggle.getAttribute("aria-expanded"), "true");
+  settingsBtn.click();
+  assert.strictEqual(drawerEl.hidden, true, "Closing settings drawer must hide drawer");
+  assert.strictEqual(audioHelpPanel.hidden, true, "Closing settings drawer must collapse Audio Help panel");
+  assert.strictEqual(audioHelpToggle.getAttribute("aria-expanded"), "false");
+  ctrl.unmount();
+
+  // 18d. Verify docs/RHYTHM_AUDIO_SETUP.md promotes OEM AI Noise Reduction ahead of mmsys.cpl and documents iOS Mic Mode + .measurement
+  const setupDocPath = path.join(__dirname, "..", "docs", "RHYTHM_AUDIO_SETUP.md");
+  const setupDocText = fs.readFileSync(setupDocPath, "utf8");
+  const idxOemAi = setupDocText.indexOf("Acer Purified Voice Console");
+  const idxMmsys = setupDocText.indexOf("mmsys.cpl");
+  assert.ok(idxOemAi >= 0 && idxMmsys > idxOemAi, "docs/RHYTHM_AUDIO_SETUP.md must promote Acer Purified Voice Console ahead of mmsys.cpl");
+  assert.ok(setupDocText.includes("Speaker AI Noise Reduction"), "docs/RHYTHM_AUDIO_SETUP.md must document Speaker AI Noise Reduction");
+  assert.ok(setupDocText.includes("Mic Mode"), "docs/RHYTHM_AUDIO_SETUP.md must document iPhone/iPad/macOS Control Center Mic Mode");
+  assert.ok(setupDocText.includes("navigator.audioSession"), "docs/RHYTHM_AUDIO_SETUP.md must document navigator.audioSession behavior");
+  assert.ok(setupDocText.includes(".measurement"), "docs/RHYTHM_AUDIO_SETUP.md must document .measurement in native iOS AVAudioSession contract");
+
+  passed++;
+  console.log("PASS: 18. Issue #139 voiceIsolation: false (+ fallback), guarded iOS audioSession, Settings-drawer Audio Help, and OEM AI NR docs");
+}
+
 testServeConfigLocal()
   .then(() => testMicRhythmConstraints())
   .then(() => testAcousticKitWiringInApp())
@@ -1926,6 +2143,7 @@ testServeConfigLocal()
   .then(() => testIssue130MetronomeDrawerToggle())
   .then(() => testTapFirstPersistenceAndRescue())
   .then(() => testIssue135PendingGumAbortAndReloadRescue())
+  .then(() => testIssue139CrossDeviceAudioHardeningAndHelp())
   .then(() => {
     console.log(`ALL ${passed} RHYTHM MATCH TESTS PASSED.`);
   })
