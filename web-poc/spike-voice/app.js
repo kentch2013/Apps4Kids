@@ -275,14 +275,19 @@
       metrics.sampleRateHz = audioCtx.sampleRate;
       log(`AudioContext unlocked at ${audioCtx.sampleRate} Hz.`);
 
-      mediaStream = await navigator.mediaDevices.getUserMedia({
-        audio: {
-          channelCount: 1,
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      });
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            channelCount: 1,
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
+      } catch (micErr) {
+        log("Microphone unavailable (" + micErr.message + "); continuing in dry-run mode.");
+        mediaStream = null;
+      }
 
       recognizer = await VoskAdapter.createOfflineRecognizer({
         grammar: Matcher.getVoskGrammarList(),
@@ -295,18 +300,24 @@
       els.loadTimeVal.textContent = `${metrics.coldStartLoadMs} ms`;
       els.modelSizeVal.textContent = `${metrics.modelSizeMb} MB (${metrics.engineMode})`;
 
-      if (recognizer.mode === "dry-run") {
+      if (recognizer.mode === "dry-run" || !mediaStream) {
         els.dryRunBar.hidden = false;
       }
 
-      const source = audioCtx.createMediaStreamSource(mediaStream);
-      phase = "stageA";
-      stageAFrames = [];
-      stageAStart = performance.now();
-      setStatus("Stage A: Measuring Room Noise (2s)");
-      els.stagePrompt.textContent = "Stay quiet for 2 seconds while measuring room noise...";
+      if (mediaStream) {
+        const source = audioCtx.createMediaStreamSource(mediaStream);
+        phase = "stageA";
+        stageAFrames = [];
+        stageAStart = performance.now();
+        setStatus("Stage A: Measuring Room Noise (2s)");
+        els.stagePrompt.textContent = "Stay quiet for 2 seconds while measuring room noise...";
 
-      await attachAudioCapture(source);
+        await attachAudioCapture(source);
+      } else {
+        phase = "listening";
+        setStatus("Dry-Run Mode (No Microphone)");
+        els.stagePrompt.textContent = "Use the dry-run word buttons below to simulate speech.";
+      }
     } catch (err) {
       log("Error starting session: " + err.message);
       stopSession("Error: " + err.message);
