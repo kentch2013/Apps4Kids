@@ -329,10 +329,12 @@ async function testShellSetupCalibAndWinButtons() {
 
   const ids = [
     "screenSetup", "screenCalib", "screenGame", "screenWin",
-    "swStatus", "appVersionBadge", "flowSkillBtn", "flowGameBtn",
-    "setupStepsContainer", "setupDomainsHeading", "setupTierHeading", "setupGamesHeading",
+    "swStatus", "appVersionBadge", "setupFlowToggle", "flowSkillBtn", "flowGameBtn",
+    "setupStep2Header", "setupBackBtn", "setupSelectedGameTitle",
+    "setupStepsContainer", "setupDomainsCard", "setupTierCard", "setupGamesCard",
+    "setupDomainsHeading", "setupTierHeading", "setupGamesHeading",
     "domainList", "soonDomainsDetails", "soonDomainList", "tierList", "gameList",
-    "setupError", "startSetupBtn", "micCheckBtn",
+    "setupError", "setupActions", "startSetupBtn", "micCheckBtn",
     "calibPrompt", "calibError", "calibMeter", "calibStartBtn", "calibSkipBtn", "calibBackBtn", "calibDryRunBar",
     "starBar", "micIndicator", "parentExitBtn", "gameDryRunBar",
     "moleGrid", "trailBoard", "memoryBoard", "bubbleBoard", "snakeBoard", "rhythmBoard",
@@ -490,14 +492,32 @@ async function testShellSetupCalibAndWinButtons() {
   const tierChipsAfter = doc.getElementById("tierList").querySelectorAll("button.chip");
   assert.strictEqual(tierChipsAfter[1].classList.contains("selected"), true, "#tierList button.chip click must select tier");
 
-  // Game cards
+  // Initial load starts on Step 1
+  const screenSetup = doc.getElementById("screenSetup");
+  assert.strictEqual(screenSetup.getAttribute("data-setup-step"), "1", "Setup must start on Step 1");
+  assert.strictEqual(doc.getElementById("setupStep2Header").hidden, true, "#setupStep2Header must be hidden on Step 1");
+  assert.strictEqual(doc.getElementById("setupActions").hidden, true, "#setupActions must be hidden on Step 1");
+  assert.strictEqual(doc.getElementById("setupTierCard").hidden, true, "#setupTierCard must be hidden on Step 1");
+
+  // Game cards auto-advance to Step 2
   const gameCards = doc.getElementById("gameList").querySelectorAll("button.game-card");
   assert.ok(gameCards.length >= 2, "Expected >=2 game cards");
   gameCards[1].click();
   const gameCardsAfter = doc.getElementById("gameList").querySelectorAll("button.game-card");
   assert.strictEqual(gameCardsAfter[1].classList.contains("selected"), true, "#gameList button.game-card click must select game");
+  assert.strictEqual(screenSetup.getAttribute("data-setup-step"), "2", "Clicking .game-card must auto-advance to Step 2");
+  assert.strictEqual(doc.getElementById("setupStep2Header").hidden, false, "#setupStep2Header must be visible on Step 2");
+  assert.strictEqual(doc.getElementById("setupActions").hidden, false, "#setupActions must be visible on Step 2");
+  assert.strictEqual(doc.getElementById("setupTierCard").hidden, false, "#setupTierCard must be visible on Step 2");
+  assert.ok(doc.getElementById("setupSelectedGameTitle").textContent.length > 0, "#setupSelectedGameTitle must show selected game name");
 
-  // Mic Check flow: #micCheckBtn -> #calibStartBtn -> [data-calib-word] -> #calibBackBtn
+  // #setupBackBtn returns to Step 1, then re-enter Step 2
+  doc.getElementById("setupBackBtn").click();
+  assert.strictEqual(screenSetup.getAttribute("data-setup-step"), "1", "#setupBackBtn must return to Step 1");
+  doc.getElementById("gameList").querySelectorAll("button.game-card")[1].click();
+  assert.strictEqual(screenSetup.getAttribute("data-setup-step"), "2", "Re-selecting .game-card must advance back to Step 2");
+
+  // Mic Check flow: #micCheckBtn -> #calibStartBtn -> [data-calib-word] -> #calibBackBtn (returns to Step 2)
   doc.getElementById("micCheckBtn").click();
   await new Promise((r) => setTimeout(r, 15));
   assert.strictEqual(doc.getElementById("screenCalib").hidden, false, "#micCheckBtn must open #screenCalib");
@@ -511,8 +531,9 @@ async function testShellSetupCalibAndWinButtons() {
 
   doc.getElementById("calibBackBtn").click();
   assert.strictEqual(doc.getElementById("screenSetup").hidden, false, "#calibBackBtn must return to #screenSetup");
+  assert.strictEqual(screenSetup.getAttribute("data-setup-step"), "2", "#calibBackBtn must return to Step 2");
 
-  // #micCheckBtn -> #calibSkipBtn -> #parentExitBtn
+  // #micCheckBtn -> #calibSkipBtn -> #parentExitBtn (returns to Step 1)
   doc.getElementById("micCheckBtn").click();
   await new Promise((r) => setTimeout(r, 15));
   const roundsBeforeSkip = startRoundCalls;
@@ -524,16 +545,19 @@ async function testShellSetupCalibAndWinButtons() {
   const unmountsBeforeExit = unmountCalls;
   doc.getElementById("parentExitBtn").click();
   assert.strictEqual(doc.getElementById("screenSetup").hidden, false, "#parentExitBtn must return to #screenSetup");
+  assert.strictEqual(screenSetup.getAttribute("data-setup-step"), "1", "#parentExitBtn must return to Step 1");
   assert.ok(unmountCalls > unmountsBeforeExit, "#parentExitBtn must teardown active game");
 
-  // #startSetupBtn direct play
+  // Advance to Step 2, then #startSetupBtn direct play
+  doc.getElementById("gameList").querySelectorAll("button.game-card")[0].click();
+  assert.strictEqual(screenSetup.getAttribute("data-setup-step"), "2");
   const roundsBeforeDirect = startRoundCalls;
   doc.getElementById("startSetupBtn").click();
   await new Promise((r) => setTimeout(r, 20));
   assert.strictEqual(doc.getElementById("screenGame").hidden, false, "#startSetupBtn must enter #screenGame");
   assert.ok(startRoundCalls > roundsBeforeDirect, "#startSetupBtn must start a round");
 
-  // Win screen buttons: #playAgainBtn & #changeSkillBtn
+  // Win screen buttons: #playAgainBtn & #changeSkillBtn (returns to Step 1)
   const roundsBeforePlayAgain = startRoundCalls;
   doc.getElementById("playAgainBtn").click();
   await new Promise((r) => setTimeout(r, 20));
@@ -541,6 +565,7 @@ async function testShellSetupCalibAndWinButtons() {
 
   doc.getElementById("changeSkillBtn").click();
   assert.strictEqual(doc.getElementById("screenSetup").hidden, false, "#changeSkillBtn must return to #screenSetup");
+  assert.strictEqual(screenSetup.getAttribute("data-setup-step"), "1", "#changeSkillBtn must return to Step 1");
 }
 
 // ---------------------------------------------------------------------------

@@ -2,7 +2,7 @@
 .memory-setup-card {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
 }
 
 /* Memory Match Mobile-First 5-Column Board & Pure CSS 3D Card Flip */

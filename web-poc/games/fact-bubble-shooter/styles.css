@@ -3,6 +3,11 @@
 .bubble-board[hidden] {
   display: none;
 }
+.bubble-setup-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 .bubble-board {
   display: flex;
   flex-direction: column;

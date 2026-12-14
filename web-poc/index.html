@@ -23,42 +23,48 @@
 <body>
   <main class="app-shell">
     <!-- Screen 1: Parent Touch Setup Launcher -->
-    <section id="screenSetup" class="screen">
+    <section id="screenSetup" class="screen" data-setup-step="1" data-setup-flow="skill_to_game">
       <header class="setup-header">
         <div class="setup-brand">
           <h1>Apps4Kids</h1>
-          <span id="appVersionBadge" class="version-badge">v0.1.0 &middot; SW v47</span>
+          <span id="appVersionBadge" class="version-badge">v0.1.0 &middot; SW v48</span>
         </div>
         <span id="swStatus" class="status-pill">Loading...</span>
       </header>
 
-      <div class="flow-toggle" role="tablist" aria-label="Launcher flow">
+      <div id="setupFlowToggle" class="flow-toggle" role="tablist" aria-label="Launcher flow">
         <button id="flowSkillBtn" type="button" role="tab" aria-selected="true" class="toggle-btn active">Skill &rarr; Games</button>
         <button id="flowGameBtn" type="button" role="tab" aria-selected="false" class="toggle-btn">Game &rarr; Skills</button>
       </div>
 
-      <div id="setupStepsContainer" class="setup-steps">
-        <div id="setupDomainsCard" class="card setup-step-domains">
-          <h2 id="setupDomainsHeading">1. Pick Skill Domains</h2>
-          <div id="domainList" class="chip-grid"></div>
-          <details id="soonDomainsDetails" class="soon-domains" hidden>
-            <summary class="soon-summary">More skills (coming soon)</summary>
-            <div id="soonDomainList" class="chip-grid soon-chip-grid"></div>
-          </details>
-        </div>
-
-        <div id="setupTierCard" class="card setup-step-tier">
-          <h2 id="setupTierHeading">2. Pick Difficulty Tier</h2>
-          <div id="tierList" class="chip-grid"></div>
-        </div>
-
-        <div id="setupGamesCard" class="card setup-step-games">
-          <h2 id="setupGamesHeading">3. Pick Game</h2>
-          <div id="gameList" class="game-list"></div>
-        </div>
+      <div id="setupStep2Header" class="setup-step2-header" hidden>
+        <button id="setupBackBtn" type="button" class="ghost-btn setup-back-btn">&larr; Back</button>
+        <h2 id="setupSelectedGameTitle" class="setup-selected-game-title"></h2>
       </div>
 
-      <div id="memorySetupCard" class="card memory-setup-card" hidden>
+      <div id="setupStep2Body" class="setup-step2-body">
+        <div id="setupStepsContainer" class="setup-steps">
+          <div id="setupDomainsCard" class="card setup-step-domains">
+            <h2 id="setupDomainsHeading">1. Pick Skill Domains</h2>
+            <div id="domainList" class="chip-grid"></div>
+            <details id="soonDomainsDetails" class="soon-domains" hidden>
+              <summary class="soon-summary">More skills (coming soon)</summary>
+              <div id="soonDomainList" class="chip-grid soon-chip-grid"></div>
+            </details>
+          </div>
+
+          <div id="setupTierCard" class="card setup-step-tier" hidden>
+            <h2 id="setupTierHeading">2. Pick Difficulty Tier</h2>
+            <div id="tierList" class="chip-grid"></div>
+          </div>
+
+          <div id="setupGamesCard" class="card setup-step-games">
+            <h2 id="setupGamesHeading">3. Pick Game</h2>
+            <div id="gameList" class="game-list"></div>
+          </div>
+        </div>
+
+        <div id="memorySetupCard" class="card memory-setup-card" hidden>
         <h2>Memory Match Options</h2>
         <div class="memory-option-group">
           <span class="memory-option-label">Grid Size</span>
@@ -116,14 +122,15 @@
           <button id="rhythmPreviewBtn" type="button" class="ghost-btn rhythm-preview-btn" aria-pressed="false">Preview Groove</button>
           <span id="rhythmPreviewStatus" class="rhythm-preview-status">Mic off &middot; tap to test audio</span>
         </div>
-        <div class="memory-option-group">
-          <label class="memory-option-label" for="rhythmSensitivityInput">Mic Clap Sensitivity: <span id="rhythmSensitivityValue">60%</span></label>
-          <input id="rhythmSensitivityInput" type="range" class="rhythm-range-input" min="0.2" max="1.0" step="0.05" value="0.6" />
+        <details id="rhythmSensitivityDetails" class="rhythm-sensitivity-details">
+          <summary class="rhythm-sensitivity-summary">Mic Clap Sensitivity: <span id="rhythmSensitivityValue">60%</span></summary>
+          <input id="rhythmSensitivityInput" type="range" class="rhythm-range-input" aria-label="Mic Clap Sensitivity" min="0.2" max="1.0" step="0.05" value="0.6" />
+        </details>
         </div>
       </div>
 
       <p id="setupError" class="error-text" role="alert"></p>
-      <div class="setup-actions">
+      <div id="setupActions" class="setup-actions" hidden>
         <button id="startSetupBtn" type="button" class="primary-btn">Play</button>
         <button id="micCheckBtn" type="button" class="ghost-btn setup-secondary-btn">Mic Check (Optional)</button>
       </div>
