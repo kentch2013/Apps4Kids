@@ -1,19 +1,30 @@
 .snake-setup-card[hidden] {
   display: none;
 }
+.snake-setup-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
 .snake-avatar-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
-  gap: 8px;
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
 }
 .snake-avatar-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: 0 0 auto;
+  white-space: nowrap;
   gap: 6px;
   min-height: 44px;
   min-width: 44px;
-  padding: 8px 10px;
+  padding: 6px 10px;
   border-radius: 999px;
   border: 2px solid #cbd5e1;
   background: #ffffff;

@@ -8,6 +8,58 @@
 .rhythm-audio-help-panel[hidden] {
   display: none;
 }
+.rhythm-setup-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rhythm-preview-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rhythm-preview-btn {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.rhythm-preview-status {
+  font-size: 0.78rem;
+  color: #475569;
+  min-width: 0;
+}
+.rhythm-sensitivity-details {
+  margin-top: 2px;
+}
+.rhythm-sensitivity-summary {
+  min-height: 44px;
+  padding: 4px 2px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+.rhythm-sensitivity-summary::-webkit-details-marker {
+  display: none;
+}
+.rhythm-sensitivity-summary::before {
+  content: "\25B8";
+  display: inline-block;
+  font-size: 0.8rem;
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+.rhythm-sensitivity-details[open] > .rhythm-sensitivity-summary::before {
+  transform: rotate(90deg);
+}
 .rhythm-status-banner {
   display: flex;
   align-items: center;

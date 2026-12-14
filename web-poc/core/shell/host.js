@@ -33,7 +33,7 @@
     const fetchFn = opts.fetchFn || (typeof fetch === "function" ? fetch.bind(root) : null);
 
     const APP_VERSION = (VersionMod && VersionMod.APP_VERSION) || "0.1.0";
-    const SW_CACHE_NAME = (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v46";
+    const SW_CACHE_NAME = (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v48";
 
     function formatVersionBadge(appVersion, cacheName) {
       if (VersionMod && typeof VersionMod.formatVersionBadge === "function") {
@@ -58,9 +58,16 @@
     const els = {
       swStatus: byId("swStatus"),
       appVersionBadge: byId("appVersionBadge"),
+      setupFlowToggle: byId("setupFlowToggle"),
       flowSkillBtn: byId("flowSkillBtn"),
       flowGameBtn: byId("flowGameBtn"),
+      setupStep2Header: byId("setupStep2Header"),
+      setupBackBtn: byId("setupBackBtn"),
+      setupSelectedGameTitle: byId("setupSelectedGameTitle"),
       setupStepsContainer: byId("setupStepsContainer"),
+      setupDomainsCard: byId("setupDomainsCard"),
+      setupTierCard: byId("setupTierCard"),
+      setupGamesCard: byId("setupGamesCard"),
       setupDomainsHeading: byId("setupDomainsHeading"),
       setupTierHeading: byId("setupTierHeading"),
       setupGamesHeading: byId("setupGamesHeading"),
@@ -69,6 +76,7 @@
       soonDomainList: byId("soonDomainList"),
       tierList: byId("tierList"),
       gameList: byId("gameList"),
+      setupActions: byId("setupActions"),
       startSetupBtn: byId("startSetupBtn"),
       micCheckBtn: byId("micCheckBtn"),
       setupError: byId("setupError"),
@@ -97,6 +105,7 @@
     let curriculumByDomain = {};
 
     let launcherFlow = "skill_to_game";
+    let setupStep = 1;
     let selectedDomains = ["02_numbers_quantities", "05_colors_measurement"];
     let selectedTier = 1;
     let selectedGameId = "";
@@ -356,6 +365,8 @@
         },
         onStopCommand: function () {
           teardownSession();
+          setupStep = 1;
+          renderSetup();
           showScreen("setup");
         },
       };
@@ -386,16 +397,33 @@
 
     function renderPluginSetupOptions() {
       if (!Registry) return;
+      const isStep2 = setupStep === 2;
       Registry.list().forEach(function (plugin) {
         if (plugin && typeof plugin.renderSetupOptions === "function") {
-          plugin.renderSetupOptions(selectedGameId === plugin.id, doc);
+          plugin.renderSetupOptions(isStep2 && selectedGameId === plugin.id, doc);
         }
       });
+    }
+
+    function setSetupStep(step) {
+      setupStep = step === 2 ? 2 : 1;
+      renderSetup();
     }
 
     function renderSetup() {
       if (!gamesManifest || !Launcher || !doc) return;
       const isSkillFlow = launcherFlow === "skill_to_game";
+      const isStep2 = setupStep === 2;
+      if (screens.setup && typeof screens.setup.setAttribute === "function") {
+        screens.setup.setAttribute("data-setup-step", String(setupStep));
+        screens.setup.setAttribute("data-setup-flow", launcherFlow);
+      }
+      if (els.setupFlowToggle) {
+        els.setupFlowToggle.hidden = isStep2;
+      }
+      if (els.setupStep2Header) {
+        els.setupStep2Header.hidden = !isStep2;
+      }
       if (els.flowSkillBtn) {
         els.flowSkillBtn.classList.toggle("active", isSkillFlow);
         els.flowSkillBtn.setAttribute("aria-selected", String(isSkillFlow));
@@ -418,7 +446,7 @@
           : "3. Pick Difficulty Tier";
       }
       if (els.setupGamesHeading) {
-        els.setupGamesHeading.textContent = isSkillFlow ? "3. Pick Game" : "1. Pick Game";
+        els.setupGamesHeading.textContent = isSkillFlow ? "2. Pick Game" : "1. Pick Game";
       }
       if (els.setupError) {
         els.setupError.textContent = "";
@@ -501,6 +529,11 @@
           empty.textContent = "No games match this skill selection yet.";
           els.gameList.appendChild(empty);
         }
+        if (els.setupGamesCard) els.setupGamesCard.hidden = false;
+        if (els.setupDomainsCard) els.setupDomainsCard.hidden = !isSkillFlow;
+        if (els.setupTierCard) els.setupTierCard.hidden = true;
+        if (els.setupActions) els.setupActions.hidden = true;
+        renderPluginSetupOptions();
         if (els.startSetupBtn) els.startSetupBtn.disabled = true;
         if (els.micCheckBtn) els.micCheckBtn.disabled = true;
         return;
@@ -518,12 +551,41 @@
         const card = doc.createElement("button");
         card.type = "button";
         card.className = "game-card" + (selectedGameId === game.id ? " selected" : "");
+        if (typeof card.setAttribute === "function") {
+          card.setAttribute("data-game-id", game.id);
+        }
         card.innerHTML = "<strong>" + game.name + "</strong><span>" + game.tagline + "</span>";
         card.addEventListener("click", function () {
           selectedGameId = game.id;
+          setupStep = 2;
           renderSetup();
         });
         if (els.gameList) els.gameList.appendChild(card);
+      }
+
+      const selectedGameMeta = gamesToShow.find(function (g) {
+        return g.id === selectedGameId;
+      });
+      if (els.setupSelectedGameTitle) {
+        els.setupSelectedGameTitle.textContent = selectedGameMeta ? selectedGameMeta.name : "";
+      }
+
+      const selectedPlugin = Registry ? Registry.get(selectedGameId) : null;
+      const hasCustomSetupCard = Boolean(
+        selectedPlugin && typeof selectedPlugin.renderSetupOptions === "function"
+      );
+
+      if (els.setupGamesCard) {
+        els.setupGamesCard.hidden = isStep2;
+      }
+      if (els.setupDomainsCard) {
+        els.setupDomainsCard.hidden = isStep2 ? isSkillFlow || hasCustomSetupCard : !isSkillFlow;
+      }
+      if (els.setupTierCard) {
+        els.setupTierCard.hidden = !isStep2 || (!isSkillFlow && hasCustomSetupCard);
+      }
+      if (els.setupActions) {
+        els.setupActions.hidden = !isStep2;
       }
 
       renderPluginSetupOptions();
@@ -907,12 +969,20 @@
       if (els.flowSkillBtn) {
         els.flowSkillBtn.addEventListener("click", function () {
           launcherFlow = "skill_to_game";
+          setupStep = 1;
           renderSetup();
         });
       }
       if (els.flowGameBtn) {
         els.flowGameBtn.addEventListener("click", function () {
           launcherFlow = "game_to_skill";
+          setupStep = 1;
+          renderSetup();
+        });
+      }
+      if (els.setupBackBtn) {
+        els.setupBackBtn.addEventListener("click", function () {
+          setupStep = 1;
           renderSetup();
         });
       }
@@ -967,12 +1037,16 @@
       if (els.calibBackBtn) {
         els.calibBackBtn.addEventListener("click", function () {
           teardownSession();
+          setupStep = 2;
+          renderSetup();
           showScreen("setup");
         });
       }
       if (els.parentExitBtn) {
         els.parentExitBtn.addEventListener("click", function () {
           teardownSession();
+          setupStep = 1;
+          renderSetup();
           showScreen("setup");
         });
       }
@@ -987,6 +1061,8 @@
       if (els.changeSkillBtn) {
         els.changeSkillBtn.addEventListener("click", function () {
           teardownSession();
+          setupStep = 1;
+          renderSetup();
           showScreen("setup");
         });
       }
@@ -1059,6 +1135,7 @@
       ) {
         launcherFlow = "game_to_skill";
         selectedGameId = "rhythm-match";
+        setupStep = 2;
         renderSetup();
         try {
           activeSessionConfig = Launcher.buildSessionConfig(gamesManifest, {
@@ -1077,6 +1154,10 @@
       init: init,
       showScreen: showScreen,
       renderSetup: renderSetup,
+      setSetupStep: setSetupStep,
+      getSetupStep: function () {
+        return setupStep;
+      },
       renderBoard: renderBoard,
       beginGameplay: beginGameplay,
       finishRoundWin: finishRoundWin,

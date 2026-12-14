@@ -644,7 +644,136 @@ async function main() {
     assert.strictEqual(teardownCount, 1, "pagehide must invoke teardownSession()");
   });
 
-  console.log("ALL 7 SHELL REGISTRY TESTS PASSED.");
+  // 8. 2-step setup wizard transitions across Game -> Skills and Skill -> Games flows
+  await runTest("8. host.js 2-step setup wizard enforces Step 1/Step 2 visibility for both flows and specialized plugins", async () => {
+    const Registry = require(path.join(WEB_POC_DIR, "core", "shell", "registry.js"));
+    const HostMod = require(path.join(WEB_POC_DIR, "core", "shell", "host.js"));
+    const LauncherMod = require(path.join(WEB_POC_DIR, "launcher.js"));
+    const reg = Registry.createRegistry();
+    let customRendered = [];
+    const makeGamePlugin = (id, withCustomSetup) => {
+      const p = {
+        id,
+        name: id,
+        boardId: "moleGrid",
+        createController: () => ({
+          createEngineForSession: () => ({ getGrammar: () => [] }),
+          startRound: () => {},
+          renderBoard: () => {},
+          onVoiceResult: () => {},
+          unmount: () => {},
+        }),
+      };
+      if (withCustomSetup) {
+        p.renderSetupOptions = (isSelected) => {
+          customRendered.push({ id, isSelected });
+        };
+      }
+      return p;
+    };
+    reg.register(makeGamePlugin("whack-a-mole", false));
+    reg.register(makeGamePlugin("rhythm-match", true));
+
+    const makeEl = (id) => {
+      const attrs = {};
+      const listeners = {};
+      const classes = new Set();
+      return {
+        id,
+        hidden: false,
+        disabled: false,
+        textContent: "",
+        innerHTML: "",
+        children: [],
+        style: {},
+        classList: {
+          add: (c) => classes.add(c),
+          remove: (c) => classes.delete(c),
+          toggle: (c, force) => (force ? classes.add(c) : classes.delete(c)),
+          contains: (c) => classes.has(c),
+        },
+        setAttribute: (k, v) => { attrs[k] = String(v); },
+        getAttribute: (k) => (k in attrs ? attrs[k] : null),
+        addEventListener: (ev, fn) => { listeners[ev] = listeners[ev] || []; listeners[ev].push(fn); },
+        click: () => { (listeners.click || []).forEach((fn) => fn()); },
+        appendChild(child) { this.children.push(child); return child; },
+      };
+    };
+
+    const elMap = {};
+    [
+      "screenSetup", "screenCalib", "screenGame", "screenWin",
+      "setupFlowToggle", "flowSkillBtn", "flowGameBtn",
+      "setupStep2Header", "setupBackBtn", "setupSelectedGameTitle",
+      "setupStepsContainer", "setupDomainsCard", "setupTierCard", "setupGamesCard",
+      "setupDomainsHeading", "setupTierHeading", "setupGamesHeading",
+      "domainList", "soonDomainsDetails", "soonDomainList", "tierList", "gameList",
+      "setupActions", "startSetupBtn", "micCheckBtn", "setupError", "calibBackBtn",
+    ].forEach((id) => { elMap[id] = makeEl(id); });
+
+    const doc = {
+      getElementById: (id) => elMap[id] || null,
+      createElement: () => makeEl(""),
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+    };
+    const manifest = {
+      domains: [
+        { id: "02_numbers_quantities", label: "Numbers", active: true, curriculum_file: "n.json" },
+        { id: "05_colors_measurement", label: "Colors", active: true, curriculum_file: "c.json" },
+      ],
+      games: [
+        { id: "whack-a-mole", name: "Whack-a-Mole", tagline: "Tap", supported_domains: ["02_numbers_quantities", "05_colors_measurement"], supported_tiers: [1, 2] },
+        { id: "rhythm-match", name: "Rhythm Match", tagline: "Clap", supported_domains: ["02_numbers_quantities", "05_colors_measurement"], supported_tiers: [1, 2] },
+      ],
+    };
+    const host = HostMod.createHost({
+      document: doc,
+      window: { addEventListener: () => {} },
+      registry: reg,
+      launcher: LauncherMod,
+      fetchFn: async (url) => ({
+        json: async () => (String(url).includes("games.manifest") ? manifest : { items: [] }),
+      }),
+    });
+
+    await host.init();
+    assert.strictEqual(host.getSetupStep(), 1);
+    assert.strictEqual(elMap.screenSetup.getAttribute("data-setup-step"), "1");
+    assert.strictEqual(elMap.setupDomainsCard.hidden, false, "Skill->Game Step 1 shows #setupDomainsCard");
+    assert.strictEqual(elMap.setupTierCard.hidden, true, "Skill->Game Step 1 hides #setupTierCard");
+
+    // Skill -> Game: tap specialized game -> Step 2 keeps #setupTierCard visible and renders custom setup card
+    customRendered = [];
+    elMap.gameList.children[1].click();
+    assert.strictEqual(host.getSetupStep(), 2);
+    assert.strictEqual(elMap.setupDomainsCard.hidden, true, "Skill->Game Step 2 hides #setupDomainsCard");
+    assert.strictEqual(elMap.setupTierCard.hidden, false, "Skill->Game Step 2 keeps #setupTierCard visible");
+    assert.strictEqual(customRendered.some((r) => r.id === "rhythm-match" && r.isSelected === true), true);
+
+    // Back -> Step 1 hides custom setup card (stops rhythm preview)
+    customRendered = [];
+    elMap.setupBackBtn.click();
+    assert.strictEqual(host.getSetupStep(), 1);
+    assert.strictEqual(customRendered.some((r) => r.id === "rhythm-match" && r.isSelected === false), true);
+
+    // Switch to Game -> Skills: Step 1 hides #setupDomainsCard
+    elMap.flowGameBtn.click();
+    assert.strictEqual(elMap.setupDomainsCard.hidden, true, "Game->Skill Step 1 hides #setupDomainsCard");
+
+    // Game -> Skills + curriculum game (Whack-a-Mole): Step 2 shows #setupDomainsCard and #setupTierCard
+    elMap.gameList.children[0].click();
+    assert.strictEqual(elMap.setupDomainsCard.hidden, false, "Game->Skill Step 2 shows #setupDomainsCard for curriculum game");
+    assert.strictEqual(elMap.setupTierCard.hidden, false, "Game->Skill Step 2 shows #setupTierCard for curriculum game");
+
+    // Game -> Skills + specialized game (Rhythm Match): Step 2 hides #setupDomainsCard and #setupTierCard
+    elMap.setupBackBtn.click();
+    elMap.gameList.children[1].click();
+    assert.strictEqual(elMap.setupDomainsCard.hidden, true, "Game->Skill Step 2 hides #setupDomainsCard for specialized game");
+    assert.strictEqual(elMap.setupTierCard.hidden, true, "Game->Skill Step 2 hides #setupTierCard for specialized game");
+  });
+
+  console.log("ALL 8 SHELL REGISTRY TESTS PASSED.");
 }
 
 main().catch((err) => {

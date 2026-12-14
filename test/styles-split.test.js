@@ -136,6 +136,8 @@ runTest("5. Cross-device mobile CSS & PWA meta polish (safe-area, dvh, touch-act
   assert.ok(shellCss.includes("safe-area-inset-left"), "core/shell.css must include env(safe-area-inset-left)");
   assert.ok(shellCss.includes("safe-area-inset-right"), "core/shell.css must include env(safe-area-inset-right)");
   assert.ok(shellCss.includes("100dvh"), "core/shell.css must include progressive min-height: 100dvh");
+  assert.ok(shellCss.includes("#screenSetup:not([hidden])"), "core/shell.css must lock #screenSetup to 100dvh single-screen layout");
+  assert.ok(/\.game-list\s*\{[^}]*overflow-y\s*:\s*auto/s.test(shellCss), "core/shell.css must isolate scrolling to .game-list");
   assert.ok(shellCss.includes("touch-action: manipulation"), "core/shell.css must include touch-action: manipulation");
   assert.ok(shellCss.includes("-webkit-tap-highlight-color: transparent"), "core/shell.css must disable iOS tap highlight");
   assert.ok(shellCss.includes("-webkit-touch-callout: none"), "core/shell.css must disable iOS long-press callout");
