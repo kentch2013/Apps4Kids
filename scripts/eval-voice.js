@@ -515,8 +515,8 @@ const FACT_BUBBLE_EVAL_CASES = [
   {
     id: "fb-right-clamp-edge",
     category: "right",
-    startAimIndex: 6,
-    steps: [{ text: "right", expectAction: "aim", expectAimIndex: 6, expectHitEdge: true }],
+    startAimIndex: 5,
+    steps: [{ text: "right", expectAction: "aim", expectAimIndex: 5, expectHitEdge: true }],
   },
   {
     id: "fb-shoot-launch",

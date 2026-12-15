@@ -112,7 +112,131 @@
     };
   }
 
-  function clampAimIndex(aimIndex) {
+  function getLaunchableSlots(state) {
+    if (!state || !Array.isArray(state.grid)) {
+      return [];
+    }
+    const p = Number(state.rowParityOffset) || 0;
+    const originRow = Number.isInteger(state.maxRows) ? state.maxRows : state.dangerRow;
+    const origin = getLauncherOrigin(originRow);
+    const occupied = [];
+    for (let r = 0; r < state.grid.length; r += 1) {
+      const row = state.grid[r];
+      if (!Array.isArray(row)) continue;
+      for (let c = 0; c < row.length; c += 1) {
+        if (row[c] !== null) {
+          const center = cellCenter(r, c, p);
+          occupied.push({ row: r, col: c, x: center.x, y: center.y });
+        }
+      }
+    }
+
+    const collDistSq = COLLISION_DIST * COLLISION_DIST;
+    const slots = [];
+    for (let r = 0; r < state.grid.length; r += 1) {
+      const row = state.grid[r];
+      if (!Array.isArray(row)) continue;
+      for (let c = 0; c < row.length; c += 1) {
+        if (row[c] !== null) continue;
+        let anchored = r === 0;
+        if (!anchored) {
+          const nbs = getNeighbors(state.grid, r, c, p);
+          for (let i = 0; i < nbs.length; i += 1) {
+            if (state.grid[nbs[i].row][nbs[i].col] !== null) {
+              anchored = true;
+              break;
+            }
+          }
+        }
+        if (!anchored) continue;
+
+        const center = cellCenter(r, c, p);
+        if (
+          center.x < BUBBLE_RADIUS - 1e-9 ||
+          center.x > BOARD_WIDTH - BUBBLE_RADIUS + 1e-9
+        ) {
+          continue;
+        }
+        const dx = center.x - origin.x;
+        const dy = center.y - origin.y;
+        if (dy >= -1e-6) continue;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 1e-6) continue;
+        const ux = dx / dist;
+        const uy = dy / dist;
+
+        let blocked = false;
+        for (let i = 0; i < occupied.length; i += 1) {
+          const occ = occupied[i];
+          const vx = occ.x - origin.x;
+          const vy = occ.y - origin.y;
+          const proj = vx * ux + vy * uy;
+          const t = Math.max(0, Math.min(dist, proj));
+          const cx = origin.x + ux * t;
+          const cy = origin.y + uy * t;
+          const ox = cx - occ.x;
+          const oy = cy - occ.y;
+          if (ox * ox + oy * oy <= collDistSq) {
+            blocked = true;
+            break;
+          }
+        }
+        if (blocked) continue;
+
+        const angleRad = Math.atan2(dx, -dy);
+        const angleDeg = Number(((angleRad * 180) / Math.PI).toFixed(2));
+        slots.push({
+          row: r,
+          col: c,
+          center,
+          angleRad,
+          angleDeg,
+          dist,
+          hitType: r === 0 ? "ceiling" : "bubble",
+        });
+      }
+    }
+
+    slots.sort((a, b) => {
+      const diff = a.angleRad - b.angleRad;
+      if (Math.abs(diff) > 1e-9) return diff;
+      if (Math.abs(a.dist - b.dist) > 1e-9) return a.dist - b.dist;
+      if (a.row !== b.row) return a.row - b.row;
+      return a.col - b.col;
+    });
+
+    return slots;
+  }
+
+  function findClosestSlotIndex(slots, targetAngleRad) {
+    if (!Array.isArray(slots) || slots.length === 0) return 0;
+    const target = Number.isFinite(targetAngleRad) ? targetAngleRad : 0;
+    let bestIdx = 0;
+    let bestDiff = Infinity;
+    for (let i = 0; i < slots.length; i += 1) {
+      const diff = Math.abs(slots[i].angleRad - target);
+      if (diff < bestDiff - 1e-9) {
+        bestDiff = diff;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  }
+
+  function clampAimIndex(aimIndex, state, slotsOverride) {
+    const slots = Array.isArray(slotsOverride)
+      ? slotsOverride
+      : state && Array.isArray(state.grid)
+      ? getLaunchableSlots(state)
+      : null;
+
+    if (slots !== null) {
+      if (slots.length === 0) return 0;
+      const n = Math.round(Number(aimIndex));
+      if (!Number.isFinite(n)) return findClosestSlotIndex(slots, 0);
+      return Math.max(0, Math.min(slots.length - 1, n));
+    }
+
     const n = Math.round(Number(aimIndex));
     if (!Number.isFinite(n)) return 3;
     return Math.max(0, Math.min(EVEN_ROW_COLS - 1, n));
@@ -142,6 +266,16 @@
   }
 
   function getAimTarget(aimIndex, state) {
+    if (state && Array.isArray(state.grid)) {
+      const slots = getLaunchableSlots(state);
+      if (slots.length > 0) {
+        const idx = clampAimIndex(aimIndex, state, slots);
+        return {
+          x: slots[idx].center.x,
+          y: slots[idx].center.y,
+        };
+      }
+    }
     const idx = clampAimIndex(aimIndex);
     const origin =
       state && Number.isInteger(state.maxRows)
@@ -192,110 +326,44 @@
   }
 
   function computeTrajectory(state, aimIndexOverride) {
-    const aimIndex = clampAimIndex(
-      aimIndexOverride !== undefined ? aimIndexOverride : state.aimIndex
-    );
-    const p = Number(state.rowParityOffset) || 0;
     const originRow = Number.isInteger(state.maxRows) ? state.maxRows : state.dangerRow;
     const origin = getLauncherOrigin(originRow);
-    const target = getAimTarget(aimIndex, state);
+    const slots = getLaunchableSlots(state);
 
+    if (slots.length === 0) {
+      const fallbackTarget = { x: origin.x, y: BUBBLE_RADIUS };
+      return {
+        aimIndex: 0,
+        origin,
+        target: fallbackTarget,
+        direction: { ux: 0, uy: -1 },
+        points: [{ x: origin.x, y: origin.y }, fallbackTarget],
+        hitPoint: fallbackTarget,
+        hitType: "blocked",
+        landingCell: null,
+        landingCenter: null,
+      };
+    }
+
+    const aimIndex = clampAimIndex(
+      aimIndexOverride !== undefined ? aimIndexOverride : state.aimIndex,
+      state,
+      slots
+    );
+    const slot = slots[aimIndex];
+    const target = { x: slot.center.x, y: slot.center.y };
     const dxTotal = target.x - origin.x;
     const dyTotal = target.y - origin.y;
     const len = Math.hypot(dxTotal, dyTotal) || 1;
     const ux = dxTotal / len;
     const uy = dyTotal / len;
 
-    const occupied = [];
-    for (let r = 0; r < state.grid.length; r += 1) {
-      for (let c = 0; c < state.grid[r].length; c += 1) {
-        if (state.grid[r][c] !== null) {
-          const center = cellCenter(r, c, p);
-          occupied.push({ row: r, col: c, x: center.x, y: center.y });
-        }
-      }
-    }
-
     const points = [{ x: origin.x, y: origin.y }];
-    let prevX = origin.x;
-    let prevY = origin.y;
-    let hitType = "ceiling";
-    let hitBubble = null;
-    let hitX = target.x;
-    let hitY = BUBBLE_RADIUS;
-
-    const distToCeiling = uy < 0 ? (BUBBLE_RADIUS - origin.y) / uy : len;
-    const maxDist = Math.max(len + 2.0, distToCeiling + 0.5);
-    const collDistSq = COLLISION_DIST * COLLISION_DIST;
-    let stepCount = 0;
-
-    for (let d = RAY_STEP; d <= maxDist; d += RAY_STEP) {
-      const px = origin.x + ux * d;
-      const py = origin.y + uy * d;
-      stepCount += 1;
-
-      if (px < BUBBLE_RADIUS || px > BOARD_WIDTH - BUBBLE_RADIUS) {
-        hitType = "ceiling";
-        hitX = Math.max(BUBBLE_RADIUS, Math.min(BOARD_WIDTH - BUBBLE_RADIUS, prevX));
-        hitY = prevY;
-        points.push({ x: hitX, y: hitY });
-        break;
-      }
-
-      if (stepCount % 6 === 0) {
-        points.push({ x: px, y: py });
-      }
-
-      // Check collision with occupied bubbles (straight line, no wall bounces)
-      let closestHit = null;
-      let closestHitDistSq = collDistSq;
-      for (let i = 0; i < occupied.length; i += 1) {
-        const occ = occupied[i];
-        const odx = px - occ.x;
-        const ody = py - occ.y;
-        const distSq = odx * odx + ody * ody;
-        if (distSq <= closestHitDistSq) {
-          closestHitDistSq = distSq;
-          closestHit = occ;
-        }
-      }
-
-      if (closestHit) {
-        hitType = "bubble";
-        hitBubble = closestHit;
-        hitX = prevX;
-        hitY = prevY;
-        points.push({ x: px, y: py });
-        break;
-      }
-
-      if (py <= BUBBLE_RADIUS) {
-        hitType = "ceiling";
-        hitX = px;
-        hitY = BUBBLE_RADIUS;
-        points.push({ x: px, y: BUBBLE_RADIUS });
-        break;
-      }
-
-      prevX = px;
-      prevY = py;
+    const waypointStride = RAY_STEP * 6;
+    for (let d = waypointStride; d < len; d += waypointStride) {
+      points.push({ x: origin.x + ux * d, y: origin.y + uy * d });
     }
-
-    let landingCell = null;
-    if (hitType === "bubble" && hitBubble) {
-      const neighbors = getNeighbors(state.grid, hitBubble.row, hitBubble.col, p);
-      landingCell = findNearestEmptyCell(state.grid, hitX, hitY, p, neighbors);
-    } else {
-      const topRowCells = [];
-      for (let c = 0; c < state.grid[0].length; c += 1) {
-        topRowCells.push({ row: 0, col: c });
-      }
-      landingCell = findNearestEmptyCell(state.grid, hitX, hitY, p, topRowCells);
-    }
-
-    if (!landingCell) {
-      hitType = "blocked";
-    }
+    points.push({ x: target.x, y: target.y });
 
     return {
       aimIndex,
@@ -303,12 +371,10 @@
       target,
       direction: { ux, uy },
       points,
-      hitPoint: { x: hitX, y: hitY },
-      hitType,
-      landingCell,
-      landingCenter: landingCell
-        ? cellCenter(landingCell.row, landingCell.col, p)
-        : null,
+      hitPoint: { x: target.x, y: target.y },
+      hitType: slot.hitType,
+      landingCell: { row: slot.row, col: slot.col },
+      landingCenter: { x: slot.center.x, y: slot.center.y },
     };
   }
 
@@ -455,17 +521,14 @@
       grid = createEmptyGrid(maxRows, rowParityOffset);
     }
 
-    const aimIndex =
-      opts.aimIndex !== undefined ? clampAimIndex(opts.aimIndex) : 3;
-
-    return {
+    const state = {
       mode,
       maxRows,
       dangerRow,
       endlessRowInterval,
       rowParityOffset,
       grid,
-      aimIndex,
+      aimIndex: 0,
       currentBubble:
         opts.currentBubble !== undefined ? opts.currentBubble : null,
       nextBubble: opts.nextBubble !== undefined ? opts.nextBubble : null,
@@ -476,15 +539,26 @@
       score: 0,
       status: "playing",
     };
+
+    const initialSlots = getLaunchableSlots(state);
+    state.aimIndex =
+      opts.aimIndex !== undefined
+        ? clampAimIndex(opts.aimIndex, state, initialSlots)
+        : initialSlots.length > 0
+        ? findClosestSlotIndex(initialSlots, 0)
+        : 3;
+
+    return state;
   }
 
   function stepAim(state, direction) {
-    const prev = state.aimIndex;
+    const slots = getLaunchableSlots(state);
+    const prev = clampAimIndex(state.aimIndex, state, slots);
     let next = prev;
     if (direction === "left") {
-      next = clampAimIndex(prev - 1);
+      next = clampAimIndex(prev - 1, state, slots);
     } else if (direction === "right") {
-      next = clampAimIndex(prev + 1);
+      next = clampAimIndex(prev + 1, state, slots);
     }
     state.aimIndex = next;
     return {
@@ -524,6 +598,10 @@
         status: state.status,
       };
     }
+    const prevAngleRad = Math.atan2(
+      trajectory.direction.ux,
+      -trajectory.direction.uy
+    );
 
     const { row, col } = trajectory.landingCell;
     const placedCell = {
@@ -599,6 +677,10 @@
       state.nextBubble = opts.spawnNext(state);
     }
 
+    const nextSlots = getLaunchableSlots(state);
+    state.aimIndex =
+      nextSlots.length > 0 ? findClosestSlotIndex(nextSlots, prevAngleRad) : 0;
+
     return {
       ok: true,
       trajectory,
@@ -632,6 +714,8 @@
     countOccupied,
     countBubbles: countOccupied,
     getLauncherOrigin,
+    getLaunchableSlots,
+    findClosestSlotIndex,
     clampAimIndex,
     getAimTarget,
     computeTrajectory,

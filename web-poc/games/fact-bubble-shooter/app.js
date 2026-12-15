@@ -307,8 +307,19 @@
       consumedCmdsInUtterance = [];
     }
 
-    function computeCannonAngleDeg(launcherOrigin, aimIndex) {
-      const aimTarget = hexEngine.getAimTarget(aimIndex);
+    function computeCannonAngleDeg(launcherOrigin, aimIndex, trajectory, parityOffset) {
+      let aimTarget = null;
+      if (trajectory && trajectory.landingCenter) {
+        aimTarget = trajectory.landingCenter;
+      } else if (trajectory && trajectory.landingCell) {
+        aimTarget = hexEngine.cellCenter(
+          trajectory.landingCell.row,
+          trajectory.landingCell.col,
+          parityOffset !== undefined ? parityOffset : state ? state.rowParityOffset : 0
+        );
+      } else {
+        aimTarget = hexEngine.getAimTarget(aimIndex, state);
+      }
       const dx = aimTarget.x - launcherOrigin.x;
       const dy = aimTarget.y - launcherOrigin.y;
       const rad = Math.atan2(dx, -dy);
@@ -408,7 +419,6 @@
         initialGrid: initialGrid,
         currentBubble: currentVal,
         nextBubble: nextVal,
-        aimIndex: 3,
       });
     }
 
