@@ -242,7 +242,6 @@ test("8. BFS ceiling-anchor drops unanchored hanging bubbles and wins Clear the 
   const state = Engine.createGameState({
     mode: "clear",
     initialGrid: g,
-    aimIndex: 3,
     currentBubble: 10,
     nextBubble: 2,
   });
@@ -462,17 +461,18 @@ test("14. Fact Bubbles plugin contract, constrained voice grammar, 450ms flight 
   });
   assert.ok(adapter && typeof adapter.getGrammar === "function");
   assert.deepStrictEqual(ctrl.getActiveGrammar(), ["left", "right", "shoot", "fire", "[unk]"]);
-  assert.strictEqual(ctrl.getState().aimIndex, 3);
+  const initialAim = ctrl.getState().aimIndex;
+  assert.strictEqual(initialAim, 2);
   assert.strictEqual(ctrl.getState().mode, "clear");
 
   // Voice left/right stepping
   const leftRes = ctrl.onVoiceResult({ text: "left", isFinal: true });
   assert.strictEqual(leftRes.action, "aim");
-  assert.strictEqual(ctrl.getState().aimIndex, 2);
+  assert.strictEqual(ctrl.getState().aimIndex, initialAim - 1);
 
   const rightRes = ctrl.onVoiceResult({ text: "right", isFinal: true });
   assert.strictEqual(rightRes.action, "aim");
-  assert.strictEqual(ctrl.getState().aimIndex, 3);
+  assert.strictEqual(ctrl.getState().aimIndex, initialAim);
 
   // Voice shoot triggers flight lock (~450ms) and blocks rapid double-shots
   const shootRes = ctrl.onVoiceResult({ text: "shoot", isFinal: true });
@@ -617,7 +617,9 @@ test("16. Floating equation banner, pop/cascade CSS animations, and Clear/Endles
   st.grid[0][2] = { value: 4 };
   st.grid[0][3] = { value: 6 };
   st.grid[1][1] = { value: 9 };
-  st.aimIndex = 3;
+  const t16Slots = Engine.getLaunchableSlots(st);
+  st.aimIndex = t16Slots.findIndex((s) => s.row === 1 && s.col === 2);
+  assert.ok(st.aimIndex >= 0, "Target pocket (1,2) must be a launchable slot");
   st.currentBubble = 10;
   st.nextBubble = 2;
 
@@ -700,7 +702,9 @@ test("17. Dedicated offline Fact Bubbles SFX assets, attribution, and controller
   st.grid[0][3] = { value: 6 };
   st.grid[0][6] = { value: 5 };
   st.grid[1][1] = { value: 9 };
-  st.aimIndex = 3;
+  const t17Slots = Engine.getLaunchableSlots(st);
+  st.aimIndex = t17Slots.findIndex((s) => s.row === 1 && s.col === 2);
+  assert.ok(st.aimIndex >= 0, "Target pocket (1,2) must be a launchable slot");
   st.currentBubble = 10;
   sfxLog.length = 0;
 
@@ -1021,9 +1025,11 @@ test("20. Fact Bubbles partial voice debouncing/aliases, dry-run bar mode check,
   assert.strictEqual(p3.action, "aim");
   assert.strictEqual(st.aimIndex, 3);
 
-  // 20f. Rotating SVG cannon markup & monotonic angle progression across aimIndex 0..6
+  // 20f. Rotating SVG cannon markup & monotonic angle progression across all launchable slots
+  const starterSlots = Engine.getLaunchableSlots(st);
+  assert.strictEqual(starterSlots.length, 6, "3-row starter board must expose 6 distinct Row-3 launchable slots");
   const angles = [];
-  for (let idx = 0; idx <= 6; idx += 1) {
+  for (let idx = 0; idx < starterSlots.length; idx += 1) {
     st.aimIndex = idx;
     ctrl.renderBoard();
     const html = collectHtml(boardEl);
@@ -1036,10 +1042,9 @@ test("20. Fact Bubbles partial voice debouncing/aliases, dry-run bar mode check,
     angles.push(deg);
   }
   assert.ok(angles[0] < 0, `aimIndex=0 should tilt left (< 0 deg), got ${angles[0]}`);
-  assert.strictEqual(angles[3], 0, `aimIndex=3 should point straight up (0 deg), got ${angles[3]}`);
-  assert.ok(angles[6] > 0, `aimIndex=6 should tilt right (> 0 deg), got ${angles[6]}`);
+  assert.ok(angles[starterSlots.length - 1] > 0, `Rightmost slot should tilt right (> 0 deg), got ${angles[starterSlots.length - 1]}`);
   for (let i = 1; i < angles.length; i += 1) {
-    assert.ok(angles[i] > angles[i - 1], `Cannon angle must increase monotonically across aimIndex 0..6 (${angles.join(", ")})`);
+    assert.ok(angles[i] > angles[i - 1], `Cannon angle must increase monotonically across reachable slots (${angles.join(", ")})`);
   }
 
   // 20g. Visible .bubble-flying flight phase before impact/pop/equation banner resolution
@@ -1207,4 +1212,203 @@ test("22. Frontier-targeted aiming reaches far-left and far-right playable colum
   assert.deepStrictEqual(traj5Left.landingCell, { row: 5, col: 0 }, "aimIndex=0 must reach far-left (5,0)");
   assert.strictEqual(traj5Right.hitType, "bubble");
   assert.deepStrictEqual(traj5Right.landingCell, { row: 5, col: 5 }, "aimIndex=6 must reach far-right (5,5)");
+});
+
+// 23. Dynamic reachable-slot aiming (Repro A & B pockets), zero duplicate steps, post-shot angle preservation, and collinear cannon barrel
+test("23. Dynamic reachable-slot aiming reaches open odd-row pockets (Repro A & B), eliminates duplicate steps, and keeps cannon collinear", () => {
+  const BubbleApp = require(path.join(ROOT, "web-poc", "games", "fact-bubble-shooter", "app.js"));
+
+  function makeMockEl(tag) {
+    const attrs = {};
+    let _html = "";
+    return {
+      tagName: tag.toUpperCase(),
+      className: "",
+      textContent: "",
+      hidden: false,
+      get innerHTML() {
+        return _html;
+      },
+      set innerHTML(val) {
+        _html = String(val);
+        if (_html === "") this.children = [];
+      },
+      children: [],
+      ownerDocument: null,
+      setAttribute(k, v) {
+        attrs[k] = String(v);
+      },
+      getAttribute(k) {
+        return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null;
+      },
+      appendChild(ch) {
+        this.children.push(ch);
+        return ch;
+      },
+      addEventListener() {},
+      querySelector() {
+        return null;
+      },
+    };
+  }
+  const mockDoc = {
+    createElement(tag) {
+      const el = makeMockEl(tag);
+      el.ownerDocument = mockDoc;
+      return el;
+    },
+  };
+  function collectHtml(el) {
+    let s = el.innerHTML || "";
+    for (const ch of el.children || []) {
+      s += collectHtml(ch);
+    }
+    return s;
+  }
+
+  // 23a. Repro A: Open Row-1 pocket (1,2) between 7 and 10 must be reachable in monotonic angular order
+  const gA = Engine.createEmptyGrid(10, 0);
+  [5, 10, 4, 2, 5, 2, 2].forEach((v, c) => {
+    gA[0][c] = { value: v };
+  });
+  [9, 7, null, 10, null, 1].forEach((v, c) => {
+    if (v !== null) gA[1][c] = { value: v };
+  });
+  [4, null, null, null, null, 10, 2].forEach((v, c) => {
+    if (v !== null) gA[2][c] = { value: v };
+  });
+  const stA = Engine.createGameState({
+    mode: "clear",
+    initialGrid: gA,
+    currentBubble: 6,
+    nextBubble: 2,
+  });
+  const slotsA = Engine.getLaunchableSlots(stA);
+  for (let i = 1; i < slotsA.length; i += 1) {
+    assert.ok(
+      slotsA[i].angleRad >= slotsA[i - 1].angleRad - 1e-9,
+      "Repro A slots must be sorted strictly left-to-right by launch angle"
+    );
+  }
+  const pocketAIdx = slotsA.findIndex((s) => s.row === 1 && s.col === 2);
+  assert.ok(pocketAIdx >= 0, "Repro A must include open Row-1 pocket (1,2)");
+
+  // Step via left/right to reach (1,2) cleanly and fire 6 into (1,2)
+  while (stA.aimIndex > pocketAIdx) Engine.stepAim(stA, "left");
+  while (stA.aimIndex < pocketAIdx) Engine.stepAim(stA, "right");
+  assert.strictEqual(stA.aimIndex, pocketAIdx);
+  const trajA = Engine.computeTrajectory(stA);
+  assert.deepStrictEqual(trajA.landingCell, { row: 1, col: 2 });
+  const fireA = Engine.fireBubble(stA, { spawnNext: () => 3 });
+  assert.strictEqual(fireA.ok, true);
+  assert.deepStrictEqual(fireA.placedCell, { row: 1, col: 2, value: 6 });
+  const slotsAAfter = Engine.getLaunchableSlots(stA);
+  assert.ok(
+    stA.aimIndex >= 0 && stA.aimIndex < slotsAAfter.length,
+    "Post-shot aimIndex must remain valid within recomputed reachable slots"
+  );
+
+  // 23b. Repro B: Open Row-3 pocket (3,4) between 6 and 7 must be reachable; blocked (0,1) behind 9 must be excluded
+  const gB = Engine.createEmptyGrid(10, 0);
+  [5, null, null, null, 5, 2, 2].forEach((v, c) => {
+    if (v !== null) gB[0][c] = { value: v };
+  });
+  [9, null, null, 10, null, 1].forEach((v, c) => {
+    if (v !== null) gB[1][c] = { value: v };
+  });
+  [null, null, null, null, 6, 10, 2].forEach((v, c) => {
+    if (v !== null) gB[2][c] = { value: v };
+  });
+  [null, null, null, null, null, 7].forEach((v, c) => {
+    if (v !== null) gB[3][c] = { value: v };
+  });
+  const stB = Engine.createGameState({
+    mode: "clear",
+    initialGrid: gB,
+    currentBubble: 5,
+    nextBubble: 2,
+  });
+  const slotsB = Engine.getLaunchableSlots(stB);
+  const pocketBIdx = slotsB.findIndex((s) => s.row === 3 && s.col === 4);
+  assert.ok(pocketBIdx >= 0, "Repro B must include open Row-3 pocket (3,4)");
+  assert.strictEqual(
+    slotsB.some((s) => s.row === 0 && s.col === 1),
+    false,
+    "Repro B must exclude blocked ceiling cell (0,1) behind bubble 9 at (1,0)"
+  );
+  stB.aimIndex = pocketBIdx;
+  const fireB = Engine.fireBubble(stB, { spawnNext: () => 1 });
+  assert.strictEqual(fireB.ok, true);
+  assert.deepStrictEqual(fireB.placedCell, { row: 3, col: 4, value: 5 });
+
+  // 23c. Game-start alignment, zero duplicate steps, and 100% collinear cannon barrel across all aim indices
+  const boardEl = makeMockEl("div");
+  boardEl.ownerDocument = mockDoc;
+  const ctrl = BubbleApp.createController({
+    hexEngine: Engine,
+    rulesMod: Rules,
+    playSfx: () => {},
+    onRoundWin: () => {},
+    onStopCommand: () => {},
+  });
+  ctrl.mount(boardEl, { gameId: "fact-bubble-shooter", bubbleOptions: { mode: "clear", rangePreset: "1-10" } });
+  const stStart = ctrl.getState();
+  const startSlots = Engine.getLaunchableSlots(stStart);
+  assert.strictEqual(startSlots.length, 6, "3-row starter board must have exactly 6 launchable slots");
+  assert.strictEqual(stStart.aimIndex, 2, "Symmetric 3-row starter board must default to left-center slot (3,2) at index 2");
+  const initialTraj = Engine.computeTrajectory(stStart);
+  assert.deepStrictEqual(initialTraj.landingCell, { row: 3, col: 2 });
+
+  const seenCells = new Set();
+  const origin = Engine.getLauncherOrigin(stStart.maxRows);
+  for (let idx = 0; idx < startSlots.length; idx += 1) {
+    stStart.aimIndex = idx;
+    const traj = Engine.computeTrajectory(stStart);
+    const cellKey = `${traj.landingCell.row},${traj.landingCell.col}`;
+    assert.strictEqual(seenCells.has(cellKey), false, `Duplicate landing cell ${cellKey} at aimIndex=${idx}`);
+    seenCells.add(cellKey);
+
+    ctrl.renderBoard();
+    const html = collectHtml(boardEl);
+    const m = html.match(/class="bubble-cannon-barrel-group"[^>]*data-cannon-angle="(-?\d+(?:\.\d+)?)"/);
+    assert.ok(m, `Missing data-cannon-angle at aimIndex=${idx}`);
+    const cannonDeg = Number(m[1]);
+    const expectedDeg =
+      (Math.atan2(
+        traj.landingCenter.x - origin.x,
+        -(traj.landingCenter.y - origin.y)
+      ) *
+        180) /
+      Math.PI;
+    assert.ok(
+      Math.abs(cannonDeg - expectedDeg) <= 0.2,
+      `Cannon angle ${cannonDeg} must match landingCenter angle ${expectedDeg.toFixed(2)} within 0.2 deg`
+    );
+  }
+
+  // Also verify collinearity on Repro B mid-game board (where fixed ceiling target previously diverged by >6 deg)
+  stStart.grid = gB;
+  const midSlots = Engine.getLaunchableSlots(stStart);
+  for (let idx = 0; idx < midSlots.length; idx += 1) {
+    stStart.aimIndex = idx;
+    const traj = Engine.computeTrajectory(stStart);
+    ctrl.renderBoard();
+    const html = collectHtml(boardEl);
+    const m = html.match(/class="bubble-cannon-barrel-group"[^>]*data-cannon-angle="(-?\d+(?:\.\d+)?)"/);
+    assert.ok(m, `Missing data-cannon-angle on Repro B at aimIndex=${idx}`);
+    const cannonDeg = Number(m[1]);
+    const expectedDeg =
+      (Math.atan2(
+        traj.landingCenter.x - origin.x,
+        -(traj.landingCenter.y - origin.y)
+      ) *
+        180) /
+      Math.PI;
+    assert.ok(
+      Math.abs(cannonDeg - expectedDeg) <= 0.2,
+      `Repro B cannon angle ${cannonDeg} must match landingCenter angle ${expectedDeg.toFixed(2)} within 0.2 deg`
+    );
+  }
+
+  ctrl.unmount();
 });
