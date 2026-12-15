@@ -273,8 +273,30 @@ test("3. Stepping Stones mounts with populated active row stones and renders .tr
         expectedStones,
         `Stepping Stones tier ${tier} must render ${expectedStones} .trail-stone elements, got ${renderedStones.length}`
       );
+      for (const stoneEl of renderedStones) {
+        const lane = stoneEl.getAttribute("data-lane");
+        assert.ok(
+          lane === "left" || lane === "center" || lane === "right",
+          `Stepping Stones tier ${tier} .trail-stone must carry valid data-lane, got ${lane}`
+        );
+      }
       assert.ok(boardEl.querySelector(".trail-progress"), `Stepping Stones tier ${tier} must render .trail-progress`);
+      assert.ok(boardEl.querySelector(".trail-near-bank"), `Stepping Stones tier ${tier} must render .trail-near-bank`);
+      assert.ok(boardEl.querySelector(".trail-far-bank"), `Stepping Stones tier ${tier} must render .trail-far-bank`);
+      assert.ok(boardEl.querySelector(".trail-far-goal"), `Stepping Stones tier ${tier} must render .trail-far-goal`);
       assert.ok(boardEl.querySelector(".trail-mascot"), `Stepping Stones tier ${tier} must render .trail-mascot`);
+      assert.strictEqual(
+        boardEl.getAttribute("data-frog-perch"),
+        "bank",
+        `Stepping Stones tier ${tier} must start with frog perched on near bank`
+      );
+      assert.strictEqual(
+        boardEl.getAttribute("data-completed-steps"),
+        "0",
+        `Stepping Stones tier ${tier} must start with data-completed-steps=0`
+      );
+
+      ctrl.reset();
     }
   });
 });
