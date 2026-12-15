@@ -118,11 +118,38 @@
     return Math.max(0, Math.min(EVEN_ROW_COLS - 1, n));
   }
 
-  function getAimTarget(aimIndex) {
+  function getBoardFrontierY(state, originY) {
+    if (!state || !Array.isArray(state.grid)) {
+      return BUBBLE_RADIUS;
+    }
+    let lowestRow = -1;
+    for (let r = 0; r < state.grid.length; r += 1) {
+      const row = state.grid[r];
+      if (!Array.isArray(row)) continue;
+      for (let c = 0; c < row.length; c += 1) {
+        if (row[c] !== null) {
+          lowestRow = r;
+          break;
+        }
+      }
+    }
+    if (lowestRow <= 0) {
+      return BUBBLE_RADIUS;
+    }
+    const frontierY = BUBBLE_RADIUS + lowestRow * ROW_HEIGHT;
+    const maxY = typeof originY === "number" ? originY - 1.5 : frontierY;
+    return Math.min(frontierY, maxY);
+  }
+
+  function getAimTarget(aimIndex, state) {
     const idx = clampAimIndex(aimIndex);
+    const origin =
+      state && Number.isInteger(state.maxRows)
+        ? getLauncherOrigin(state.maxRows)
+        : getLauncherOrigin(state && state.dangerRow);
     return {
       x: idx + 0.5,
-      y: BUBBLE_RADIUS,
+      y: getBoardFrontierY(state, origin.y),
     };
   }
 
@@ -169,8 +196,9 @@
       aimIndexOverride !== undefined ? aimIndexOverride : state.aimIndex
     );
     const p = Number(state.rowParityOffset) || 0;
-    const origin = getLauncherOrigin(state.dangerRow);
-    const target = getAimTarget(aimIndex);
+    const originRow = Number.isInteger(state.maxRows) ? state.maxRows : state.dangerRow;
+    const origin = getLauncherOrigin(originRow);
+    const target = getAimTarget(aimIndex, state);
 
     const dxTotal = target.x - origin.x;
     const dyTotal = target.y - origin.y;
@@ -194,9 +222,10 @@
     let hitType = "ceiling";
     let hitBubble = null;
     let hitX = target.x;
-    let hitY = target.y;
+    let hitY = BUBBLE_RADIUS;
 
-    const maxDist = len + 2.0;
+    const distToCeiling = uy < 0 ? (BUBBLE_RADIUS - origin.y) / uy : len;
+    const maxDist = Math.max(len + 2.0, distToCeiling + 0.5);
     const collDistSq = COLLISION_DIST * COLLISION_DIST;
     let stepCount = 0;
 
@@ -204,6 +233,14 @@
       const px = origin.x + ux * d;
       const py = origin.y + uy * d;
       stepCount += 1;
+
+      if (px < BUBBLE_RADIUS || px > BOARD_WIDTH - BUBBLE_RADIUS) {
+        hitType = "ceiling";
+        hitX = Math.max(BUBBLE_RADIUS, Math.min(BOARD_WIDTH - BUBBLE_RADIUS, prevX));
+        hitY = prevY;
+        points.push({ x: hitX, y: hitY });
+        break;
+      }
 
       if (stepCount % 6 === 0) {
         points.push({ x: px, y: py });

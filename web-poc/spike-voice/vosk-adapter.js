@@ -133,11 +133,22 @@
       }
       const grammarJson = JSON.stringify(grammar);
       recognizer = new model.KaldiRecognizer(TARGET_SAMPLE_RATE, grammarJson);
+      if (typeof recognizer.setWords === "function") {
+        try {
+          recognizer.setWords(true);
+        } catch (_setWordsErr) {
+          // Older Vosk WASM builds may not expose setWords; continue gracefully.
+        }
+      }
 
       recognizer.on("result", function (message) {
         const text = message && message.result && message.result.text ? message.result.text : "";
+        const words =
+          message && message.result && Array.isArray(message.result.result)
+            ? message.result.result
+            : undefined;
         if (text) {
-          onResult({ text, timestampMs: performance.now() });
+          onResult({ text, words, timestampMs: performance.now() });
         }
       });
       if (onPartialResult) {

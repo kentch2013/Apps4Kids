@@ -11,6 +11,7 @@
   const DEFAULT_MODEL_URL = "./spike-voice/vendor/vosk/vosk-model-small-en-us-0.15.tar.gz";
   const DEFAULT_SCRIPT_URL = "./spike-voice/vendor/vosk/vosk.js";
   const DEFAULT_FRAME_SIZE = 4096;
+  const VAD_HANGOVER_FRAMES = 6;
   const loadedWorkletModulesByCtx = typeof WeakMap === "function" ? new WeakMap() : null;
 
   function createVoiceController(options) {
@@ -51,6 +52,7 @@
     let stageAFrames = [];
     let stageAStart = 0;
     let vadThreshold = 0.02;
+    let vadHangoverFrames = 0;
     let stageBSession = null;
     let audioSessionActivated = false;
 
@@ -184,8 +186,9 @@
       if (!input || !input.length) return;
       const ctx = audioCtxOverride || activeAudioCtx;
 
+      let frameStats = null;
       if (calMod && typeof calMod.analyzeFrame === "function") {
-        const frameStats = calMod.analyzeFrame(input);
+        frameStats = calMod.analyzeFrame(input);
         const pct = Math.min(100, Math.round(frameStats.rms * 400));
         onMeterLevel(pct, frameStats);
       }
@@ -214,6 +217,21 @@
         typeof resamplerMod.downsampleFloat32 === "function" &&
         shouldFeedRecognizer()
       ) {
+        let shouldAcceptByVad = true;
+        if (frameStats && typeof frameStats.rms === "number") {
+          if (frameStats.rms >= vadThreshold) {
+            vadHangoverFrames = VAD_HANGOVER_FRAMES;
+            shouldAcceptByVad = true;
+          } else if (vadHangoverFrames > 0) {
+            vadHangoverFrames -= 1;
+            shouldAcceptByVad = true;
+          } else {
+            shouldAcceptByVad = false;
+          }
+        }
+        if (!shouldAcceptByVad) {
+          return;
+        }
         const downsampled = resamplerMod.downsampleFloat32(input, ctx.sampleRate, 16000);
         if (downsampled && downsampled.length > 0) {
           if (!reusableBuf16 || reusableBuf16.length !== downsampled.length) {
@@ -244,6 +262,7 @@
         } catch (_e) {}
         silentGain = null;
       }
+      vadHangoverFrames = 0;
       reusableBuf16 = null;
       activeAudioCtx = null;
     }
@@ -373,6 +392,7 @@
     function teardown() {
       voicePhase = "idle";
       gated = false;
+      vadHangoverFrames = 0;
       stageAFrames = [];
       stageAStart = 0;
       stageBSession = null;

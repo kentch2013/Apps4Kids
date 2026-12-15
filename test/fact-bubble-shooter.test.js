@@ -1079,3 +1079,132 @@ test("20. Fact Bubbles partial voice debouncing/aliases, dry-run bar mode check,
 
   ctrl.unmount();
 });
+
+// 21. Stateless utterance-scoped voice cursor, repeated commands ("left left left"), partial-shoot rejection, and word-confidence gating
+test("21. Voice cursor executes repeated commands without cross-utterance bleed, blocks partial shoots, and enforces confidence thresholds", () => {
+  const BubbleApp = require(path.join(__dirname, "..", "web-poc", "games", "fact-bubble-shooter", "app.js"));
+  const ctrl = BubbleApp.createController({
+    hexEngine: Engine,
+    rulesMod: Rules,
+    playSfx: () => {},
+    onRoundWin: () => {},
+    onStopCommand: () => {},
+  });
+  ctrl.mount(null, { gameId: "fact-bubble-shooter", bubbleOptions: { mode: "clear", rangePreset: "1-8" } });
+  const st = ctrl.getState();
+
+  // 21a. Multi-command single final "left left left" executes all 3 steps
+  st.aimIndex = 3;
+  const tripleFinal = ctrl.onVoiceResult({ text: "left left left", isFinal: true, timestampMs: 1000 });
+  assert.strictEqual(tripleFinal.action, "aim");
+  assert.strictEqual(st.aimIndex, 0, '"left left left" must move aimIndex 3 -> 0');
+
+  // 21b. Incremental growing partials "right" -> "right right" -> "right right right" within <320ms
+  const rp1 = ctrl.onVoiceResult({ text: "right", isPartial: true, timestampMs: 1100 });
+  assert.strictEqual(rp1.action, "aim");
+  assert.strictEqual(st.aimIndex, 1);
+
+  const rp2 = ctrl.onVoiceResult({ text: "right right", isPartial: true, timestampMs: 1150 });
+  assert.strictEqual(rp2.action, "aim");
+  assert.strictEqual(st.aimIndex, 2, "Second appended token in growing partial must not be blocked by 320ms debounce");
+
+  const rp3 = ctrl.onVoiceResult({ text: "right right right", isPartial: true, timestampMs: 1200 });
+  assert.strictEqual(rp3.action, "aim");
+  assert.strictEqual(st.aimIndex, 3);
+
+  // Matching final dedupes cleanly and resets utterance cursor
+  const rf = ctrl.onVoiceResult({ text: "right right right", isFinal: true, timestampMs: 1250 });
+  assert.strictEqual(rf.action, "ignore");
+  assert.strictEqual(rf.reason, "deduped_final");
+  assert.strictEqual(st.aimIndex, 3);
+
+  // 21c. Immediate next utterance "right" 50ms later is NOT influenced by previous command
+  const nextRight = ctrl.onVoiceResult({ text: "right", isFinal: true, timestampMs: 1300 });
+  assert.strictEqual(nextRight.action, "aim");
+  assert.strictEqual(st.aimIndex, 4, "Immediate subsequent utterance must not be blocked by prior command");
+
+  // 21d. Partial followed by "[unk]" final resets cursor so next identical partial succeeds
+  const lp1 = ctrl.onVoiceResult({ text: "left", isPartial: true, timestampMs: 1400 });
+  assert.strictEqual(lp1.action, "aim");
+  assert.strictEqual(st.aimIndex, 3);
+
+  const unkFinal = ctrl.onVoiceResult({ text: "[unk]", isFinal: true, timestampMs: 1450 });
+  assert.strictEqual(unkFinal.action, "ignore");
+
+  const lp2 = ctrl.onVoiceResult({ text: "left", isPartial: true, timestampMs: 1500 });
+  assert.strictEqual(lp2.action, "aim");
+  assert.strictEqual(st.aimIndex, 2, 'Partial after "[unk]" final must execute cleanly without stale cursor bleed');
+
+  // Clear cursor with empty final
+  ctrl.onVoiceResult({ text: "", isFinal: true, timestampMs: 1550 });
+
+  // 21e. Partial "shoot" / "fire" must NEVER trigger a shot
+  const shotsBefore = st.shotsFired;
+  const partialShoot = ctrl.onVoiceResult({ text: "shoot", isPartial: true, timestampMs: 1600 });
+  assert.strictEqual(partialShoot.action, "ignore");
+  assert.strictEqual(partialShoot.reason, "partial_shoot_ignored");
+  assert.strictEqual(st.shotsFired, shotsBefore, 'Partial "shoot" must never fire');
+
+  const partialFire = ctrl.onVoiceResult({ text: "fire", isPartial: true, timestampMs: 1650 });
+  assert.strictEqual(partialFire.action, "ignore");
+  assert.strictEqual(partialFire.reason, "partial_shoot_ignored");
+  assert.strictEqual(st.shotsFired, shotsBefore, 'Partial "fire" must never fire');
+
+  // 21f. Low-confidence final "shoot" is rejected; high-confidence final "shoot" succeeds
+  const lowConfShoot = ctrl.onVoiceResult({
+    text: "shoot",
+    words: [{ word: "shoot", conf: 0.42 }],
+    isFinal: true,
+    timestampMs: 1700,
+  });
+  assert.strictEqual(lowConfShoot.action, "ignore");
+  assert.strictEqual(lowConfShoot.reason, "low_confidence");
+  assert.strictEqual(st.shotsFired, shotsBefore, "Low-confidence shoot must be rejected");
+
+  const highConfShoot = ctrl.onVoiceResult({
+    text: "shoot",
+    words: [{ word: "shoot", conf: 0.91 }],
+    isFinal: true,
+    timestampMs: 1800,
+  });
+  assert.strictEqual(highConfShoot.action, "shoot");
+  assert.strictEqual(st.shotsFired, shotsBefore + 1, "High-confidence final shoot must fire");
+
+  ctrl.unmount();
+});
+
+// 22. Frontier-targeted straight-line aiming reaches far-left and far-right slots on populated boards
+test("22. Frontier-targeted aiming reaches far-left and far-right playable columns on 3-row and 5-row boards", () => {
+  // 3-row full starter board (matches screenshot)
+  const st3 = Engine.createGameState({ mode: "clear", currentBubble: 1, nextBubble: 2 });
+  for (let r = 0; r < 3; r += 1) {
+    for (let c = 0; c < st3.grid[r].length; c += 1) {
+      st3.grid[r][c] = { value: 5 };
+    }
+  }
+  const traj3Left = Engine.computeTrajectory(st3, 0);
+  const traj3Right = Engine.computeTrajectory(st3, 6);
+  assert.strictEqual(traj3Left.hitType, "bubble");
+  assert.deepStrictEqual(traj3Left.landingCell, { row: 3, col: 0 }, "aimIndex=0 must reach far-left (3,0)");
+  assert.strictEqual(traj3Right.hitType, "bubble");
+  assert.deepStrictEqual(traj3Right.landingCell, { row: 3, col: 5 }, "aimIndex=6 must reach far-right (3,5)");
+  assert.deepStrictEqual(
+    traj3Left.origin,
+    Engine.getLauncherOrigin(st3.maxRows),
+    "computeTrajectory() must use unified getLauncherOrigin(state.maxRows)"
+  );
+
+  // 5-row full board
+  const st5 = Engine.createGameState({ mode: "clear", currentBubble: 1, nextBubble: 2 });
+  for (let r = 0; r < 5; r += 1) {
+    for (let c = 0; c < st5.grid[r].length; c += 1) {
+      st5.grid[r][c] = { value: 5 };
+    }
+  }
+  const traj5Left = Engine.computeTrajectory(st5, 0);
+  const traj5Right = Engine.computeTrajectory(st5, 6);
+  assert.strictEqual(traj5Left.hitType, "bubble");
+  assert.deepStrictEqual(traj5Left.landingCell, { row: 5, col: 0 }, "aimIndex=0 must reach far-left (5,0)");
+  assert.strictEqual(traj5Right.hitType, "bubble");
+  assert.deepStrictEqual(traj5Right.landingCell, { row: 5, col: 5 }, "aimIndex=6 must reach far-right (5,5)");
+});

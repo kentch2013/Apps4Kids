@@ -428,7 +428,54 @@ async function main() {
     voiceSafe.teardown();
   });
 
-  console.log("ALL 7 VOICE CONTROLLER TESTS PASSED.");
+  // 8. RMS VAD gating suppresses sub-threshold ambient noise and releases after hangover frames
+  await runTest("8. processAudioFrame() gates sub-threshold ambient frames via vadThreshold with hangover decay", async () => {
+    const acceptedBuffers = [];
+    const mockVoskAdapter = {
+      async createOfflineRecognizer(cfg) {
+        return {
+          mode: "vosk-wasm",
+          grammar: cfg.grammar,
+          acceptWaveform(buf) {
+            acceptedBuffers.push(buf);
+          },
+          terminate() {},
+        };
+      },
+    };
+    const voice = VoiceControllerMod.createVoiceController({
+      calMod: CalMod,
+      resamplerMod: ResamplerMod,
+      voskAdapterMod: mockVoskAdapter,
+    });
+    await voice.initRecognizer(["left", "right", "shoot"]);
+    voice.setPhase("playing");
+    const ctx = createMockAudioContext({ sampleRate: 48000 });
+
+    // Ambient noise below default vadThreshold (0.02) must NOT be forwarded
+    const quietFrame = new Float32Array(2048).fill(0.005);
+    voice.processAudioFrame(quietFrame, ctx);
+    voice.processAudioFrame(quietFrame, ctx);
+    assert.strictEqual(acceptedBuffers.length, 0, "Sub-threshold ambient noise frames must be suppressed before speech");
+
+    // Speech frame above vadThreshold IS forwarded
+    const speechFrame = new Float32Array(2048).fill(0.08);
+    voice.processAudioFrame(speechFrame, ctx);
+    assert.strictEqual(acceptedBuffers.length, 1, "Speech frame above vadThreshold must be forwarded");
+
+    // Hangover window forwards 6 trailing quiet frames for clean endpointing, then mutes again
+    for (let i = 0; i < 6; i += 1) {
+      voice.processAudioFrame(quietFrame, ctx);
+    }
+    assert.strictEqual(acceptedBuffers.length, 7, "Hangover window must forward 6 trailing frames for Vosk endpointing");
+
+    voice.processAudioFrame(quietFrame, ctx);
+    assert.strictEqual(acceptedBuffers.length, 7, "Quiet frames after hangover expiry must be suppressed");
+
+    voice.teardown();
+  });
+
+  console.log("ALL 8 VOICE CONTROLLER TESTS PASSED.");
 }
 
 main().catch((err) => {

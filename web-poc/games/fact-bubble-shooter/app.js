@@ -21,6 +21,8 @@
   const VOICE_GRAMMAR = Object.freeze(["left", "right", "shoot", "fire", "[unk]"]);
   const AIM_PARTIAL_DEBOUNCE_MS = 320;
   const FINAL_DEDUPE_MS = 650;
+  const SHOOT_MIN_CONFIDENCE = 0.78;
+  const AIM_MIN_CONFIDENCE = 0.55;
   const FLIGHT_ANIM_MS = 360;
   const FLIGHT_LOCK_MS = 450;
   const POP_ANIM_MS = 450;
@@ -164,24 +166,59 @@
     return null;
   }
 
-  function parseVoiceCommand(rawText, directionalVoiceMod) {
-    const clean = normalizeText(rawText);
-    if (!clean) return null;
-    const dirMod = resolveDirectionalVoiceMod(directionalVoiceMod);
-    const tokens = clean.split(" ");
-    for (let i = tokens.length - 1; i >= 0; i -= 1) {
-      const tok = tokens[i];
-      if (tok === "stop" || tok === "quit" || tok === "exit") return "stop";
-      if (tok === "shoot" || tok === "fire") return "shoot";
-      if (dirMod) {
-        const dir = dirMod.normalizeDirectionToken(tok);
-        if (dir === "left" || dir === "right") return dir;
-      }
-      if (Object.prototype.hasOwnProperty.call(FALLBACK_DIR_ALIASES, tok)) {
-        return FALLBACK_DIR_ALIASES[tok];
-      }
+  function classifyCommandToken(tok, dirMod) {
+    if (!tok || tok === "unk") return null;
+    if (tok === "stop" || tok === "quit" || tok === "exit") return "stop";
+    if (tok === "shoot" || tok === "fire") return "shoot";
+    if (dirMod) {
+      const dir = dirMod.normalizeDirectionToken(tok);
+      if (dir === "left" || dir === "right") return dir;
+    }
+    if (Object.prototype.hasOwnProperty.call(FALLBACK_DIR_ALIASES, tok)) {
+      return FALLBACK_DIR_ALIASES[tok];
     }
     return null;
+  }
+
+  function parseVoiceCommands(rawText, directionalVoiceMod, wordEntries) {
+    const dirMod = resolveDirectionalVoiceMod(directionalVoiceMod);
+    const commands = [];
+
+    if (Array.isArray(wordEntries) && wordEntries.length > 0) {
+      for (let i = 0; i < wordEntries.length; i += 1) {
+        const entry = wordEntries[i];
+        if (!entry || typeof entry.word !== "string") continue;
+        const cleanWord = normalizeText(entry.word);
+        if (!cleanWord) continue;
+        const subTokens = cleanWord.split(" ");
+        for (let j = 0; j < subTokens.length; j += 1) {
+          const cmd = classifyCommandToken(subTokens[j], dirMod);
+          if (!cmd) continue;
+          if (typeof entry.conf === "number" && Number.isFinite(entry.conf)) {
+            if (cmd === "shoot" && entry.conf < SHOOT_MIN_CONFIDENCE) continue;
+            if ((cmd === "left" || cmd === "right") && entry.conf < AIM_MIN_CONFIDENCE) continue;
+          }
+          commands.push(cmd);
+        }
+      }
+      return commands;
+    }
+
+    const clean = normalizeText(rawText);
+    if (!clean) return commands;
+    const tokens = clean.split(" ");
+    for (let i = 0; i < tokens.length; i += 1) {
+      const cmd = classifyCommandToken(tokens[i], dirMod);
+      if (cmd) {
+        commands.push(cmd);
+      }
+    }
+    return commands;
+  }
+
+  function parseVoiceCommand(rawText, directionalVoiceMod) {
+    const commands = parseVoiceCommands(rawText, directionalVoiceMod);
+    return commands.length > 0 ? commands[commands.length - 1] : null;
   }
 
   function toSvgX(boardX) {
@@ -230,9 +267,7 @@
     let animatingPopCells = [];
     let animatingDropCells = [];
     let lastShotSummary = null;
-    let lastPartialCmd = null;
-    let lastPartialAtMs = -Infinity;
-    let lastPartialTokenCount = 0;
+    let consumedCmdsInUtterance = [];
     let keydownHandler = null;
 
     function cancelFlightRaf() {
@@ -269,9 +304,7 @@
       activeEquationBanner = "";
       animatingPopCells = [];
       animatingDropCells = [];
-      lastPartialCmd = null;
-      lastPartialAtMs = -Infinity;
-      lastPartialTokenCount = 0;
+      consumedCmdsInUtterance = [];
     }
 
     function computeCannonAngleDeg(launcherOrigin, aimIndex) {
@@ -943,48 +976,99 @@
       if (!state || !payload) return { action: "ignore" };
       const text = typeof payload === "string" ? payload : payload.text || "";
       const isPartial = Boolean(payload && typeof payload === "object" && payload.isPartial);
-      const nowMs =
-        payload && typeof payload === "object" && Number.isFinite(payload.timestampMs)
-          ? payload.timestampMs
-          : Date.now();
-      const cmd = parseVoiceCommand(text, directionalVoiceMod);
-      if (!cmd) return { action: "ignore" };
-
-      const cleanTokens = normalizeText(text).split(" ").filter(Boolean);
-      const tokenCount = cleanTokens.length;
+      const wordEntries =
+        payload && typeof payload === "object" && Array.isArray(payload.words)
+          ? payload.words
+          : null;
 
       if (isPartial) {
-        if (cmd === lastPartialCmd) {
-          const elapsed = nowMs - lastPartialAtMs;
-          if (elapsed >= 0 && (elapsed < AIM_PARTIAL_DEBOUNCE_MS || tokenCount <= lastPartialTokenCount)) {
-            return { action: "ignore", reason: "debounced" };
+        const cleanPartial = normalizeText(text);
+        if (!cleanPartial) {
+          consumedCmdsInUtterance = [];
+          return { action: "ignore" };
+        }
+        const allPartialCmds = parseVoiceCommands(text, directionalVoiceMod);
+        if (allPartialCmds.length === 0) {
+          return { action: "ignore" };
+        }
+        const aimCmds = allPartialCmds.filter(function (c) {
+          return c === "left" || c === "right";
+        });
+        if (aimCmds.length === 0) {
+          return { action: "ignore", reason: "partial_shoot_ignored" };
+        }
+
+        let isPrefix = consumedCmdsInUtterance.length <= aimCmds.length;
+        if (isPrefix) {
+          for (let i = 0; i < consumedCmdsInUtterance.length; i += 1) {
+            if (aimCmds[i] !== consumedCmdsInUtterance[i]) {
+              isPrefix = false;
+              break;
+            }
           }
         }
-        const res = handleCommand(cmd);
-        if (res && res.action !== "ignore") {
-          lastPartialCmd = cmd;
-          lastPartialAtMs = nowMs;
-          lastPartialTokenCount = tokenCount;
+        if (!isPrefix) {
+          consumedCmdsInUtterance = [];
         }
-        return res;
+
+        const delta = aimCmds.slice(consumedCmdsInUtterance.length);
+        if (delta.length === 0) {
+          return { action: "ignore", reason: "debounced" };
+        }
+
+        let lastRes = { action: "ignore" };
+        for (let i = 0; i < delta.length; i += 1) {
+          const stepRes = handleCommand(delta[i]);
+          consumedCmdsInUtterance.push(delta[i]);
+          if (stepRes) {
+            lastRes = stepRes;
+          }
+        }
+        return lastRes;
       }
 
-      if (lastPartialCmd && cmd === lastPartialCmd) {
-        const elapsed = nowMs - lastPartialAtMs;
-        const prevTokenCount = lastPartialTokenCount;
-        lastPartialCmd = null;
-        lastPartialAtMs = -Infinity;
-        lastPartialTokenCount = 0;
-        if (elapsed >= 0 && elapsed < FINAL_DEDUPE_MS && tokenCount <= prevTokenCount) {
-          return { action: "ignore", reason: "deduped_final" };
+      // Final result: unconditionally clear utterance cursor so prior commands never influence future ones
+      const prevConsumed = consumedCmdsInUtterance.slice();
+      consumedCmdsInUtterance = [];
+
+      const cmds = parseVoiceCommands(text, directionalVoiceMod, wordEntries);
+      if (cmds.length === 0) {
+        if (
+          wordEntries &&
+          wordEntries.length > 0 &&
+          parseVoiceCommands(text, directionalVoiceMod).length > 0
+        ) {
+          return { action: "ignore", reason: "low_confidence" };
         }
-      } else {
-        lastPartialCmd = null;
-        lastPartialAtMs = -Infinity;
-        lastPartialTokenCount = 0;
+        return { action: "ignore" };
       }
 
-      return handleCommand(cmd);
+      let matchedPrefix = 0;
+      while (
+        matchedPrefix < prevConsumed.length &&
+        matchedPrefix < cmds.length &&
+        cmds[matchedPrefix] === prevConsumed[matchedPrefix]
+      ) {
+        matchedPrefix += 1;
+      }
+
+      const delta = cmds.slice(matchedPrefix);
+      if (delta.length === 0) {
+        return { action: "ignore", reason: "deduped_final" };
+      }
+
+      let lastRes = { action: "ignore" };
+      for (let i = 0; i < delta.length; i += 1) {
+        const stepCmd = delta[i];
+        const stepRes = handleCommand(stepCmd);
+        if (stepRes) {
+          lastRes = stepRes;
+        }
+        if (stepCmd === "shoot" || stepCmd === "stop" || !state || state.status !== "playing") {
+          break;
+        }
+      }
+      return lastRes;
     }
 
     function installKeyboardFallback() {
@@ -1244,11 +1328,14 @@
     VOICE_GRAMMAR: VOICE_GRAMMAR,
     AIM_PARTIAL_DEBOUNCE_MS: AIM_PARTIAL_DEBOUNCE_MS,
     FINAL_DEDUPE_MS: FINAL_DEDUPE_MS,
+    SHOOT_MIN_CONFIDENCE: SHOOT_MIN_CONFIDENCE,
+    AIM_MIN_CONFIDENCE: AIM_MIN_CONFIDENCE,
     FLIGHT_ANIM_MS: FLIGHT_ANIM_MS,
     FLIGHT_LOCK_MS: FLIGHT_LOCK_MS,
     EQUATION_BANNER_MS: EQUATION_BANNER_MS,
     CHEERING_CRITTERS: CHEERING_CRITTERS,
     parseVoiceCommand: parseVoiceCommand,
+    parseVoiceCommands: parseVoiceCommands,
     formatEquationBanner: formatEquationBanner,
     buildRoundSummary: buildRoundSummary,
     createController: createController,
