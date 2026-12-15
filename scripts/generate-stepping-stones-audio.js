@@ -14,6 +14,8 @@ const TRAIL_SFX_SPECS = [
   { key: "river_hop", title: "River Stone Hop Plop", description: "Playful water plop and hop chime for correct stepping stone" },
   { key: "river_splash", title: "Gentle River Water Splash", description: "Soft playful water splash for wrong stepping stone retry" },
   { key: "river_cheer", title: "River Crossing Celebration Chime", description: "Upbeat celebratory river-crossing fanfare on reaching the far bank" },
+  { key: "pad_wobble", title: "Lily Pad Wobble Bubbles", description: "Gentle bubbling water cue signaling the frog's lily pad is wobbling" },
+  { key: "firefly_chime", title: "Firefly Streak Sparkle Chime", description: "Bright playful sparkle chime awarded on quick dry-feet streak hops" },
 ];
 
 const TRAIL_PROMPT_DEFS = {
@@ -156,6 +158,51 @@ function synthesizeRiverSfx(kind) {
       out[i] = 0.55 * env * (0.45 * white + 0.55 * Math.sin(phase));
     }
     return { samples: out, durationMs: Math.round(dur * 1000) };
+  }
+
+  if (kind === "pad_wobble") {
+    const dur = 0.3;
+    const n = Math.floor(SAMPLE_RATE * dur);
+    const out = new Float32Array(n);
+    const blips = [
+      { start: 0.0, len: 0.08, f0: 260, f1: 420 },
+      { start: 0.095, len: 0.08, f0: 300, f1: 480 },
+      { start: 0.19, len: 0.09, f0: 340, f1: 540 },
+    ];
+    for (const blip of blips) {
+      const startIdx = Math.floor(blip.start * SAMPLE_RATE);
+      const lenIdx = Math.floor(blip.len * SAMPLE_RATE);
+      let phase = 0;
+      for (let j = 0; j < lenIdx && startIdx + j < n; j++) {
+        const t = j / SAMPLE_RATE;
+        const frac = t / blip.len;
+        const freq = blip.f0 + (blip.f1 - blip.f0) * frac;
+        phase += (2 * Math.PI * freq) / SAMPLE_RATE;
+        const env = Math.sin(Math.PI * frac);
+        out[startIdx + j] += 0.45 * env * Math.sin(phase);
+      }
+    }
+    return { samples: out, durationMs: Math.round(dur * 1000) };
+  }
+
+  if (kind === "firefly_chime") {
+    const notes = [1318.51, 1760.0];
+    const noteDur = 0.08;
+    const tailDur = 0.14;
+    const totalDur = notes.length * noteDur + tailDur;
+    const n = Math.floor(SAMPLE_RATE * totalDur);
+    const out = new Float32Array(n);
+    for (let idx = 0; idx < notes.length; idx++) {
+      const start = Math.floor(idx * noteDur * SAMPLE_RATE);
+      const len = Math.floor((noteDur + tailDur) * SAMPLE_RATE);
+      const freq = notes[idx];
+      for (let j = 0; j < len && start + j < n; j++) {
+        const t = j / SAMPLE_RATE;
+        const env = Math.min(1, t / 0.006) * Math.exp(-10 * t);
+        out[start + j] += 0.36 * env * (Math.sin(2 * Math.PI * freq * t) + 0.22 * Math.sin(4 * Math.PI * freq * t));
+      }
+    }
+    return { samples: out, durationMs: Math.round(totalDur * 1000) };
   }
 
   // river_cheer: bouncy 5-note C5-D5-E5-G5-C6 river-crossing celebration

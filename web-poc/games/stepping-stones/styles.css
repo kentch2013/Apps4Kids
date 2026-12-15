@@ -61,6 +61,36 @@
   border-color: #b45309;
   transform: scale(1.2);
 }
+.trail-firefly-hud {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fef9c3;
+  border: 2px solid #eab308;
+  color: #713f12;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+}
+.trail-firefly-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, #fef08a 0%, #facc15 65%, #ca8a04 100%);
+  box-shadow: 0 0 6px rgba(250, 204, 21, 0.85);
+}
+@keyframes fireflyGlowPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.5); }
+  50% { transform: scale(1.06); box-shadow: 0 0 10px 2px rgba(250, 204, 21, 0.78); }
+}
+.trail-firefly-hud.has-streak {
+  background: #fef08a;
+  border-color: #ca8a04;
+  animation: fireflyGlowPulse 1.2s ease-in-out infinite;
+}
 .trail-goal-star {
   display: inline-flex;
   align-items: center;
@@ -73,6 +103,20 @@
   color: #713f12;
   font-size: 0.92rem;
   font-weight: 700;
+  user-select: none;
+}
+.trail-dry-feet-badge {
+  position: absolute;
+  bottom: 4px;
+  left: 10px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fef08a;
+  border: 2px solid #ca8a04;
+  color: #713f12;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
   user-select: none;
 }
 .trail-far-goal {
@@ -318,6 +362,49 @@
   justify-content: center;
   overflow: visible;
 }
+@keyframes trailPadWobble {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(3px) rotate(-6deg); }
+  50% { transform: translateY(5px) rotate(0deg); }
+  75% { transform: translateY(3px) rotate(6deg); }
+}
+.trail-perch-pad.is-wobbling {
+  border-color: #f59e0b;
+  box-shadow: 0 0 0 4px rgba(251, 191, 36, 0.55), 0 4px 0 rgba(12, 74, 110, 0.28);
+  animation: trailPadWobble 520ms ease-in-out infinite;
+}
+.trail-perch-pad.on-safety-log {
+  border-radius: 18px;
+  background: linear-gradient(180deg, #d97706 0%, #b45309 65%, #92400e 100%);
+  border-color: #78350f;
+  box-shadow: 0 4px 0 rgba(12, 74, 110, 0.32);
+}
+@keyframes trailWobbleBubble {
+  0% { transform: translateY(6px) scale(0.7); opacity: 0.9; }
+  100% { transform: translateY(-18px) scale(1.15); opacity: 0; }
+}
+.trail-wobble-bubbles {
+  position: absolute;
+  inset: -10px -8px 0 -8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+}
+.trail-wobble-bubble {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(224, 242, 254, 0.9);
+  border: 2px solid #0284c7;
+  animation: trailWobbleBubble 760ms ease-out infinite;
+}
+.trail-wobble-bubble:nth-child(2) {
+  animation-delay: 220ms;
+}
+.trail-wobble-bubble:nth-child(3) {
+  animation-delay: 440ms;
+}
 .trail-perch-track.cols-2 .trail-perch-pad.lane-left {
   grid-column: 1;
 }
@@ -520,7 +607,10 @@
   .trail-frog-actor.is-hopping,
   .trail-mascot.mood-hop,
   .trail-mascot.mood-wiggle,
-  .trail-mascot.mood-celebrate {
+  .trail-mascot.mood-celebrate,
+  .trail-firefly-hud.has-streak,
+  .trail-perch-pad.is-wobbling,
+  .trail-wobble-bubble {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
   }

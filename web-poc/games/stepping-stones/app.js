@@ -246,11 +246,22 @@
               ? "splashing"
               : "ready";
 
+        const padPhase = state.padPhase || "steady";
+        const streakCount = Number(state.streak) || 0;
+        const fireflyCount = Number(state.fireflies) || 0;
+        const safetyLogActive = Boolean(state.safetyLogActive);
+        const dryFeetCrossing = Boolean(state.dryFeetCrossing);
+
         boardEl.setAttribute("data-phase", phase);
         boardEl.setAttribute("data-frog-perch", effectivePerch);
         boardEl.setAttribute("data-frog-lane", effectiveLane);
         boardEl.setAttribute("data-completed-steps", String(completedSteps));
         boardEl.setAttribute("data-total-steps", String(totalSteps));
+        boardEl.setAttribute("data-pad-phase", padPhase);
+        boardEl.setAttribute("data-streak", String(streakCount));
+        boardEl.setAttribute("data-fireflies", String(fireflyCount));
+        boardEl.setAttribute("data-safety-log", safetyLogActive ? "true" : "false");
+        boardEl.setAttribute("data-dry-feet", dryFeetCrossing ? "true" : "false");
 
         const spriteSrc =
           crittersMod && typeof crittersMod.getCritterSpritePath === "function"
@@ -286,6 +297,24 @@
         }
         progressEl.appendChild(dotsWrap);
 
+        const fireflyHud = document.createElement("span");
+        fireflyHud.className =
+          "trail-firefly-hud" + (streakCount >= 2 ? " has-streak" : "");
+        fireflyHud.setAttribute("aria-label", "Firefly streak");
+        fireflyHud.setAttribute("data-fireflies", String(fireflyCount));
+        fireflyHud.setAttribute("data-streak", String(streakCount));
+
+        const fireflyDot = document.createElement("span");
+        fireflyDot.className = "trail-firefly-dot";
+        fireflyDot.setAttribute("aria-hidden", "true");
+        fireflyHud.appendChild(fireflyDot);
+
+        const fireflyNum = document.createElement("span");
+        fireflyNum.className = "trail-firefly-count";
+        fireflyNum.textContent = String(fireflyCount);
+        fireflyHud.appendChild(fireflyNum);
+        progressEl.appendChild(fireflyHud);
+
         const goalPill = document.createElement("span");
         goalPill.className = "trail-goal-star";
         goalPill.setAttribute("aria-hidden", "true");
@@ -295,7 +324,9 @@
 
         const farGoalEl = document.createElement("div");
         farGoalEl.className =
-          "trail-far-goal" + (effectivePerch === "far-bank" ? " reached" : "");
+          "trail-far-goal" +
+          (effectivePerch === "far-bank" ? " reached" : "") +
+          (effectivePerch === "far-bank" && dryFeetCrossing ? " dry-feet" : "");
         farGoalEl.setAttribute("data-far-goal", "true");
 
         const farCrown = document.createElement("span");
@@ -312,6 +343,12 @@
               isHopping: false,
             })
           );
+          if (dryFeetCrossing) {
+            const dryBadge = document.createElement("span");
+            dryBadge.className = "trail-dry-feet-badge";
+            dryBadge.textContent = "Dry-Feet Crossing!";
+            farGoalEl.appendChild(dryBadge);
+          }
         }
         farBankEl.appendChild(farGoalEl);
         boardEl.appendChild(farBankEl);
@@ -406,8 +443,27 @@
             "trail-perch-track " + (frogCols >= 3 ? "cols-3" : "cols-2");
 
           const perchPad = document.createElement("div");
-          perchPad.className = "trail-perch-pad lane-" + frogLane;
+          let perchPadCls = "trail-perch-pad lane-" + frogLane;
+          if (!isHopping && padPhase === "wobble") {
+            perchPadCls += " is-wobbling";
+          }
+          if (safetyLogActive) {
+            perchPadCls += " on-safety-log";
+          }
+          perchPad.className = perchPadCls;
           perchPad.setAttribute("data-perch-lane", frogLane);
+          perchPad.setAttribute("data-pad-phase", padPhase);
+          if (!isHopping && padPhase === "wobble") {
+            const bubblesEl = document.createElement("div");
+            bubblesEl.className = "trail-wobble-bubbles";
+            bubblesEl.setAttribute("aria-hidden", "true");
+            for (let b = 0; b < 3; b++) {
+              const bubble = document.createElement("span");
+              bubble.className = "trail-wobble-bubble";
+              bubblesEl.appendChild(bubble);
+            }
+            perchPad.appendChild(bubblesEl);
+          }
           if (perchedItemId) {
             perchPad.setAttribute("data-perch-item-id", perchedItemId);
             const perchedAsset = itemsMap[perchedItemId];
@@ -526,6 +582,9 @@
           stoneCount
         );
         playSfx(res.sfx || "river_hop");
+        if (res.bonusSfx) {
+          playSfx(res.bonusSfx);
+        }
 
         const completeHop = function () {
           hopTimerId = null;
@@ -538,10 +597,32 @@
             mascotAnim = "celebrate";
             justPoppedRowIndex = -1;
             renderBoard();
+            const roundSummary = res.dryFeetCrossing
+              ? {
+                  headline: "Dry-Feet Crossing!",
+                  detail:
+                    "Fireflies: " +
+                    String(res.fireflies || 0) +
+                    " · Best Streak: " +
+                    String(res.bestStreak || 0),
+                  cheeringCritters: [mascotSpecies],
+                }
+              : res.fireflies > 0
+                ? {
+                    headline: "River Crossed!",
+                    detail:
+                      "Fireflies: " +
+                      String(res.fireflies || 0) +
+                      " · Best Streak: " +
+                      String(res.bestStreak || 0),
+                    cheeringCritters: [mascotSpecies],
+                  }
+                : undefined;
             onRoundWin(
               res.stars,
               computeMaxStars(engine.getState()),
-              res.winSfx || "river_cheer"
+              res.winSfx || "river_cheer",
+              roundSummary
             );
           } else {
             frogPerch = "stone";
@@ -622,15 +703,79 @@
       return res;
     }
 
+    function triggerSplashReaction() {
+      if (splashTimerId !== null && clearTimeoutFn) {
+        clearTimeoutFn(splashTimerId);
+        splashTimerId = null;
+      }
+      mascotAnim = "wiggle";
+      frogMood = "bopped";
+      if (splashDurationMs > 0 && setTimeoutFn) {
+        splashTimerId = setTimeoutFn(function () {
+          splashTimerId = null;
+          if (!pendingHop && engine) {
+            mascotAnim = "idle";
+            frogMood = "normal";
+            renderBoard();
+          }
+        }, splashDurationMs);
+      }
+    }
+
+    function syncFrogPerchToRow(nextRowIndex) {
+      if (!engine || nextRowIndex <= 0) {
+        frogPerch = "bank";
+        frogLane = "center";
+        perchedItemId = null;
+        return;
+      }
+      const st = engine.getState();
+      const prevEntry =
+        st && Array.isArray(st.pathHistory) && st.pathHistory.length >= nextRowIndex
+          ? st.pathHistory[nextRowIndex - 1]
+          : null;
+      const prevRow =
+        st && Array.isArray(st.trail) ? st.trail[nextRowIndex - 1] || null : null;
+      const cols =
+        prevRow && Array.isArray(prevRow.stones) ? prevRow.stones.length : frogCols;
+      frogPerch = "stone";
+      frogCols = cols;
+      frogLane = prevEntry ? getLaneForStone(prevEntry.stoneIndex, cols) : "center";
+      perchedItemId = prevEntry ? prevEntry.itemId : null;
+    }
+
     function handleTick(nowMs) {
       if (!engine || pendingHop) return [];
-      const events = engine.tick(nowMs);
+      const events = engine.tick(nowMs, { paused: Boolean(isPromptMicGated()) });
       if (events.length > 0) {
         justPoppedRowIndex = -1;
+        for (const ev of events) {
+          if (ev.type === "pad_sink") {
+            if (ev.consequence === "step_back") {
+              syncFrogPerchToRow(ev.nextRowIndex);
+            }
+            triggerSplashReaction();
+          }
+        }
         renderBoard();
         for (const ev of events) {
           if (ev.type === "hint" && ev.audioSequence) {
             playHintSequence(ev.audioSequence);
+          } else if (ev.type === "pad_sink") {
+            if (ev.sfx) playSfx(ev.sfx);
+            if (
+              ev.consequence === "safety_log" &&
+              Array.isArray(ev.audioSequence) &&
+              ev.audioSequence.length > 0
+            ) {
+              playHintSequence(ev.audioSequence);
+            } else if (
+              ev.consequence === "step_back" &&
+              Array.isArray(ev.audioSequence) &&
+              ev.audioSequence.length > 0
+            ) {
+              playPromptSequence(ev.audioSequence);
+            }
           } else if (ev.sfx) {
             playSfx(ev.sfx);
           }
