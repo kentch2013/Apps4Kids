@@ -461,6 +461,294 @@
       "text": "Hop to the color of a rainy cloud!",
       "format": "wav",
       "duration_ms": 3675
+    },
+    "trail_and": {
+      "path": "assets/audio/prompts/trail_and.wav",
+      "text": "and",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_num_biggest": {
+      "path": "assets/audio/prompts/trail_num_biggest.wav",
+      "text": "Hop to the biggest number!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_num_smallest": {
+      "path": "assets/audio/prompts/trail_num_smallest.wav",
+      "text": "Hop to the smallest number!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_num_before": {
+      "path": "assets/audio/prompts/trail_num_before.wav",
+      "text": "Hop to the number right before",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_num_between": {
+      "path": "assets/audio/prompts/trail_num_between.wav",
+      "text": "Hop to the number between",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_shape_circle_wheel": {
+      "path": "assets/audio/prompts/trail_shape_circle_wheel.wav",
+      "text": "Hop to the shape like a bicycle wheel!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_shape_circle_clock": {
+      "path": "assets/audio/prompts/trail_shape_circle_clock.wav",
+      "text": "Hop to the shape like a round wall clock!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_shape_triangle_pizza": {
+      "path": "assets/audio/prompts/trail_shape_triangle_pizza.wav",
+      "text": "Hop to the shape like a pizza slice!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_shape_triangle_roof": {
+      "path": "assets/audio/prompts/trail_shape_triangle_roof.wav",
+      "text": "Hop to the shape like a pointy house roof!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_shape_square_window": {
+      "path": "assets/audio/prompts/trail_shape_square_window.wav",
+      "text": "Hop to the shape like a square windowpane!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_shape_square_checker": {
+      "path": "assets/audio/prompts/trail_shape_square_checker.wav",
+      "text": "Hop to the shape like a checkerboard tile!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_shape_rectangle_door": {
+      "path": "assets/audio/prompts/trail_shape_rectangle_door.wav",
+      "text": "Hop to the shape like a tall bedroom door!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_shape_rectangle_book": {
+      "path": "assets/audio/prompts/trail_shape_rectangle_book.wav",
+      "text": "Hop to the shape like a storybook!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_shape_star_points": {
+      "path": "assets/audio/prompts/trail_shape_star_points.wav",
+      "text": "Hop to the shape with five pointy tips!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_shape_heart_valentine": {
+      "path": "assets/audio/prompts/trail_shape_heart_valentine.wav",
+      "text": "Hop to the Valentine shape!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_shape_oval_stretched": {
+      "path": "assets/audio/prompts/trail_shape_oval_stretched.wav",
+      "text": "Hop to the stretched round shape!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_shape_diamond_jewel": {
+      "path": "assets/audio/prompts/trail_shape_diamond_jewel.wav",
+      "text": "Hop to the shape that sparkles like a jewel!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_shape_pentagon_house": {
+      "path": "assets/audio/prompts/trail_shape_pentagon_house.wav",
+      "text": "Hop to the five-sided house shape!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_shape_hexagon_honeycomb": {
+      "path": "assets/audio/prompts/trail_shape_hexagon_honeycomb.wav",
+      "text": "Hop to the shape like a beehive honeycomb!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_shape_octagon_stop": {
+      "path": "assets/audio/prompts/trail_shape_octagon_stop.wav",
+      "text": "Hop to the shape like a stop sign!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_shape_crescent_banana": {
+      "path": "assets/audio/prompts/trail_shape_crescent_banana.wav",
+      "text": "Hop to the curved banana shape!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_red_strawberry": {
+      "path": "assets/audio/prompts/trail_color_red_strawberry.wav",
+      "text": "Hop to the color of a ripe strawberry!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_red_ladybug": {
+      "path": "assets/audio/prompts/trail_color_red_ladybug.wav",
+      "text": "Hop to the color of a ladybug!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_red_stopsign": {
+      "path": "assets/audio/prompts/trail_color_red_stopsign.wav",
+      "text": "Hop to the color of a stop sign!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_blue_ocean": {
+      "path": "assets/audio/prompts/trail_color_blue_ocean.wav",
+      "text": "Hop to the color of the ocean!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_blue_blueberry": {
+      "path": "assets/audio/prompts/trail_color_blue_blueberry.wav",
+      "text": "Hop to the color of blueberries!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_blue_whale": {
+      "path": "assets/audio/prompts/trail_color_blue_whale.wav",
+      "text": "Hop to the color of a blue whale!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_yellow_banana": {
+      "path": "assets/audio/prompts/trail_color_yellow_banana.wav",
+      "text": "Hop to the color of a ripe banana!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_yellow_duck": {
+      "path": "assets/audio/prompts/trail_color_yellow_duck.wav",
+      "text": "Hop to the color of a rubber ducky!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_yellow_bus": {
+      "path": "assets/audio/prompts/trail_color_yellow_bus.wav",
+      "text": "Hop to the color of a school bus!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_green_frog": {
+      "path": "assets/audio/prompts/trail_color_green_frog.wav",
+      "text": "Hop to the color of a frog!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_green_tree": {
+      "path": "assets/audio/prompts/trail_color_green_tree.wav",
+      "text": "Hop to the color of a leafy tree!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_green_broccoli": {
+      "path": "assets/audio/prompts/trail_color_green_broccoli.wav",
+      "text": "Hop to the color of broccoli!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_orange_carrot": {
+      "path": "assets/audio/prompts/trail_color_orange_carrot.wav",
+      "text": "Hop to the color of a carrot!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_orange_cone": {
+      "path": "assets/audio/prompts/trail_color_orange_cone.wav",
+      "text": "Hop to the color of a traffic cone!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_orange_basketball": {
+      "path": "assets/audio/prompts/trail_color_orange_basketball.wav",
+      "text": "Hop to the color of a basketball!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_purple_eggplant": {
+      "path": "assets/audio/prompts/trail_color_purple_eggplant.wav",
+      "text": "Hop to the color of an eggplant!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_purple_plum": {
+      "path": "assets/audio/prompts/trail_color_purple_plum.wav",
+      "text": "Hop to the color of a ripe plum!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_pink_cottoncandy": {
+      "path": "assets/audio/prompts/trail_color_pink_cottoncandy.wav",
+      "text": "Hop to the color of cotton candy!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_pink_bubblegum": {
+      "path": "assets/audio/prompts/trail_color_pink_bubblegum.wav",
+      "text": "Hop to the color of bubblegum!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_brown_chocolate": {
+      "path": "assets/audio/prompts/trail_color_brown_chocolate.wav",
+      "text": "Hop to the color of chocolate!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_brown_trunk": {
+      "path": "assets/audio/prompts/trail_color_brown_trunk.wav",
+      "text": "Hop to the color of a tree trunk!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_white_cloud": {
+      "path": "assets/audio/prompts/trail_color_white_cloud.wav",
+      "text": "Hop to the color of a fluffy cloud!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_white_milk": {
+      "path": "assets/audio/prompts/trail_color_white_milk.wav",
+      "text": "Hop to the color of milk!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_black_tire": {
+      "path": "assets/audio/prompts/trail_color_black_tire.wav",
+      "text": "Hop to the color of a car tire!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_black_crow": {
+      "path": "assets/audio/prompts/trail_color_black_crow.wav",
+      "text": "Hop to the color of a crow!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_gray_elephant": {
+      "path": "assets/audio/prompts/trail_color_gray_elephant.wav",
+      "text": "Hop to the color of an elephant!",
+      "format": "wav",
+      "duration_ms": 250
+    },
+    "trail_color_gray_pebble": {
+      "path": "assets/audio/prompts/trail_color_gray_pebble.wav",
+      "text": "Hop to the color of a river pebble!",
+      "format": "wav",
+      "duration_ms": 250
     }
   },
   "items": {
