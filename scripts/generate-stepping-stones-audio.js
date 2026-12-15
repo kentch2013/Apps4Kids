@@ -18,36 +18,84 @@ const TRAIL_SFX_SPECS = [
 
 const TRAIL_PROMPT_DEFS = {
   trail_hop_to: "Hop to",
+  trail_and: "and",
   trail_num_bigger: "Hop to the bigger number!",
+  trail_num_biggest: "Hop to the biggest number!",
   trail_num_smaller: "Hop to the smaller number!",
+  trail_num_smallest: "Hop to the smallest number!",
   trail_num_after: "Hop to the number right after",
+  trail_num_before: "Hop to the number right before",
+  trail_num_between: "Hop to the number between",
   trail_shape_round: "Hop to the round shape!",
+  trail_shape_circle_wheel: "Hop to the shape like a bicycle wheel!",
+  trail_shape_circle_clock: "Hop to the shape like a round wall clock!",
   trail_shape_3_sides: "Hop to the shape with three sides!",
+  trail_shape_triangle_pizza: "Hop to the shape like a pizza slice!",
+  trail_shape_triangle_roof: "Hop to the shape like a pointy house roof!",
   trail_shape_4_equal_sides: "Hop to the shape with four equal sides!",
+  trail_shape_square_window: "Hop to the shape like a square windowpane!",
+  trail_shape_square_checker: "Hop to the shape like a checkerboard tile!",
   trail_shape_rectangle: "Hop to the shape with two long sides and two short sides!",
+  trail_shape_rectangle_door: "Hop to the shape like a tall bedroom door!",
+  trail_shape_rectangle_book: "Hop to the shape like a storybook!",
   trail_shape_star: "Hop to the shape that shines in the sky!",
+  trail_shape_star_points: "Hop to the shape with five pointy tips!",
   trail_shape_heart: "Hop to the shape that means love!",
+  trail_shape_heart_valentine: "Hop to the Valentine shape!",
   trail_shape_oval: "Hop to the shape shaped like an egg!",
+  trail_shape_oval_stretched: "Hop to the stretched round shape!",
   trail_shape_diamond: "Hop to the shape shaped like a kite!",
+  trail_shape_diamond_jewel: "Hop to the shape that sparkles like a jewel!",
   trail_shape_5_sides: "Hop to the shape with five sides!",
+  trail_shape_pentagon_house: "Hop to the five-sided house shape!",
   trail_shape_6_sides: "Hop to the shape with six sides!",
+  trail_shape_hexagon_honeycomb: "Hop to the shape like a beehive honeycomb!",
   trail_shape_8_sides: "Hop to the shape with eight sides!",
+  trail_shape_octagon_stop: "Hop to the shape like a stop sign!",
   trail_shape_crescent: "Hop to the shape shaped like the moon!",
+  trail_shape_crescent_banana: "Hop to the curved banana shape!",
   trail_shape_sphere: "Hop to the shape shaped like a ball!",
   trail_shape_cube: "Hop to the shape shaped like a box!",
   trail_shape_cone: "Hop to the shape shaped like an ice cream cone!",
   trail_shape_cylinder: "Hop to the shape shaped like a soup can!",
   trail_color_red: "Hop to the color of a fire truck!",
+  trail_color_red_strawberry: "Hop to the color of a ripe strawberry!",
+  trail_color_red_ladybug: "Hop to the color of a ladybug!",
+  trail_color_red_stopsign: "Hop to the color of a stop sign!",
   trail_color_blue: "Hop to the color of the sky!",
+  trail_color_blue_ocean: "Hop to the color of the ocean!",
+  trail_color_blue_blueberry: "Hop to the color of blueberries!",
+  trail_color_blue_whale: "Hop to the color of a blue whale!",
   trail_color_yellow: "Hop to the color of the sun!",
+  trail_color_yellow_banana: "Hop to the color of a ripe banana!",
+  trail_color_yellow_duck: "Hop to the color of a rubber ducky!",
+  trail_color_yellow_bus: "Hop to the color of a school bus!",
   trail_color_green: "Hop to the color of grass!",
+  trail_color_green_frog: "Hop to the color of a frog!",
+  trail_color_green_tree: "Hop to the color of a leafy tree!",
+  trail_color_green_broccoli: "Hop to the color of broccoli!",
   trail_color_orange: "Hop to the color of a pumpkin!",
+  trail_color_orange_carrot: "Hop to the color of a carrot!",
+  trail_color_orange_cone: "Hop to the color of a traffic cone!",
+  trail_color_orange_basketball: "Hop to the color of a basketball!",
   trail_color_purple: "Hop to the color of grapes!",
+  trail_color_purple_eggplant: "Hop to the color of an eggplant!",
+  trail_color_purple_plum: "Hop to the color of a ripe plum!",
   trail_color_pink: "Hop to the color of a flamingo!",
+  trail_color_pink_cottoncandy: "Hop to the color of cotton candy!",
+  trail_color_pink_bubblegum: "Hop to the color of bubblegum!",
   trail_color_brown: "Hop to the color of a teddy bear!",
+  trail_color_brown_chocolate: "Hop to the color of chocolate!",
+  trail_color_brown_trunk: "Hop to the color of a tree trunk!",
   trail_color_white: "Hop to the color of snow!",
+  trail_color_white_cloud: "Hop to the color of a fluffy cloud!",
+  trail_color_white_milk: "Hop to the color of milk!",
   trail_color_black: "Hop to the color of the night sky!",
+  trail_color_black_tire: "Hop to the color of a car tire!",
+  trail_color_black_crow: "Hop to the color of a crow!",
   trail_color_gray: "Hop to the color of a rainy cloud!",
+  trail_color_gray_elephant: "Hop to the color of an elephant!",
+  trail_color_gray_pebble: "Hop to the color of a river pebble!",
 };
 
 function encodeWavMono16(samples, sampleRate) {
@@ -168,10 +216,12 @@ function readWavDurationMs(absPath) {
 }
 
 function parseCliArgs(argv) {
-  const args = { cluesZip: null };
+  const args = { cluesZip: null, onlyMissing: false };
   for (let i = 2; i < argv.length; i++) {
     if (argv[i] === "--clues-zip" && argv[i + 1]) {
       args.cluesZip = argv[++i];
+    } else if (argv[i] === "--only-missing") {
+      args.onlyMissing = true;
     }
   }
   return args;
@@ -325,34 +375,48 @@ function run(options) {
     return { key, text, rel, outPath };
   });
 
+  const jobsToSynthesize =
+    opts.onlyMissing && !opts.cluesZip
+      ? speechJobs.filter((j) => !(fs.existsSync(j.outPath) && fs.statSync(j.outPath).size > 44))
+      : speechJobs;
+  const synthesizedKeys = new Set(jobsToSynthesize.map((j) => j.key));
+
   const speechMethod = opts.cluesZip
     ? extractCluesFromZip(opts.cluesZip, speechJobs)
-    : synthesizeSpeechBatch(speechJobs);
+    : jobsToSynthesize.length > 0
+      ? synthesizeSpeechBatch(jobsToSynthesize)
+      : "preserved_existing";
 
   for (const job of speechJobs) {
+    const wasSynthesized = Boolean(opts.cluesZip) || synthesizedKeys.has(job.key);
     const durMs = readWavDurationMs(job.outPath);
-    manifest.prompts[job.key] = {
-      path: job.rel,
-      text: job.text,
-      format: "wav",
-      duration_ms: durMs,
-    };
-    const isAiPack = speechMethod === "offline_ai_assisted";
-    attrByPath.set(job.rel, {
-      path: job.rel,
-      title: `Prompt: ${job.key}`,
-      author: "kentch2013",
-      source_url: "original",
-      license: "Original",
-      license_url: "LICENSE",
-      creation_method: speechMethod,
-      commercial_terms_verified: speechMethod !== "offline_sapi_tts_poc_placeholder",
-      notes: isAiPack
-        ? "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
-        : speechMethod === "offline_sapi_tts_poc_placeholder"
-          ? "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
-          : "Offline procedural fallback clip generated by scripts/generate-stepping-stones-audio.js",
-    });
+    if (wasSynthesized || !manifest.prompts[job.key]) {
+      manifest.prompts[job.key] = {
+        path: job.rel,
+        text: job.text,
+        format: "wav",
+        duration_ms: durMs,
+      };
+    }
+    if (wasSynthesized || !attrByPath.has(job.rel)) {
+      const isAiPack = speechMethod === "offline_ai_assisted";
+      const methodForAttr = wasSynthesized ? speechMethod : "offline_sapi_tts_poc_placeholder";
+      attrByPath.set(job.rel, {
+        path: job.rel,
+        title: `Prompt: ${job.key}`,
+        author: "kentch2013",
+        source_url: "original",
+        license: "Original",
+        license_url: "LICENSE",
+        creation_method: methodForAttr,
+        commercial_terms_verified: methodForAttr !== "offline_sapi_tts_poc_placeholder",
+        notes: isAiPack
+          ? "Offline AI-assisted preschool voice narration (16kHz mono WAV) unpacked from stepping-stones-clues-v1.zip"
+          : methodForAttr === "offline_sapi_tts_poc_placeholder"
+            ? "Offline Windows SAPI TTS placeholder for Stepping Stones clues; replace with human/CC0 voice recordings before App Store release"
+            : "Offline procedural fallback clip generated by scripts/generate-stepping-stones-audio.js",
+      });
+    }
   }
 
   const mergedAssets = Array.from(attrByPath.values()).sort((a, b) => a.path.localeCompare(b.path));

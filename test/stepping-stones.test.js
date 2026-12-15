@@ -166,13 +166,16 @@ for (const domain of SUPPORTED_DOMAINS) {
     [{ itemId: num2.id, item: num2 }, { itemId: num5.id, item: num5 }, { itemId: num8.id, item: num8 }],
     { tier: 2, rng: createSeededRng(11), sessionItems: [num2, num5, num8] }
   );
-  assert.ok(["num_bigger", "num_smaller"].includes(numRule.ruleId), `Expected bigger/smaller rule, got ${numRule.ruleId}`);
-  if (numRule.ruleId === "num_bigger") {
+  assert.ok(
+    ["num_bigger", "num_biggest", "num_smaller", "num_smallest"].includes(numRule.ruleId),
+    `Expected bigger/biggest/smaller/smallest rule, got ${numRule.ruleId}`
+  );
+  if (numRule.ruleId === "num_bigger" || numRule.ruleId === "num_biggest") {
     assert.strictEqual(numRule.targetItemId, "num-digit-8");
-    assert.deepStrictEqual(numRule.audioSequence, ["prompt:trail_num_bigger"]);
+    assert.deepStrictEqual(numRule.audioSequence, ["prompt:" + numRule.promptKey]);
   } else {
     assert.strictEqual(numRule.targetItemId, "num-digit-2");
-    assert.deepStrictEqual(numRule.audioSequence, ["prompt:trail_num_smaller"]);
+    assert.deepStrictEqual(numRule.audioSequence, ["prompt:" + numRule.promptKey]);
   }
 
   // Anti-ambiguity guard for shapes: circle + oval must NOT emit trail_shape_round
@@ -189,7 +192,10 @@ for (const domain of SUPPORTED_DOMAINS) {
     [{ itemId: circle.id, item: circle }, { itemId: triangle.id, item: triangle }],
     { tier: 1, rng: createSeededRng(2), sessionItems: [circle, triangle] }
   );
-  assert.ok(["trail_shape_round", "trail_shape_3_sides"].includes(clearShapeRule.promptKey), `Expected unambiguous shape attribute clue, got ${clearShapeRule.promptKey}`);
+  assert.ok(
+    clearShapeRule.promptKey.startsWith("trail_shape_"),
+    `Expected unambiguous shape clue variant, got ${clearShapeRule.promptKey}`
+  );
 
   const yellow = { id: "color-yellow", domain: "05_colors_measurement", tier: 1, label: "Yellow", spoken_text: "yellow", accepted_utterances: ["yellow"], confusable_with: [] };
   const green = { id: "color-green", domain: "05_colors_measurement", tier: 1, label: "Green", spoken_text: "green", accepted_utterances: ["green"], confusable_with: [] };
@@ -197,7 +203,10 @@ for (const domain of SUPPORTED_DOMAINS) {
     [{ itemId: yellow.id, item: yellow }, { itemId: green.id, item: green }],
     { tier: 1, rng: createSeededRng(3), sessionItems: [yellow, green] }
   );
-  assert.ok(["trail_color_yellow", "trail_color_green"].includes(colorRule.promptKey), `Expected color association clue, got ${colorRule.promptKey}`);
+  assert.ok(
+    colorRule.promptKey.startsWith("trail_color_yellow") || colorRule.promptKey.startsWith("trail_color_green"),
+    `Expected color association clue variant, got ${colorRule.promptKey}`
+  );
 }
 
 // 5. Correct Hop, Wrong-Stone Splash + Gentle Retry, & Monotonic Round Completion
@@ -708,6 +717,119 @@ assert.strictEqual(/\bwindow\./.test(engineSrc), false, "engine.js must not refe
   assert.strictEqual(/<style\b/i.test(appSrc), false, "stepping-stones/app.js must contain zero <style> tags");
   assert.strictEqual(/\bstyle\s*=/i.test(cssSrc), false, "stepping-stones/styles.css must contain zero inline style= attributes");
   assert.strictEqual(/<style\b/i.test(cssSrc), false, "stepping-stones/styles.css must contain zero <style> tags");
+}
+
+// 11. Issue #151: Same-Domain Coherence, Multi-Variant Clue Bank, Anti-Repeat & Ambiguity-Free Rules
+{
+  const {
+    COLOR_CLUE_VARIANTS,
+    SHAPE_CLUE_VARIANTS,
+    classifyStoneCategory,
+  } = require(path.join(ROOT, "web-poc", "games", "stepping-stones", "engine.js"));
+  const { TRAIL_PROMPT_DEFS } = require(path.join(ROOT, "scripts", "generate-stepping-stones-audio.js"));
+  const assetsManifest = JSON.parse(fs.readFileSync(path.join(ROOT, "assets", "manifest.json"), "utf8"));
+
+  // 11a. Every color has >= 3 variants and every core 2D shape has >= 2 variants, all registered in TRAIL_PROMPT_DEFS & manifest.json
+  for (const [colorId, variants] of Object.entries(COLOR_CLUE_VARIANTS)) {
+    assert.ok(variants.length >= 3, `${colorId} must have >= 3 clue variants, got ${variants.length}`);
+    const uniqueKeys = new Set(variants.map((v) => v.promptKey));
+    assert.strictEqual(uniqueKeys.size, variants.length, `${colorId} must have distinct promptKey values`);
+    for (const v of variants) {
+      assert.ok(TRAIL_PROMPT_DEFS[v.promptKey], `Missing TRAIL_PROMPT_DEFS entry for ${v.promptKey}`);
+      assert.ok(assetsManifest.prompts && assetsManifest.prompts[v.promptKey], `Missing manifest.json prompt for ${v.promptKey}`);
+    }
+  }
+  const core2dShapes = [
+    "shape-2d-circle", "shape-2d-triangle", "shape-2d-square", "shape-2d-rectangle",
+    "shape-2d-star", "shape-2d-heart", "shape-2d-oval", "shape-2d-diamond",
+    "shape-2d-pentagon", "shape-2d-hexagon", "shape-2d-octagon", "shape-2d-crescent",
+  ];
+  for (const shapeId of core2dShapes) {
+    const variants = SHAPE_CLUE_VARIANTS[shapeId] || [];
+    assert.ok(variants.length >= 2, `${shapeId} must have >= 2 clue variants, got ${variants.length}`);
+    for (const v of variants) {
+      assert.ok(TRAIL_PROMPT_DEFS[v.promptKey], `Missing TRAIL_PROMPT_DEFS entry for ${v.promptKey}`);
+      assert.ok(assetsManifest.prompts && assetsManifest.prompts[v.promptKey], `Missing manifest.json prompt for ${v.promptKey}`);
+    }
+  }
+  for (const numKey of ["trail_and", "trail_num_biggest", "trail_num_smallest", "trail_num_before", "trail_num_between"]) {
+    assert.ok(TRAIL_PROMPT_DEFS[numKey], `Missing TRAIL_PROMPT_DEFS entry for ${numKey}`);
+    assert.ok(assetsManifest.prompts && assetsManifest.prompts[numKey], `Missing manifest.json prompt for ${numKey}`);
+  }
+
+  // 11b. Same-domain row coherence + zero ambiguity collisions across Tiers 1..4 and 10 seeds
+  const variantsByPromptKey = new Map();
+  for (const list of [...Object.values(COLOR_CLUE_VARIANTS), ...Object.values(SHAPE_CLUE_VARIANTS)]) {
+    for (const v of list) variantsByPromptKey.set(v.promptKey, v);
+  }
+
+  for (const tier of [1, 2, 3, 4]) {
+    for (let seed = 101; seed <= 110; seed++) {
+      const eng = createSteppingStonesEngine({ items: allDomainItems, tier, voiceMatcher, seed });
+      eng.start(1000);
+      const trail = eng.getState().trail;
+      for (const row of trail) {
+        const cats = row.stones.map((s) => classifyStoneCategory(s.item));
+        const rule = row.rule;
+        if (rule.promptKey.startsWith("trail_color_")) {
+          assert.ok(cats.every((c) => c === "color"), `Color clue row must contain only color stones (tier=${tier} seed=${seed} cats=${cats})`);
+        } else if (rule.promptKey.startsWith("trail_shape_")) {
+          assert.ok(cats.every((c) => c === "shape"), `Shape clue row must contain only shape stones (tier=${tier} seed=${seed} cats=${cats})`);
+        } else if (rule.promptKey.startsWith("trail_num_")) {
+          assert.ok(cats.every((c) => c === "number"), `Number clue row must contain only number stones (tier=${tier} seed=${seed} cats=${cats})`);
+        }
+        const vDef = variantsByPromptKey.get(rule.promptKey);
+        if (vDef && Array.isArray(vDef.ambiguousWith)) {
+          const ambigSet = new Set(vDef.ambiguousWith);
+          const hits = row.stones.filter((s) => ambigSet.has(String(s.itemId || "").toLowerCase()));
+          assert.strictEqual(hits.length, 1, `Ambiguity collision for ${rule.promptKey} on row ${row.rowIndex}`);
+        }
+      }
+    }
+  }
+
+  // 11c. Multi-round variety for color-yellow (draws multiple distinct promptKey values)
+  const yellowOnlyPool = [
+    { id: "color-yellow", domain: "05_colors_measurement", tier: 1, label: "Yellow", spoken_text: "yellow", accepted_utterances: ["yellow"], confusable_with: [] },
+    { id: "color-blue", domain: "05_colors_measurement", tier: 1, label: "Blue", spoken_text: "blue", accepted_utterances: ["blue"], confusable_with: [] },
+  ];
+  const yellowPromptKeys = new Set();
+  const recentSet = new Set();
+  const varRng = createSeededRng(42);
+  for (let i = 0; i < 16; i++) {
+    const r = buildRowRule(
+      [{ itemId: yellowOnlyPool[0].id, item: yellowOnlyPool[0] }, { itemId: yellowOnlyPool[1].id, item: yellowOnlyPool[1] }],
+      { tier: 1, rng: varRng, sessionItems: yellowOnlyPool, recentClueKeys: recentSet }
+    );
+    recentSet.add(r.targetItemId + "::" + r.promptKey);
+    recentSet.add(r.promptKey);
+    if (r.targetItemId === "color-yellow") yellowPromptKeys.add(r.promptKey);
+  }
+  assert.ok(yellowPromptKeys.size >= 2, `Expected >= 2 distinct promptKeys for color-yellow, got ${Array.from(yellowPromptKeys)}`);
+
+  // 11d. Numeric num_before (Tier 2+) and num_between (Tier 3+)
+  const n3 = { id: "num-digit-3", domain: "02_numbers_quantities", tier: 1, label: "3", display_token: "3", spoken_text: "three", accepted_utterances: ["3", "three"], confusable_with: [] };
+  const n4 = { id: "num-digit-4", domain: "02_numbers_quantities", tier: 1, label: "4", display_token: "4", spoken_text: "four", accepted_utterances: ["4", "four"], confusable_with: [] };
+  const n6 = { id: "num-digit-6", domain: "02_numbers_quantities", tier: 1, label: "6", display_token: "6", spoken_text: "six", accepted_utterances: ["6", "six"], confusable_with: [] };
+  const n9 = { id: "num-digit-9", domain: "02_numbers_quantities", tier: 1, label: "9", display_token: "9", spoken_text: "nine", accepted_utterances: ["9", "nine"], confusable_with: [] };
+  const seenNumRuleIds = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    const r = buildRowRule(
+      [{ itemId: n3.id, item: n3 }, { itemId: n6.id, item: n6 }, { itemId: n9.id, item: n9 }],
+      { tier: 3, rng: createSeededRng(seed), sessionItems: [n3, n4, n6, n9] }
+    );
+    seenNumRuleIds.add(r.ruleId);
+    if (r.ruleId === "num_before") {
+      assert.strictEqual(r.targetItemId, "num-digit-3");
+      assert.deepStrictEqual(r.audioSequence, ["prompt:trail_num_before", "item:num-digit-4"]);
+    }
+    if (r.ruleId === "num_between") {
+      assert.strictEqual(r.targetItemId, "num-digit-6");
+      assert.deepStrictEqual(r.audioSequence, ["prompt:trail_num_between", "item:num-digit-3", "prompt:trail_and", "item:num-digit-9"]);
+    }
+  }
+  assert.ok(seenNumRuleIds.has("num_before"), "Expected num_before to be generated on Tier 2+");
+  assert.ok(seenNumRuleIds.has("num_between"), "Expected num_between to be generated on Tier 3+");
 }
 
 console.log("STEPPING STONES RULE-DRIVEN RIVER CROSSING TESTS PASSED | domains=3 tiers=1..4");
