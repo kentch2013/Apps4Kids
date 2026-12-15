@@ -167,14 +167,18 @@ for (const domain of SUPPORTED_DOMAINS) {
     { tier: 2, rng: createSeededRng(11), sessionItems: [num2, num5, num8] }
   );
   assert.ok(
-    ["num_bigger", "num_biggest", "num_smaller", "num_smallest"].includes(numRule.ruleId),
-    `Expected bigger/biggest/smaller/smallest rule, got ${numRule.ruleId}`
+    ["num_bigger", "num_biggest", "num_smaller", "num_smallest"].includes(numRule.ruleId) ||
+      numRule.ruleId.startsWith("num_fact_"),
+    `Expected numeric comparison or fact rule, got ${numRule.ruleId}`
   );
   if (numRule.ruleId === "num_bigger" || numRule.ruleId === "num_biggest") {
     assert.strictEqual(numRule.targetItemId, "num-digit-8");
     assert.deepStrictEqual(numRule.audioSequence, ["prompt:" + numRule.promptKey]);
-  } else {
+  } else if (numRule.ruleId === "num_smaller" || numRule.ruleId === "num_smallest") {
     assert.strictEqual(numRule.targetItemId, "num-digit-2");
+    assert.deepStrictEqual(numRule.audioSequence, ["prompt:" + numRule.promptKey]);
+  } else {
+    assert.ok(["num-digit-2", "num-digit-5", "num-digit-8"].includes(numRule.targetItemId));
     assert.deepStrictEqual(numRule.audioSequence, ["prompt:" + numRule.promptKey]);
   }
 
@@ -944,6 +948,82 @@ assert.strictEqual(/\bwindow\./.test(engineSrc), false, "engine.js must not refe
   assert.ok(appSrc.includes("trail-firefly-hud"), "app.js must render .trail-firefly-hud");
   assert.ok(appSrc.includes("trail-dry-feet-badge"), "app.js must render .trail-dry-feet-badge");
   assert.ok(appSrc.includes("trail-wobble-bubbles"), "app.js must render .trail-wobble-bubbles");
+}
+
+// 14. Issue #158: Concise Cloze Prompts, 10 Clues/Color, Expanded Shapes & Basic Number Variety, Hardened Ambiguity Guards
+{
+  const {
+    COLOR_CLUE_VARIANTS,
+    SHAPE_CLUE_VARIANTS,
+    NUMBER_FACT_CLUES,
+  } = require(path.join(ROOT, "web-poc", "games", "stepping-stones", "engine.js"));
+  const { TRAIL_PROMPT_DEFS } = require(path.join(ROOT, "scripts", "generate-stepping-stones-audio.js"));
+  const assetsManifest = JSON.parse(fs.readFileSync(path.join(ROOT, "assets", "manifest.json"), "utf8"));
+
+  // 14a. Every color has >= 10 concise cloze clues with >= 4 single-color clues and no verbose preambles
+  for (const [colorId, variants] of Object.entries(COLOR_CLUE_VARIANTS)) {
+    assert.ok(variants.length >= 10, `${colorId} must have >= 10 clue variants, got ${variants.length}`);
+    const singleColorCount = variants.filter((v) => Array.isArray(v.ambiguousWith) && v.ambiguousWith.length === 1).length;
+    assert.ok(singleColorCount >= 4, `${colorId} must have >= 4 strictly single-color clues, got ${singleColorCount}`);
+    for (const v of variants) {
+      assert.ok(Array.isArray(v.ambiguousWith) && v.ambiguousWith.includes(colorId), `${v.promptKey} ambiguousWith must include ${colorId}`);
+      assert.strictEqual(/hop to the color of/i.test(v.clueText), false, `Verbose color preamble in ${v.promptKey}: ${v.clueText}`);
+      assert.ok(v.clueText.split(/\s+/).length <= 4, `Color clue too verbose (${v.clueText}) for ${v.promptKey}`);
+      assert.strictEqual(TRAIL_PROMPT_DEFS[v.promptKey], v.clueText, `TRAIL_PROMPT_DEFS text mismatch for ${v.promptKey}`);
+      assert.ok(assetsManifest.prompts && assetsManifest.prompts[v.promptKey], `Missing manifest.json prompt for ${v.promptKey}`);
+    }
+  }
+
+  // 14b. Every shape (including 3D shapes) has >= 3 concise clues with zero "Hop to the shape" or "shape shaped like"
+  for (const [shapeId, variants] of Object.entries(SHAPE_CLUE_VARIANTS)) {
+    assert.ok(variants.length >= 3, `${shapeId} must have >= 3 clue variants, got ${variants.length}`);
+    for (const v of variants) {
+      assert.ok(Array.isArray(v.ambiguousWith) && v.ambiguousWith.includes(shapeId), `${v.promptKey} ambiguousWith must include ${shapeId}`);
+      assert.strictEqual(/hop to the shape|shape shaped like/i.test(v.clueText), false, `Verbose shape phrasing in ${v.promptKey}: ${v.clueText}`);
+      assert.ok(v.clueText.split(/\s+/).length <= 5, `Shape clue too verbose (${v.clueText}) for ${v.promptKey}`);
+      assert.strictEqual(TRAIL_PROMPT_DEFS[v.promptKey], v.clueText, `TRAIL_PROMPT_DEFS text mismatch for ${v.promptKey}`);
+      assert.ok(assetsManifest.prompts && assetsManifest.prompts[v.promptKey], `Missing manifest.json prompt for ${v.promptKey}`);
+    }
+  }
+
+  // 14c. Explicit Banana Yellow+Green anti-ambiguity regression test (500 seeds)
+  const bananaVariant = COLOR_CLUE_VARIANTS["color-yellow"].find((v) => v.promptKey === "trail_color_yellow_banana");
+  assert.ok(bananaVariant, "Missing trail_color_yellow_banana variant");
+  assert.ok(bananaVariant.ambiguousWith.includes("color-green"), "Banana clue must mark color-green as ambiguous");
+  const yellowStone = { id: "color-yellow", domain: "05_colors_measurement", tier: 1, label: "Yellow", spoken_text: "yellow", accepted_utterances: ["yellow"], confusable_with: [] };
+  const greenStone = { id: "color-green", domain: "05_colors_measurement", tier: 1, label: "Green", spoken_text: "green", accepted_utterances: ["green"], confusable_with: [] };
+  for (let seed = 1; seed <= 500; seed++) {
+    const r = buildRowRule(
+      [{ itemId: yellowStone.id, item: yellowStone }, { itemId: greenStone.id, item: greenStone }],
+      { tier: 1, rng: createSeededRng(seed), sessionItems: [yellowStone, greenStone] }
+    );
+    assert.notStrictEqual(r.promptKey, "trail_color_yellow_banana", `Banana clue must never pair yellow + green (seed=${seed})`);
+  }
+
+  // 14d. Number facts & Tier 1 variety (beyond num_bigger / num_smaller) + concise number prompts
+  for (const [numKey, list] of Object.entries(NUMBER_FACT_CLUES)) {
+    for (const f of list) {
+      assert.strictEqual(TRAIL_PROMPT_DEFS[f.promptKey], f.clueText, `TRAIL_PROMPT_DEFS text mismatch for ${f.promptKey}`);
+      assert.ok(assetsManifest.prompts && assetsManifest.prompts[f.promptKey], `Missing manifest.json prompt for ${f.promptKey}`);
+    }
+  }
+  for (const numPromptKey of ["trail_num_bigger", "trail_num_biggest", "trail_num_smaller", "trail_num_smallest", "trail_num_after", "trail_num_before", "trail_num_between", "trail_num_plus_one", "trail_num_minus_one"]) {
+    assert.ok(TRAIL_PROMPT_DEFS[numPromptKey], `Missing TRAIL_PROMPT_DEFS entry for ${numPromptKey}`);
+    assert.strictEqual(/hop to the/i.test(TRAIL_PROMPT_DEFS[numPromptKey]), false, `Verbose number prompt for ${numPromptKey}`);
+  }
+  const n1 = { id: "num-digit-1", domain: "02_numbers_quantities", tier: 1, label: "1", display_token: "1", spoken_text: "one", accepted_utterances: ["1", "one"], confusable_with: [] };
+  const n2 = { id: "num-digit-2", domain: "02_numbers_quantities", tier: 1, label: "2", display_token: "2", spoken_text: "two", accepted_utterances: ["2", "two"], confusable_with: [] };
+  const n5 = { id: "num-digit-5", domain: "02_numbers_quantities", tier: 1, label: "5", display_token: "5", spoken_text: "five", accepted_utterances: ["5", "five"], confusable_with: [] };
+  const tier1RuleIds = new Set();
+  for (let seed = 1; seed <= 80; seed++) {
+    const r = buildRowRule(
+      [{ itemId: n2.id, item: n2 }, { itemId: n5.id, item: n5 }],
+      { tier: 1, rng: createSeededRng(seed), sessionItems: [n1, n2, n5] }
+    );
+    tier1RuleIds.add(r.ruleId);
+  }
+  assert.ok(tier1RuleIds.has("num_after"), "Expected num_after on Tier 1");
+  assert.ok(Array.from(tier1RuleIds).some((id) => id.startsWith("num_fact_")), "Expected real-world number fact clues on Tier 1");
 }
 
 console.log("STEPPING STONES RULE-DRIVEN RIVER CROSSING TESTS PASSED | domains=3 tiers=1..4");

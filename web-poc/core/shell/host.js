@@ -33,7 +33,7 @@
     const fetchFn = opts.fetchFn || (typeof fetch === "function" ? fetch.bind(root) : null);
 
     const APP_VERSION = (VersionMod && VersionMod.APP_VERSION) || "0.1.0";
-    const SW_CACHE_NAME = (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v53";
+    const SW_CACHE_NAME = (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v54";
 
     function formatVersionBadge(appVersion, cacheName) {
       if (VersionMod && typeof VersionMod.formatVersionBadge === "function") {

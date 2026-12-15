@@ -62,228 +62,88 @@
 
   const SHAPE_CLUE_VARIANTS = Object.freeze({
     "shape-2d-circle": Object.freeze([
-      Object.freeze({
-        ruleId: "shape_round",
-        promptKey: "trail_shape_round",
-        clueText: "Hop to the round shape!",
-        ambiguousWith: ["shape-2d-circle", "shape-2d-oval", "shape-3d-sphere", "shape-2d-semicircle"],
-      }),
-      Object.freeze({
-        ruleId: "shape_circle_wheel",
-        promptKey: "trail_shape_circle_wheel",
-        clueText: "Hop to the shape like a bicycle wheel!",
-        ambiguousWith: ["shape-2d-circle", "shape-2d-oval", "shape-3d-sphere"],
-      }),
-      Object.freeze({
-        ruleId: "shape_circle_clock",
-        promptKey: "trail_shape_circle_clock",
-        clueText: "Hop to the shape like a round wall clock!",
-        ambiguousWith: ["shape-2d-circle", "shape-2d-oval", "shape-3d-sphere"],
-      }),
+      Object.freeze({ ruleId: "shape_round", promptKey: "trail_shape_round", clueText: "Round shape!", ambiguousWith: ["shape-2d-circle", "shape-2d-oval", "shape-3d-sphere", "shape-2d-semicircle"] }),
+      Object.freeze({ ruleId: "shape_circle_wheel", promptKey: "trail_shape_circle_wheel", clueText: "Wheels are...", ambiguousWith: ["shape-2d-circle", "shape-2d-oval", "shape-3d-sphere"] }),
+      Object.freeze({ ruleId: "shape_circle_clock", promptKey: "trail_shape_circle_clock", clueText: "Wall clocks are...", ambiguousWith: ["shape-2d-circle", "shape-2d-oval", "shape-3d-sphere"] }),
+      Object.freeze({ ruleId: "shape_circle_coin", promptKey: "trail_shape_circle_coin", clueText: "Coins are...", ambiguousWith: ["shape-2d-circle", "shape-2d-oval", "shape-3d-sphere"] }),
     ]),
     "shape-2d-triangle": Object.freeze([
-      Object.freeze({
-        ruleId: "shape_3_sides",
-        promptKey: "trail_shape_3_sides",
-        clueText: "Hop to the shape with three sides!",
-        ambiguousWith: ["shape-2d-triangle", "shape-3d-pyramid", "shape-3d-cone"],
-      }),
-      Object.freeze({
-        ruleId: "shape_triangle_pizza",
-        promptKey: "trail_shape_triangle_pizza",
-        clueText: "Hop to the shape like a pizza slice!",
-        ambiguousWith: ["shape-2d-triangle", "shape-3d-pyramid", "shape-3d-cone"],
-      }),
-      Object.freeze({
-        ruleId: "shape_triangle_roof",
-        promptKey: "trail_shape_triangle_roof",
-        clueText: "Hop to the shape like a pointy house roof!",
-        ambiguousWith: ["shape-2d-triangle", "shape-3d-pyramid"],
-      }),
+      Object.freeze({ ruleId: "shape_3_sides", promptKey: "trail_shape_3_sides", clueText: "Three sides!", ambiguousWith: ["shape-2d-triangle", "shape-3d-pyramid", "shape-3d-cone"] }),
+      Object.freeze({ ruleId: "shape_triangle_pizza", promptKey: "trail_shape_triangle_pizza", clueText: "Pizza slices are...", ambiguousWith: ["shape-2d-triangle", "shape-3d-pyramid", "shape-3d-cone"] }),
+      Object.freeze({ ruleId: "shape_triangle_roof", promptKey: "trail_shape_triangle_roof", clueText: "House roofs are...", ambiguousWith: ["shape-2d-triangle", "shape-3d-pyramid"] }),
+      Object.freeze({ ruleId: "shape_triangle_sail", promptKey: "trail_shape_triangle_sail", clueText: "Sailboat sails are...", ambiguousWith: ["shape-2d-triangle", "shape-3d-pyramid"] }),
     ]),
     "shape-2d-square": Object.freeze([
-      Object.freeze({
-        ruleId: "shape_4_equal_sides",
-        promptKey: "trail_shape_4_equal_sides",
-        clueText: "Hop to the shape with four equal sides!",
-        ambiguousWith: ["shape-2d-square", "shape-3d-cube"],
-      }),
-      Object.freeze({
-        ruleId: "shape_square_window",
-        promptKey: "trail_shape_square_window",
-        clueText: "Hop to the shape like a square windowpane!",
-        ambiguousWith: ["shape-2d-square", "shape-2d-rectangle", "shape-3d-cube"],
-      }),
-      Object.freeze({
-        ruleId: "shape_square_checker",
-        promptKey: "trail_shape_square_checker",
-        clueText: "Hop to the shape like a checkerboard tile!",
-        ambiguousWith: ["shape-2d-square", "shape-3d-cube"],
-      }),
+      Object.freeze({ ruleId: "shape_4_equal_sides", promptKey: "trail_shape_4_equal_sides", clueText: "Four equal sides!", ambiguousWith: ["shape-2d-square", "shape-3d-cube"] }),
+      Object.freeze({ ruleId: "shape_square_window", promptKey: "trail_shape_square_window", clueText: "Windowpanes are...", ambiguousWith: ["shape-2d-square", "shape-2d-rectangle", "shape-3d-cube"] }),
+      Object.freeze({ ruleId: "shape_square_checker", promptKey: "trail_shape_square_checker", clueText: "Checker tiles are...", ambiguousWith: ["shape-2d-square", "shape-3d-cube"] }),
+      Object.freeze({ ruleId: "shape_square_cracker", promptKey: "trail_shape_square_cracker", clueText: "Crackers are...", ambiguousWith: ["shape-2d-square", "shape-2d-rectangle", "shape-3d-cube"] }),
     ]),
     "shape-2d-rectangle": Object.freeze([
-      Object.freeze({
-        ruleId: "shape_rectangle",
-        promptKey: "trail_shape_rectangle",
-        clueText: "Hop to the shape with two long sides and two short sides!",
-        ambiguousWith: ["shape-2d-rectangle", "shape-3d-rectangular-prism"],
-      }),
-      Object.freeze({
-        ruleId: "shape_rectangle_door",
-        promptKey: "trail_shape_rectangle_door",
-        clueText: "Hop to the shape like a tall bedroom door!",
-        ambiguousWith: ["shape-2d-rectangle", "shape-3d-rectangular-prism"],
-      }),
-      Object.freeze({
-        ruleId: "shape_rectangle_book",
-        promptKey: "trail_shape_rectangle_book",
-        clueText: "Hop to the shape like a storybook!",
-        ambiguousWith: ["shape-2d-rectangle", "shape-2d-square", "shape-3d-rectangular-prism"],
-      }),
+      Object.freeze({ ruleId: "shape_rectangle", promptKey: "trail_shape_rectangle", clueText: "Two long, two short!", ambiguousWith: ["shape-2d-rectangle", "shape-3d-rectangular-prism"] }),
+      Object.freeze({ ruleId: "shape_rectangle_door", promptKey: "trail_shape_rectangle_door", clueText: "Doors are...", ambiguousWith: ["shape-2d-rectangle", "shape-3d-rectangular-prism"] }),
+      Object.freeze({ ruleId: "shape_rectangle_book", promptKey: "trail_shape_rectangle_book", clueText: "Storybooks are...", ambiguousWith: ["shape-2d-rectangle", "shape-2d-square", "shape-3d-rectangular-prism"] }),
+      Object.freeze({ ruleId: "shape_rectangle_ruler", promptKey: "trail_shape_rectangle_ruler", clueText: "Rulers are...", ambiguousWith: ["shape-2d-rectangle", "shape-3d-rectangular-prism"] }),
     ]),
     "shape-2d-star": Object.freeze([
-      Object.freeze({
-        ruleId: "shape_star",
-        promptKey: "trail_shape_star",
-        clueText: "Hop to the shape that shines in the sky!",
-        ambiguousWith: ["shape-2d-star"],
-      }),
-      Object.freeze({
-        ruleId: "shape_star_points",
-        promptKey: "trail_shape_star_points",
-        clueText: "Hop to the shape with five pointy tips!",
-        ambiguousWith: ["shape-2d-star"],
-      }),
+      Object.freeze({ ruleId: "shape_star", promptKey: "trail_shape_star", clueText: "Shines in the sky!", ambiguousWith: ["shape-2d-star"] }),
+      Object.freeze({ ruleId: "shape_star_points", promptKey: "trail_shape_star_points", clueText: "Five pointy tips!", ambiguousWith: ["shape-2d-star"] }),
+      Object.freeze({ ruleId: "shape_star_twinkle", promptKey: "trail_shape_star_twinkle", clueText: "Twinkles at night!", ambiguousWith: ["shape-2d-star"] }),
     ]),
     "shape-2d-heart": Object.freeze([
-      Object.freeze({
-        ruleId: "shape_heart",
-        promptKey: "trail_shape_heart",
-        clueText: "Hop to the shape that means love!",
-        ambiguousWith: ["shape-2d-heart"],
-      }),
-      Object.freeze({
-        ruleId: "shape_heart_valentine",
-        promptKey: "trail_shape_heart_valentine",
-        clueText: "Hop to the Valentine shape!",
-        ambiguousWith: ["shape-2d-heart"],
-      }),
+      Object.freeze({ ruleId: "shape_heart", promptKey: "trail_shape_heart", clueText: "Means love!", ambiguousWith: ["shape-2d-heart"] }),
+      Object.freeze({ ruleId: "shape_heart_valentine", promptKey: "trail_shape_heart_valentine", clueText: "Valentine shape!", ambiguousWith: ["shape-2d-heart"] }),
+      Object.freeze({ ruleId: "shape_heart_hugs", promptKey: "trail_shape_heart_hugs", clueText: "Hugs and kisses!", ambiguousWith: ["shape-2d-heart"] }),
     ]),
     "shape-2d-oval": Object.freeze([
-      Object.freeze({
-        ruleId: "shape_oval",
-        promptKey: "trail_shape_oval",
-        clueText: "Hop to the shape shaped like an egg!",
-        ambiguousWith: ["shape-2d-oval", "shape-2d-circle"],
-      }),
-      Object.freeze({
-        ruleId: "shape_oval_stretched",
-        promptKey: "trail_shape_oval_stretched",
-        clueText: "Hop to the stretched round shape!",
-        ambiguousWith: ["shape-2d-oval", "shape-2d-circle"],
-      }),
+      Object.freeze({ ruleId: "shape_oval", promptKey: "trail_shape_oval", clueText: "Eggs are...", ambiguousWith: ["shape-2d-oval", "shape-2d-circle"] }),
+      Object.freeze({ ruleId: "shape_oval_stretched", promptKey: "trail_shape_oval_stretched", clueText: "Stretched round!", ambiguousWith: ["shape-2d-oval", "shape-2d-circle"] }),
+      Object.freeze({ ruleId: "shape_oval_football", promptKey: "trail_shape_oval_football", clueText: "Footballs are...", ambiguousWith: ["shape-2d-oval", "shape-2d-circle"] }),
     ]),
     "shape-2d-diamond": Object.freeze([
-      Object.freeze({
-        ruleId: "shape_diamond",
-        promptKey: "trail_shape_diamond",
-        clueText: "Hop to the shape shaped like a kite!",
-        ambiguousWith: ["shape-2d-diamond"],
-      }),
-      Object.freeze({
-        ruleId: "shape_diamond_jewel",
-        promptKey: "trail_shape_diamond_jewel",
-        clueText: "Hop to the shape that sparkles like a jewel!",
-        ambiguousWith: ["shape-2d-diamond"],
-      }),
+      Object.freeze({ ruleId: "shape_diamond", promptKey: "trail_shape_diamond", clueText: "Kites are...", ambiguousWith: ["shape-2d-diamond"] }),
+      Object.freeze({ ruleId: "shape_diamond_jewel", promptKey: "trail_shape_diamond_jewel", clueText: "Sparkling jewel!", ambiguousWith: ["shape-2d-diamond"] }),
+      Object.freeze({ ruleId: "shape_diamond_baseball", promptKey: "trail_shape_diamond_baseball", clueText: "Baseball field!", ambiguousWith: ["shape-2d-diamond"] }),
     ]),
     "shape-2d-pentagon": Object.freeze([
-      Object.freeze({
-        ruleId: "shape_5_sides",
-        promptKey: "trail_shape_5_sides",
-        clueText: "Hop to the shape with five sides!",
-        ambiguousWith: ["shape-2d-pentagon"],
-      }),
-      Object.freeze({
-        ruleId: "shape_pentagon_house",
-        promptKey: "trail_shape_pentagon_house",
-        clueText: "Hop to the five-sided house shape!",
-        ambiguousWith: ["shape-2d-pentagon"],
-      }),
+      Object.freeze({ ruleId: "shape_5_sides", promptKey: "trail_shape_5_sides", clueText: "Five sides!", ambiguousWith: ["shape-2d-pentagon"] }),
+      Object.freeze({ ruleId: "shape_pentagon_house", promptKey: "trail_shape_pentagon_house", clueText: "Five-sided house!", ambiguousWith: ["shape-2d-pentagon"] }),
+      Object.freeze({ ruleId: "shape_pentagon_plate", promptKey: "trail_shape_pentagon_plate", clueText: "Home plate shape!", ambiguousWith: ["shape-2d-pentagon"] }),
     ]),
     "shape-2d-hexagon": Object.freeze([
-      Object.freeze({
-        ruleId: "shape_6_sides",
-        promptKey: "trail_shape_6_sides",
-        clueText: "Hop to the shape with six sides!",
-        ambiguousWith: ["shape-2d-hexagon"],
-      }),
-      Object.freeze({
-        ruleId: "shape_hexagon_honeycomb",
-        promptKey: "trail_shape_hexagon_honeycomb",
-        clueText: "Hop to the shape like a beehive honeycomb!",
-        ambiguousWith: ["shape-2d-hexagon"],
-      }),
+      Object.freeze({ ruleId: "shape_6_sides", promptKey: "trail_shape_6_sides", clueText: "Six sides!", ambiguousWith: ["shape-2d-hexagon"] }),
+      Object.freeze({ ruleId: "shape_hexagon_honeycomb", promptKey: "trail_shape_hexagon_honeycomb", clueText: "Honeycombs are...", ambiguousWith: ["shape-2d-hexagon"] }),
+      Object.freeze({ ruleId: "shape_hexagon_bolt", promptKey: "trail_shape_hexagon_bolt", clueText: "Six-sided nut!", ambiguousWith: ["shape-2d-hexagon"] }),
     ]),
     "shape-2d-octagon": Object.freeze([
-      Object.freeze({
-        ruleId: "shape_8_sides",
-        promptKey: "trail_shape_8_sides",
-        clueText: "Hop to the shape with eight sides!",
-        ambiguousWith: ["shape-2d-octagon"],
-      }),
-      Object.freeze({
-        ruleId: "shape_octagon_stop",
-        promptKey: "trail_shape_octagon_stop",
-        clueText: "Hop to the shape like a stop sign!",
-        ambiguousWith: ["shape-2d-octagon"],
-      }),
+      Object.freeze({ ruleId: "shape_8_sides", promptKey: "trail_shape_8_sides", clueText: "Eight sides!", ambiguousWith: ["shape-2d-octagon"] }),
+      Object.freeze({ ruleId: "shape_octagon_stop", promptKey: "trail_shape_octagon_stop", clueText: "Stop signs are...", ambiguousWith: ["shape-2d-octagon"] }),
+      Object.freeze({ ruleId: "shape_octagon_sign", promptKey: "trail_shape_octagon_sign", clueText: "Eight-sided sign!", ambiguousWith: ["shape-2d-octagon"] }),
     ]),
     "shape-2d-crescent": Object.freeze([
-      Object.freeze({
-        ruleId: "shape_crescent",
-        promptKey: "trail_shape_crescent",
-        clueText: "Hop to the shape shaped like the moon!",
-        ambiguousWith: ["shape-2d-crescent"],
-      }),
-      Object.freeze({
-        ruleId: "shape_crescent_banana",
-        promptKey: "trail_shape_crescent_banana",
-        clueText: "Hop to the curved banana shape!",
-        ambiguousWith: ["shape-2d-crescent"],
-      }),
+      Object.freeze({ ruleId: "shape_crescent", promptKey: "trail_shape_crescent", clueText: "Moon sliver!", ambiguousWith: ["shape-2d-crescent"] }),
+      Object.freeze({ ruleId: "shape_crescent_banana", promptKey: "trail_shape_crescent_banana", clueText: "Curved banana!", ambiguousWith: ["shape-2d-crescent"] }),
+      Object.freeze({ ruleId: "shape_crescent_night", promptKey: "trail_shape_crescent_night", clueText: "Night moon!", ambiguousWith: ["shape-2d-crescent"] }),
     ]),
     "shape-3d-sphere": Object.freeze([
-      Object.freeze({
-        ruleId: "shape_sphere",
-        promptKey: "trail_shape_sphere",
-        clueText: "Hop to the shape shaped like a ball!",
-        ambiguousWith: ["shape-3d-sphere", "shape-2d-circle"],
-      }),
+      Object.freeze({ ruleId: "shape_sphere", promptKey: "trail_shape_sphere", clueText: "Balls are...", ambiguousWith: ["shape-3d-sphere", "shape-2d-circle"] }),
+      Object.freeze({ ruleId: "shape_sphere_globe", promptKey: "trail_shape_sphere_globe", clueText: "Globes are...", ambiguousWith: ["shape-3d-sphere", "shape-2d-circle"] }),
+      Object.freeze({ ruleId: "shape_sphere_marble", promptKey: "trail_shape_sphere_marble", clueText: "Marbles are...", ambiguousWith: ["shape-3d-sphere", "shape-2d-circle"] }),
     ]),
     "shape-3d-cube": Object.freeze([
-      Object.freeze({
-        ruleId: "shape_cube",
-        promptKey: "trail_shape_cube",
-        clueText: "Hop to the shape shaped like a box!",
-        ambiguousWith: ["shape-3d-cube", "shape-2d-square", "shape-3d-rectangular-prism"],
-      }),
+      Object.freeze({ ruleId: "shape_cube", promptKey: "trail_shape_cube", clueText: "Boxes are...", ambiguousWith: ["shape-3d-cube", "shape-2d-square", "shape-3d-rectangular-prism"] }),
+      Object.freeze({ ruleId: "shape_cube_dice", promptKey: "trail_shape_cube_dice", clueText: "Dice are...", ambiguousWith: ["shape-3d-cube", "shape-2d-square"] }),
+      Object.freeze({ ruleId: "shape_cube_block", promptKey: "trail_shape_cube_block", clueText: "Toy blocks are...", ambiguousWith: ["shape-3d-cube", "shape-2d-square"] }),
     ]),
     "shape-3d-cone": Object.freeze([
-      Object.freeze({
-        ruleId: "shape_cone",
-        promptKey: "trail_shape_cone",
-        clueText: "Hop to the shape shaped like an ice cream cone!",
-        ambiguousWith: ["shape-3d-cone"],
-      }),
+      Object.freeze({ ruleId: "shape_cone", promptKey: "trail_shape_cone", clueText: "Pointy hats are...", ambiguousWith: ["shape-3d-cone", "shape-2d-triangle"] }),
+      Object.freeze({ ruleId: "shape_cone_hat", promptKey: "trail_shape_cone_hat", clueText: "Birthday hats are...", ambiguousWith: ["shape-3d-cone", "shape-2d-triangle"] }),
+      Object.freeze({ ruleId: "shape_cone_funnel", promptKey: "trail_shape_cone_funnel", clueText: "Funnels are...", ambiguousWith: ["shape-3d-cone"] }),
     ]),
     "shape-3d-cylinder": Object.freeze([
-      Object.freeze({
-        ruleId: "shape_cylinder",
-        promptKey: "trail_shape_cylinder",
-        clueText: "Hop to the shape shaped like a soup can!",
-        ambiguousWith: ["shape-3d-cylinder"],
-      }),
+      Object.freeze({ ruleId: "shape_cylinder", promptKey: "trail_shape_cylinder", clueText: "Soup cans are...", ambiguousWith: ["shape-3d-cylinder"] }),
+      Object.freeze({ ruleId: "shape_cylinder_drum", promptKey: "trail_shape_cylinder_drum", clueText: "Drums are...", ambiguousWith: ["shape-3d-cylinder"] }),
+      Object.freeze({ ruleId: "shape_cylinder_cup", promptKey: "trail_shape_cylinder_cup", clueText: "Cups are...", ambiguousWith: ["shape-3d-cylinder"] }),
     ]),
   });
 
@@ -295,64 +155,136 @@
 
   const COLOR_CLUE_VARIANTS = Object.freeze({
     "color-red": Object.freeze([
-      Object.freeze({ ruleId: "color_red", promptKey: "trail_color_red", clueText: "Hop to the color of a fire truck!", ambiguousWith: ["color-red"] }),
-      Object.freeze({ ruleId: "color_red_strawberry", promptKey: "trail_color_red_strawberry", clueText: "Hop to the color of a ripe strawberry!", ambiguousWith: ["color-red"] }),
-      Object.freeze({ ruleId: "color_red_ladybug", promptKey: "trail_color_red_ladybug", clueText: "Hop to the color of a ladybug!", ambiguousWith: ["color-red"] }),
-      Object.freeze({ ruleId: "color_red_stopsign", promptKey: "trail_color_red_stopsign", clueText: "Hop to the color of a stop sign!", ambiguousWith: ["color-red"] }),
+      Object.freeze({ ruleId: "color_red", promptKey: "trail_color_red", clueText: "Fire trucks are...", ambiguousWith: ["color-red"] }),
+      Object.freeze({ ruleId: "color_red_strawberry", promptKey: "trail_color_red_strawberry", clueText: "Strawberries are...", ambiguousWith: ["color-red", "color-green"] }),
+      Object.freeze({ ruleId: "color_red_ladybug", promptKey: "trail_color_red_ladybug", clueText: "Ladybugs are...", ambiguousWith: ["color-red", "color-black"] }),
+      Object.freeze({ ruleId: "color_red_stopsign", promptKey: "trail_color_red_stopsign", clueText: "Stop signs are...", ambiguousWith: ["color-red"] }),
+      Object.freeze({ ruleId: "color_red_cherry", promptKey: "trail_color_red_cherry", clueText: "Cherries are...", ambiguousWith: ["color-red"] }),
+      Object.freeze({ ruleId: "color_red_tomato", promptKey: "trail_color_red_tomato", clueText: "Tomatoes are...", ambiguousWith: ["color-red", "color-green"] }),
+      Object.freeze({ ruleId: "color_red_apple", promptKey: "trail_color_red_apple", clueText: "Apples are...", ambiguousWith: ["color-red", "color-green", "color-yellow"] }),
+      Object.freeze({ ruleId: "color_red_crab", promptKey: "trail_color_red_crab", clueText: "Crabs are...", ambiguousWith: ["color-red", "color-orange"] }),
+      Object.freeze({ ruleId: "color_red_ketchup", promptKey: "trail_color_red_ketchup", clueText: "Ketchup is...", ambiguousWith: ["color-red"] }),
+      Object.freeze({ ruleId: "color_red_santa", promptKey: "trail_color_red_santa", clueText: "Santa's suit is...", ambiguousWith: ["color-red", "color-white"] }),
     ]),
     "color-blue": Object.freeze([
-      Object.freeze({ ruleId: "color_blue", promptKey: "trail_color_blue", clueText: "Hop to the color of the sky!", ambiguousWith: ["color-blue"] }),
-      Object.freeze({ ruleId: "color_blue_ocean", promptKey: "trail_color_blue_ocean", clueText: "Hop to the color of the ocean!", ambiguousWith: ["color-blue"] }),
-      Object.freeze({ ruleId: "color_blue_blueberry", promptKey: "trail_color_blue_blueberry", clueText: "Hop to the color of blueberries!", ambiguousWith: ["color-blue", "color-purple"] }),
-      Object.freeze({ ruleId: "color_blue_whale", promptKey: "trail_color_blue_whale", clueText: "Hop to the color of a blue whale!", ambiguousWith: ["color-blue", "color-gray"] }),
+      Object.freeze({ ruleId: "color_blue", promptKey: "trail_color_blue", clueText: "The sky is...", ambiguousWith: ["color-blue"] }),
+      Object.freeze({ ruleId: "color_blue_ocean", promptKey: "trail_color_blue_ocean", clueText: "The ocean is...", ambiguousWith: ["color-blue"] }),
+      Object.freeze({ ruleId: "color_blue_blueberry", promptKey: "trail_color_blue_blueberry", clueText: "Raindrops are...", ambiguousWith: ["color-blue", "color-white"] }),
+      Object.freeze({ ruleId: "color_blue_whale", promptKey: "trail_color_blue_whale", clueText: "Whales are...", ambiguousWith: ["color-blue", "color-gray"] }),
+      Object.freeze({ ruleId: "color_blue_jeans", promptKey: "trail_color_blue_jeans", clueText: "Denim jeans are...", ambiguousWith: ["color-blue"] }),
+      Object.freeze({ ruleId: "color_blue_pool", promptKey: "trail_color_blue_pool", clueText: "Pool water is...", ambiguousWith: ["color-blue"] }),
+      Object.freeze({ ruleId: "color_blue_jay", promptKey: "trail_color_blue_jay", clueText: "Peacocks are...", ambiguousWith: ["color-blue", "color-green"] }),
+      Object.freeze({ ruleId: "color_blue_lake", promptKey: "trail_color_blue_lake", clueText: "Lakes are...", ambiguousWith: ["color-blue"] }),
+      Object.freeze({ ruleId: "color_blue_dolphin", promptKey: "trail_color_blue_dolphin", clueText: "Dolphins are...", ambiguousWith: ["color-blue", "color-gray"] }),
+      Object.freeze({ ruleId: "color_blue_wave", promptKey: "trail_color_blue_wave", clueText: "Ocean waves are...", ambiguousWith: ["color-blue", "color-white"] }),
     ]),
     "color-yellow": Object.freeze([
-      Object.freeze({ ruleId: "color_yellow", promptKey: "trail_color_yellow", clueText: "Hop to the color of the sun!", ambiguousWith: ["color-yellow"] }),
-      Object.freeze({ ruleId: "color_yellow_banana", promptKey: "trail_color_yellow_banana", clueText: "Hop to the color of a ripe banana!", ambiguousWith: ["color-yellow"] }),
-      Object.freeze({ ruleId: "color_yellow_duck", promptKey: "trail_color_yellow_duck", clueText: "Hop to the color of a rubber ducky!", ambiguousWith: ["color-yellow"] }),
-      Object.freeze({ ruleId: "color_yellow_bus", promptKey: "trail_color_yellow_bus", clueText: "Hop to the color of a school bus!", ambiguousWith: ["color-yellow", "color-orange"] }),
+      Object.freeze({ ruleId: "color_yellow", promptKey: "trail_color_yellow", clueText: "The sun is...", ambiguousWith: ["color-yellow"] }),
+      Object.freeze({ ruleId: "color_yellow_banana", promptKey: "trail_color_yellow_banana", clueText: "Bananas are...", ambiguousWith: ["color-yellow", "color-green"] }),
+      Object.freeze({ ruleId: "color_yellow_duck", promptKey: "trail_color_yellow_duck", clueText: "Rubber ducks are...", ambiguousWith: ["color-yellow"] }),
+      Object.freeze({ ruleId: "color_yellow_bus", promptKey: "trail_color_yellow_bus", clueText: "School buses are...", ambiguousWith: ["color-yellow", "color-orange"] }),
+      Object.freeze({ ruleId: "color_yellow_lemon", promptKey: "trail_color_yellow_lemon", clueText: "Lemons are...", ambiguousWith: ["color-yellow"] }),
+      Object.freeze({ ruleId: "color_yellow_corn", promptKey: "trail_color_yellow_corn", clueText: "Corn is...", ambiguousWith: ["color-yellow"] }),
+      Object.freeze({ ruleId: "color_yellow_sunflower", promptKey: "trail_color_yellow_sunflower", clueText: "Sunflowers are...", ambiguousWith: ["color-yellow", "color-brown"] }),
+      Object.freeze({ ruleId: "color_yellow_bee", promptKey: "trail_color_yellow_bee", clueText: "Bumblebees are...", ambiguousWith: ["color-yellow", "color-black"] }),
+      Object.freeze({ ruleId: "color_yellow_butter", promptKey: "trail_color_yellow_butter", clueText: "Butter is...", ambiguousWith: ["color-yellow", "color-white"] }),
+      Object.freeze({ ruleId: "color_yellow_chick", promptKey: "trail_color_yellow_chick", clueText: "Baby chicks are...", ambiguousWith: ["color-yellow"] }),
     ]),
     "color-green": Object.freeze([
-      Object.freeze({ ruleId: "color_green", promptKey: "trail_color_green", clueText: "Hop to the color of grass!", ambiguousWith: ["color-green"] }),
-      Object.freeze({ ruleId: "color_green_frog", promptKey: "trail_color_green_frog", clueText: "Hop to the color of a frog!", ambiguousWith: ["color-green"] }),
-      Object.freeze({ ruleId: "color_green_tree", promptKey: "trail_color_green_tree", clueText: "Hop to the color of a leafy tree!", ambiguousWith: ["color-green"] }),
-      Object.freeze({ ruleId: "color_green_broccoli", promptKey: "trail_color_green_broccoli", clueText: "Hop to the color of broccoli!", ambiguousWith: ["color-green"] }),
+      Object.freeze({ ruleId: "color_green", promptKey: "trail_color_green", clueText: "Grass is...", ambiguousWith: ["color-green"] }),
+      Object.freeze({ ruleId: "color_green_frog", promptKey: "trail_color_green_frog", clueText: "Frogs are...", ambiguousWith: ["color-green", "color-brown"] }),
+      Object.freeze({ ruleId: "color_green_tree", promptKey: "trail_color_green_tree", clueText: "Tree leaves are...", ambiguousWith: ["color-green", "color-orange", "color-yellow", "color-brown"] }),
+      Object.freeze({ ruleId: "color_green_broccoli", promptKey: "trail_color_green_broccoli", clueText: "Broccoli is...", ambiguousWith: ["color-green"] }),
+      Object.freeze({ ruleId: "color_green_peas", promptKey: "trail_color_green_peas", clueText: "Peas are...", ambiguousWith: ["color-green"] }),
+      Object.freeze({ ruleId: "color_green_turtle", promptKey: "trail_color_green_turtle", clueText: "Turtles are...", ambiguousWith: ["color-green", "color-brown"] }),
+      Object.freeze({ ruleId: "color_green_lime", promptKey: "trail_color_green_lime", clueText: "Limes are...", ambiguousWith: ["color-green"] }),
+      Object.freeze({ ruleId: "color_green_pickle", promptKey: "trail_color_green_pickle", clueText: "Pickles are...", ambiguousWith: ["color-green"] }),
+      Object.freeze({ ruleId: "color_green_cactus", promptKey: "trail_color_green_cactus", clueText: "Cacti are...", ambiguousWith: ["color-green"] }),
+      Object.freeze({ ruleId: "color_green_clover", promptKey: "trail_color_green_clover", clueText: "Clovers are...", ambiguousWith: ["color-green"] }),
     ]),
     "color-orange": Object.freeze([
-      Object.freeze({ ruleId: "color_orange", promptKey: "trail_color_orange", clueText: "Hop to the color of a pumpkin!", ambiguousWith: ["color-orange"] }),
-      Object.freeze({ ruleId: "color_orange_carrot", promptKey: "trail_color_orange_carrot", clueText: "Hop to the color of a carrot!", ambiguousWith: ["color-orange"] }),
-      Object.freeze({ ruleId: "color_orange_cone", promptKey: "trail_color_orange_cone", clueText: "Hop to the color of a traffic cone!", ambiguousWith: ["color-orange", "color-red"] }),
-      Object.freeze({ ruleId: "color_orange_basketball", promptKey: "trail_color_orange_basketball", clueText: "Hop to the color of a basketball!", ambiguousWith: ["color-orange", "color-brown"] }),
+      Object.freeze({ ruleId: "color_orange", promptKey: "trail_color_orange", clueText: "Pumpkins are...", ambiguousWith: ["color-orange"] }),
+      Object.freeze({ ruleId: "color_orange_carrot", promptKey: "trail_color_orange_carrot", clueText: "Carrots are...", ambiguousWith: ["color-orange"] }),
+      Object.freeze({ ruleId: "color_orange_cone", promptKey: "trail_color_orange_cone", clueText: "Traffic cones are...", ambiguousWith: ["color-orange", "color-red"] }),
+      Object.freeze({ ruleId: "color_orange_basketball", promptKey: "trail_color_orange_basketball", clueText: "Basketballs are...", ambiguousWith: ["color-orange", "color-brown"] }),
+      Object.freeze({ ruleId: "color_orange_tiger", promptKey: "trail_color_orange_tiger", clueText: "Tigers are...", ambiguousWith: ["color-orange", "color-black"] }),
+      Object.freeze({ ruleId: "color_orange_goldfish", promptKey: "trail_color_orange_goldfish", clueText: "Goldfish are...", ambiguousWith: ["color-orange", "color-yellow"] }),
+      Object.freeze({ ruleId: "color_orange_tangerine", promptKey: "trail_color_orange_tangerine", clueText: "Tangerines are...", ambiguousWith: ["color-orange"] }),
+      Object.freeze({ ruleId: "color_orange_fox", promptKey: "trail_color_orange_fox", clueText: "Foxes are...", ambiguousWith: ["color-orange", "color-red", "color-brown"] }),
+      Object.freeze({ ruleId: "color_orange_peach", promptKey: "trail_color_orange_peach", clueText: "Peaches are...", ambiguousWith: ["color-orange", "color-pink", "color-yellow"] }),
+      Object.freeze({ ruleId: "color_orange_clementine", promptKey: "trail_color_orange_clementine", clueText: "Clementines are...", ambiguousWith: ["color-orange"] }),
     ]),
     "color-purple": Object.freeze([
-      Object.freeze({ ruleId: "color_purple", promptKey: "trail_color_purple", clueText: "Hop to the color of grapes!", ambiguousWith: ["color-purple", "color-green"] }),
-      Object.freeze({ ruleId: "color_purple_eggplant", promptKey: "trail_color_purple_eggplant", clueText: "Hop to the color of an eggplant!", ambiguousWith: ["color-purple"] }),
-      Object.freeze({ ruleId: "color_purple_plum", promptKey: "trail_color_purple_plum", clueText: "Hop to the color of a ripe plum!", ambiguousWith: ["color-purple"] }),
+      Object.freeze({ ruleId: "color_purple", promptKey: "trail_color_purple", clueText: "Grapes are...", ambiguousWith: ["color-purple", "color-green", "color-red"] }),
+      Object.freeze({ ruleId: "color_purple_eggplant", promptKey: "trail_color_purple_eggplant", clueText: "Eggplants are...", ambiguousWith: ["color-purple"] }),
+      Object.freeze({ ruleId: "color_purple_plum", promptKey: "trail_color_purple_plum", clueText: "Plums are...", ambiguousWith: ["color-purple"] }),
+      Object.freeze({ ruleId: "color_purple_lavender", promptKey: "trail_color_purple_lavender", clueText: "Lavender is...", ambiguousWith: ["color-purple"] }),
+      Object.freeze({ ruleId: "color_purple_lilac", promptKey: "trail_color_purple_lilac", clueText: "Lilacs are...", ambiguousWith: ["color-purple"] }),
+      Object.freeze({ ruleId: "color_purple_violet", promptKey: "trail_color_purple_violet", clueText: "Violets are...", ambiguousWith: ["color-purple", "color-blue"] }),
+      Object.freeze({ ruleId: "color_purple_jelly", promptKey: "trail_color_purple_jelly", clueText: "Grape jelly is...", ambiguousWith: ["color-purple"] }),
+      Object.freeze({ ruleId: "color_purple_amethyst", promptKey: "trail_color_purple_amethyst", clueText: "Amethysts are...", ambiguousWith: ["color-purple"] }),
+      Object.freeze({ ruleId: "color_purple_beet", promptKey: "trail_color_purple_beet", clueText: "Beets are...", ambiguousWith: ["color-purple", "color-red"] }),
+      Object.freeze({ ruleId: "color_purple_iris", promptKey: "trail_color_purple_iris", clueText: "Irises are...", ambiguousWith: ["color-purple", "color-blue"] }),
     ]),
     "color-pink": Object.freeze([
-      Object.freeze({ ruleId: "color_pink", promptKey: "trail_color_pink", clueText: "Hop to the color of a flamingo!", ambiguousWith: ["color-pink"] }),
-      Object.freeze({ ruleId: "color_pink_cottoncandy", promptKey: "trail_color_pink_cottoncandy", clueText: "Hop to the color of cotton candy!", ambiguousWith: ["color-pink", "color-blue"] }),
-      Object.freeze({ ruleId: "color_pink_bubblegum", promptKey: "trail_color_pink_bubblegum", clueText: "Hop to the color of bubblegum!", ambiguousWith: ["color-pink"] }),
+      Object.freeze({ ruleId: "color_pink", promptKey: "trail_color_pink", clueText: "Flamingos are...", ambiguousWith: ["color-pink"] }),
+      Object.freeze({ ruleId: "color_pink_cottoncandy", promptKey: "trail_color_pink_cottoncandy", clueText: "Cotton candy is...", ambiguousWith: ["color-pink", "color-blue"] }),
+      Object.freeze({ ruleId: "color_pink_bubblegum", promptKey: "trail_color_pink_bubblegum", clueText: "Bubblegum is...", ambiguousWith: ["color-pink"] }),
+      Object.freeze({ ruleId: "color_pink_pig", promptKey: "trail_color_pink_pig", clueText: "Pigs are...", ambiguousWith: ["color-pink"] }),
+      Object.freeze({ ruleId: "color_pink_tongue", promptKey: "trail_color_pink_tongue", clueText: "Tongues are...", ambiguousWith: ["color-pink", "color-red"] }),
+      Object.freeze({ ruleId: "color_pink_eraser", promptKey: "trail_color_pink_eraser", clueText: "Erasers are...", ambiguousWith: ["color-pink"] }),
+      Object.freeze({ ruleId: "color_pink_blossom", promptKey: "trail_color_pink_blossom", clueText: "Cherry blossoms are...", ambiguousWith: ["color-pink", "color-white"] }),
+      Object.freeze({ ruleId: "color_pink_milk", promptKey: "trail_color_pink_milk", clueText: "Berry milk is...", ambiguousWith: ["color-pink"] }),
+      Object.freeze({ ruleId: "color_pink_ham", promptKey: "trail_color_pink_ham", clueText: "Ham is...", ambiguousWith: ["color-pink"] }),
+      Object.freeze({ ruleId: "color_pink_shrimp", promptKey: "trail_color_pink_shrimp", clueText: "Shrimp are...", ambiguousWith: ["color-pink", "color-orange"] }),
     ]),
     "color-brown": Object.freeze([
-      Object.freeze({ ruleId: "color_brown", promptKey: "trail_color_brown", clueText: "Hop to the color of a teddy bear!", ambiguousWith: ["color-brown"] }),
-      Object.freeze({ ruleId: "color_brown_chocolate", promptKey: "trail_color_brown_chocolate", clueText: "Hop to the color of chocolate!", ambiguousWith: ["color-brown"] }),
-      Object.freeze({ ruleId: "color_brown_trunk", promptKey: "trail_color_brown_trunk", clueText: "Hop to the color of a tree trunk!", ambiguousWith: ["color-brown"] }),
+      Object.freeze({ ruleId: "color_brown", promptKey: "trail_color_brown", clueText: "Teddy bears are...", ambiguousWith: ["color-brown"] }),
+      Object.freeze({ ruleId: "color_brown_chocolate", promptKey: "trail_color_brown_chocolate", clueText: "Chocolate is...", ambiguousWith: ["color-brown", "color-white"] }),
+      Object.freeze({ ruleId: "color_brown_trunk", promptKey: "trail_color_brown_trunk", clueText: "Tree trunks are...", ambiguousWith: ["color-brown"] }),
+      Object.freeze({ ruleId: "color_brown_mud", promptKey: "trail_color_brown_mud", clueText: "Mud is...", ambiguousWith: ["color-brown"] }),
+      Object.freeze({ ruleId: "color_brown_acorn", promptKey: "trail_color_brown_acorn", clueText: "Acorns are...", ambiguousWith: ["color-brown"] }),
+      Object.freeze({ ruleId: "color_brown_cocoa", promptKey: "trail_color_brown_cocoa", clueText: "Hot cocoa is...", ambiguousWith: ["color-brown"] }),
+      Object.freeze({ ruleId: "color_brown_pretzel", promptKey: "trail_color_brown_pretzel", clueText: "Pretzels are...", ambiguousWith: ["color-brown"] }),
+      Object.freeze({ ruleId: "color_brown_pinecone", promptKey: "trail_color_brown_pinecone", clueText: "Pinecones are...", ambiguousWith: ["color-brown"] }),
+      Object.freeze({ ruleId: "color_brown_peanut", promptKey: "trail_color_brown_peanut", clueText: "Peanuts are...", ambiguousWith: ["color-brown", "color-yellow"] }),
+      Object.freeze({ ruleId: "color_brown_wood", promptKey: "trail_color_brown_wood", clueText: "Wood is...", ambiguousWith: ["color-brown"] }),
     ]),
     "color-white": Object.freeze([
-      Object.freeze({ ruleId: "color_white", promptKey: "trail_color_white", clueText: "Hop to the color of snow!", ambiguousWith: ["color-white"] }),
-      Object.freeze({ ruleId: "color_white_cloud", promptKey: "trail_color_white_cloud", clueText: "Hop to the color of a fluffy cloud!", ambiguousWith: ["color-white", "color-gray"] }),
-      Object.freeze({ ruleId: "color_white_milk", promptKey: "trail_color_white_milk", clueText: "Hop to the color of milk!", ambiguousWith: ["color-white"] }),
+      Object.freeze({ ruleId: "color_white", promptKey: "trail_color_white", clueText: "Snow is...", ambiguousWith: ["color-white"] }),
+      Object.freeze({ ruleId: "color_white_cloud", promptKey: "trail_color_white_cloud", clueText: "Fluffy clouds are...", ambiguousWith: ["color-white", "color-gray"] }),
+      Object.freeze({ ruleId: "color_white_milk", promptKey: "trail_color_white_milk", clueText: "Milk is...", ambiguousWith: ["color-white"] }),
+      Object.freeze({ ruleId: "color_white_snowman", promptKey: "trail_color_white_snowman", clueText: "Snowmen are...", ambiguousWith: ["color-white"] }),
+      Object.freeze({ ruleId: "color_white_polarbear", promptKey: "trail_color_white_polarbear", clueText: "Polar bears are...", ambiguousWith: ["color-white"] }),
+      Object.freeze({ ruleId: "color_white_teeth", promptKey: "trail_color_white_teeth", clueText: "Teeth are...", ambiguousWith: ["color-white"] }),
+      Object.freeze({ ruleId: "color_white_cotton", promptKey: "trail_color_white_cotton", clueText: "Cotton balls are...", ambiguousWith: ["color-white"] }),
+      Object.freeze({ ruleId: "color_white_marshmallow", promptKey: "trail_color_white_marshmallow", clueText: "Marshmallows are...", ambiguousWith: ["color-white"] }),
+      Object.freeze({ ruleId: "color_white_sheep", promptKey: "trail_color_white_sheep", clueText: "Sheep are...", ambiguousWith: ["color-white", "color-black"] }),
+      Object.freeze({ ruleId: "color_white_sugar", promptKey: "trail_color_white_sugar", clueText: "Sugar is...", ambiguousWith: ["color-white"] }),
     ]),
     "color-black": Object.freeze([
-      Object.freeze({ ruleId: "color_black", promptKey: "trail_color_black", clueText: "Hop to the color of the night sky!", ambiguousWith: ["color-black", "color-blue"] }),
-      Object.freeze({ ruleId: "color_black_tire", promptKey: "trail_color_black_tire", clueText: "Hop to the color of a car tire!", ambiguousWith: ["color-black", "color-gray"] }),
-      Object.freeze({ ruleId: "color_black_crow", promptKey: "trail_color_black_crow", clueText: "Hop to the color of a crow!", ambiguousWith: ["color-black"] }),
+      Object.freeze({ ruleId: "color_black", promptKey: "trail_color_black", clueText: "Night skies are...", ambiguousWith: ["color-black", "color-blue"] }),
+      Object.freeze({ ruleId: "color_black_tire", promptKey: "trail_color_black_tire", clueText: "Car tires are...", ambiguousWith: ["color-black", "color-gray"] }),
+      Object.freeze({ ruleId: "color_black_crow", promptKey: "trail_color_black_crow", clueText: "Crows are...", ambiguousWith: ["color-black"] }),
+      Object.freeze({ ruleId: "color_black_bat", promptKey: "trail_color_black_bat", clueText: "Bats are...", ambiguousWith: ["color-black", "color-brown"] }),
+      Object.freeze({ ruleId: "color_black_coal", promptKey: "trail_color_black_coal", clueText: "Coal is...", ambiguousWith: ["color-black"] }),
+      Object.freeze({ ruleId: "color_black_shadow", promptKey: "trail_color_black_shadow", clueText: "Shadows are...", ambiguousWith: ["color-black", "color-gray"] }),
+      Object.freeze({ ruleId: "color_black_spider", promptKey: "trail_color_black_spider", clueText: "Spiders are...", ambiguousWith: ["color-black", "color-brown"] }),
+      Object.freeze({ ruleId: "color_black_panther", promptKey: "trail_color_black_panther", clueText: "Panthers are...", ambiguousWith: ["color-black"] }),
+      Object.freeze({ ruleId: "color_black_skunk", promptKey: "trail_color_black_skunk", clueText: "Skunks are...", ambiguousWith: ["color-black", "color-white"] }),
+      Object.freeze({ ruleId: "color_black_raven", promptKey: "trail_color_black_raven", clueText: "Ravens are...", ambiguousWith: ["color-black"] }),
     ]),
     "color-gray": Object.freeze([
-      Object.freeze({ ruleId: "color_gray", promptKey: "trail_color_gray", clueText: "Hop to the color of a rainy cloud!", ambiguousWith: ["color-gray", "color-white"] }),
-      Object.freeze({ ruleId: "color_gray_elephant", promptKey: "trail_color_gray_elephant", clueText: "Hop to the color of an elephant!", ambiguousWith: ["color-gray"] }),
-      Object.freeze({ ruleId: "color_gray_pebble", promptKey: "trail_color_gray_pebble", clueText: "Hop to the color of a river pebble!", ambiguousWith: ["color-gray", "color-brown"] }),
+      Object.freeze({ ruleId: "color_gray", promptKey: "trail_color_gray", clueText: "Rain clouds are...", ambiguousWith: ["color-gray", "color-white"] }),
+      Object.freeze({ ruleId: "color_gray_elephant", promptKey: "trail_color_gray_elephant", clueText: "Elephants are...", ambiguousWith: ["color-gray"] }),
+      Object.freeze({ ruleId: "color_gray_pebble", promptKey: "trail_color_gray_pebble", clueText: "Pebbles are...", ambiguousWith: ["color-gray", "color-brown"] }),
+      Object.freeze({ ruleId: "color_gray_koala", promptKey: "trail_color_gray_koala", clueText: "Koalas are...", ambiguousWith: ["color-gray"] }),
+      Object.freeze({ ruleId: "color_gray_rhino", promptKey: "trail_color_gray_rhino", clueText: "Rhinos are...", ambiguousWith: ["color-gray"] }),
+      Object.freeze({ ruleId: "color_gray_hippo", promptKey: "trail_color_gray_hippo", clueText: "Hippos are...", ambiguousWith: ["color-gray"] }),
+      Object.freeze({ ruleId: "color_gray_shark", promptKey: "trail_color_gray_shark", clueText: "Sharks are...", ambiguousWith: ["color-gray", "color-blue"] }),
+      Object.freeze({ ruleId: "color_gray_mouse", promptKey: "trail_color_gray_mouse", clueText: "Mice are...", ambiguousWith: ["color-gray", "color-white", "color-brown"] }),
+      Object.freeze({ ruleId: "color_gray_smoke", promptKey: "trail_color_gray_smoke", clueText: "Smoke is...", ambiguousWith: ["color-gray", "color-white"] }),
+      Object.freeze({ ruleId: "color_gray_sidewalk", promptKey: "trail_color_gray_sidewalk", clueText: "Sidewalks are...", ambiguousWith: ["color-gray"] }),
     ]),
   });
 
@@ -361,6 +293,37 @@
       Object.entries(COLOR_CLUE_VARIANTS).map(([k, list]) => [k, list[0]])
     )
   );
+
+  const NUMBER_FACT_CLUES = Object.freeze({
+    1: Object.freeze([
+      Object.freeze({ ruleId: "num_fact_1_nose", promptKey: "trail_num_fact_1_nose", clueText: "How many noses?" }),
+    ]),
+    2: Object.freeze([
+      Object.freeze({ ruleId: "num_fact_2_eyes", promptKey: "trail_num_fact_2_eyes", clueText: "How many eyes?" }),
+      Object.freeze({ ruleId: "num_fact_2_bike", promptKey: "trail_num_fact_2_bike", clueText: "Wheels on a bike!" }),
+    ]),
+    3: Object.freeze([
+      Object.freeze({ ruleId: "num_fact_3_trike", promptKey: "trail_num_fact_3_trike", clueText: "Wheels on a trike!" }),
+      Object.freeze({ ruleId: "num_fact_3_triangle", promptKey: "trail_num_fact_3_triangle", clueText: "Sides on a triangle!" }),
+    ]),
+    4: Object.freeze([
+      Object.freeze({ ruleId: "num_fact_4_dog", promptKey: "trail_num_fact_4_dog", clueText: "Legs on a dog!" }),
+      Object.freeze({ ruleId: "num_fact_4_car", promptKey: "trail_num_fact_4_car", clueText: "Wheels on a car!" }),
+    ]),
+    5: Object.freeze([
+      Object.freeze({ ruleId: "num_fact_5_hand", promptKey: "trail_num_fact_5_hand", clueText: "Fingers on one hand!" }),
+      Object.freeze({ ruleId: "num_fact_5_star", promptKey: "trail_num_fact_5_star", clueText: "Points on a star!" }),
+    ]),
+    6: Object.freeze([
+      Object.freeze({ ruleId: "num_fact_6_bug", promptKey: "trail_num_fact_6_bug", clueText: "Legs on a bug!" }),
+    ]),
+    8: Object.freeze([
+      Object.freeze({ ruleId: "num_fact_8_spider", promptKey: "trail_num_fact_8_spider", clueText: "Legs on a spider!" }),
+    ]),
+    10: Object.freeze([
+      Object.freeze({ ruleId: "num_fact_10_hands", promptKey: "trail_num_fact_10_hands", clueText: "Fingers on two hands!" }),
+    ]),
+  });
 
   function createSeededRng(seed) {
     let s;
@@ -663,7 +626,7 @@
         candidates.push({
           ruleId: "num_bigger",
           promptKey: "trail_num_bigger",
-          clueText: "Hop to the bigger number!",
+          clueText: "Bigger number!",
           audioSequence: ["prompt:trail_num_bigger"],
           targetItemId: maxEntry.stone.itemId,
           domain: "02_numbers_quantities",
@@ -671,7 +634,7 @@
         candidates.push({
           ruleId: "num_smaller",
           promptKey: "trail_num_smaller",
-          clueText: "Hop to the smaller number!",
+          clueText: "Smaller number!",
           audioSequence: ["prompt:trail_num_smaller"],
           targetItemId: minEntry.stone.itemId,
           domain: "02_numbers_quantities",
@@ -681,7 +644,7 @@
           candidates.push({
             ruleId: "num_biggest",
             promptKey: "trail_num_biggest",
-            clueText: "Hop to the biggest number!",
+            clueText: "Biggest number!",
             audioSequence: ["prompt:trail_num_biggest"],
             targetItemId: maxEntry.stone.itemId,
             domain: "02_numbers_quantities",
@@ -689,14 +652,32 @@
           candidates.push({
             ruleId: "num_smallest",
             promptKey: "trail_num_smallest",
-            clueText: "Hop to the smallest number!",
+            clueText: "Smallest number!",
             audioSequence: ["prompt:trail_num_smallest"],
             targetItemId: minEntry.stone.itemId,
             domain: "02_numbers_quantities",
           });
         }
 
-        if (tier >= 2 && sessionItems.length > 0) {
+        // Tier 1+: real-world preschool quantity facts (exact unique integer match)
+        for (const e of numEntries) {
+          const factList = NUMBER_FACT_CLUES[e.num];
+          if (Array.isArray(factList)) {
+            for (const fact of factList) {
+              candidates.push({
+                ruleId: fact.ruleId,
+                promptKey: fact.promptKey,
+                clueText: fact.clueText,
+                audioSequence: ["prompt:" + fact.promptKey],
+                targetItemId: e.stone.itemId,
+                domain: "02_numbers_quantities",
+              });
+            }
+          }
+        }
+
+        // Tier 1+: "After N!" ; Tier 2+: "Before N!" ; Tier 3+: "One more/less than N!"
+        if (sessionItems.length > 0) {
           for (const e of numEntries) {
             if (e.num >= 1) {
               const prevItem = sessionItems.find(
@@ -706,25 +687,47 @@
                 candidates.push({
                   ruleId: "num_after",
                   promptKey: "trail_num_after",
-                  clueText: "Hop to the number right after " + (e.num - 1) + "!",
+                  clueText: "After " + (e.num - 1) + "!",
                   audioSequence: ["prompt:trail_num_after", "item:" + prevItem.id],
                   targetItemId: e.stone.itemId,
                   domain: "02_numbers_quantities",
                 });
+                if (tier >= 3) {
+                  candidates.push({
+                    ruleId: "num_plus_one",
+                    promptKey: "trail_num_plus_one",
+                    clueText: "One more than " + (e.num - 1) + "!",
+                    audioSequence: ["prompt:trail_num_plus_one", "item:" + prevItem.id],
+                    targetItemId: e.stone.itemId,
+                    domain: "02_numbers_quantities",
+                  });
+                }
               }
             }
-            const nextItem = sessionItems.find(
-              (it) => it && it.id && extractCanonicalNumber(it) === e.num + 1
-            );
-            if (nextItem) {
-              candidates.push({
-                ruleId: "num_before",
-                promptKey: "trail_num_before",
-                clueText: "Hop to the number right before " + (e.num + 1) + "!",
-                audioSequence: ["prompt:trail_num_before", "item:" + nextItem.id],
-                targetItemId: e.stone.itemId,
-                domain: "02_numbers_quantities",
-              });
+            if (tier >= 2) {
+              const nextItem = sessionItems.find(
+                (it) => it && it.id && extractCanonicalNumber(it) === e.num + 1
+              );
+              if (nextItem) {
+                candidates.push({
+                  ruleId: "num_before",
+                  promptKey: "trail_num_before",
+                  clueText: "Before " + (e.num + 1) + "!",
+                  audioSequence: ["prompt:trail_num_before", "item:" + nextItem.id],
+                  targetItemId: e.stone.itemId,
+                  domain: "02_numbers_quantities",
+                });
+                if (tier >= 3) {
+                  candidates.push({
+                    ruleId: "num_minus_one",
+                    promptKey: "trail_num_minus_one",
+                    clueText: "One less than " + (e.num + 1) + "!",
+                    audioSequence: ["prompt:trail_num_minus_one", "item:" + nextItem.id],
+                    targetItemId: e.stone.itemId,
+                    domain: "02_numbers_quantities",
+                  });
+                }
+              }
             }
           }
         }
@@ -736,7 +739,7 @@
           candidates.push({
             ruleId: "num_between",
             promptKey: "trail_num_between",
-            clueText: "Hop to the number between " + low.num + " and " + high.num + "!",
+            clueText: "Between " + low.num + " and " + high.num + "!",
             audioSequence: [
               "prompt:trail_num_between",
               "item:" + low.stone.itemId,
@@ -1006,7 +1009,7 @@
           roundRecentClueKeys.add(pairKey);
           roundRecentClueKeys.add(rule.promptKey);
           sessionRecentClueKeys.add(pairKey);
-          if (sessionRecentClueKeys.size > 24) {
+          if (sessionRecentClueKeys.size > 48) {
             const oldest = sessionRecentClueKeys.values().next().value;
             sessionRecentClueKeys.delete(oldest);
           }
@@ -1438,6 +1441,7 @@
     SHAPE_CLUE_VARIANTS,
     COLOR_ASSOCIATION_RULES,
     COLOR_CLUE_VARIANTS,
+    NUMBER_FACT_CLUES,
     createSeededRng,
     getCanonicalConceptKey,
     classifyStoneCategory,
