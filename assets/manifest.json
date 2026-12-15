@@ -243,6 +243,20 @@
       "duration_ms": 740,
       "non_verbal": true,
       "description": "Joyful five-note meadow victory fanfare when the sequence is completed"
+    },
+    "pad_wobble": {
+      "path": "assets/audio/sfx/pad_wobble.wav",
+      "format": "wav",
+      "duration_ms": 300,
+      "non_verbal": true,
+      "description": "Gentle bubbling water cue signaling the frog's lily pad is wobbling"
+    },
+    "firefly_chime": {
+      "path": "assets/audio/sfx/firefly_chime.wav",
+      "format": "wav",
+      "duration_ms": 300,
+      "non_verbal": true,
+      "description": "Bright playful sparkle chime awarded on quick dry-feet streak hops"
     }
   },
   "prompts": {

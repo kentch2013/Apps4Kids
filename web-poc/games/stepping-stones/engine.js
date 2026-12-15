@@ -21,6 +21,9 @@
       idleHintMs: 12000,
       maxRetriesBeforeHint: 2,
       postHintGraceMs: 6000,
+      padWobbleMs: 9000,
+      padSinkMs: 13500,
+      padSplashPenaltyMs: 0,
     }),
     2: Object.freeze({
       tier: 2,
@@ -29,6 +32,9 @@
       idleHintMs: 10500,
       maxRetriesBeforeHint: 2,
       postHintGraceMs: 5000,
+      padWobbleMs: 7500,
+      padSinkMs: 11500,
+      padSplashPenaltyMs: 2000,
     }),
     3: Object.freeze({
       tier: 3,
@@ -37,6 +43,9 @@
       idleHintMs: 9000,
       maxRetriesBeforeHint: 2,
       postHintGraceMs: 4500,
+      padWobbleMs: 6000,
+      padSinkMs: 9500,
+      padSplashPenaltyMs: 2000,
     }),
     4: Object.freeze({
       tier: 4,
@@ -45,6 +54,9 @@
       idleHintMs: 7500,
       maxRetriesBeforeHint: 2,
       postHintGraceMs: 4000,
+      padWobbleMs: 5000,
+      padSinkMs: 8000,
+      padSplashPenaltyMs: 2000,
     }),
   });
 
@@ -855,6 +867,15 @@
     let currentRowIndex = 0;
     let stars = 0;
     let splashCount = 0;
+    let sinkCount = 0;
+    let streak = 0;
+    let bestStreak = 0;
+    let fireflies = 0;
+    let padPhase = "steady";
+    let padElapsedMs = 0;
+    let lastTickMs = 0;
+    let safetyLogActive = false;
+    let dryFeetCrossing = false;
     let totalHints = 0;
     let unrecognizedCount = 0;
     let micGated = false;
@@ -1035,6 +1056,14 @@
         currentRowIndex,
         stars,
         splashCount,
+        sinkCount,
+        streak,
+        bestStreak,
+        fireflies,
+        padPhase,
+        padElapsedMs,
+        safetyLogActive,
+        dryFeetCrossing,
         totalHints,
         unrecognizedCount,
         micGated,
@@ -1051,6 +1080,15 @@
       currentRowIndex = 0;
       stars = 0;
       splashCount = 0;
+      sinkCount = 0;
+      streak = 0;
+      bestStreak = 0;
+      fireflies = 0;
+      padPhase = "steady";
+      padElapsedMs = 0;
+      lastTickMs = t;
+      safetyLogActive = false;
+      dryFeetCrossing = false;
       totalHints = 0;
       unrecognizedCount = 0;
       micGated = false;
@@ -1071,28 +1109,134 @@
       return row.stones.find((s) => s.isTarget) || row.stones[0];
     }
 
-    function tick(nowMs) {
-      if (status !== "playing" || micGated) return [];
+    function resetRowStoneFlags(targetRow) {
+      if (!targetRow || !Array.isArray(targetRow.stones)) return;
+      targetRow.completed = false;
+      for (const s of targetRow.stones) {
+        s.stepped = false;
+        s.splashed = false;
+        s.hinted = false;
+      }
+    }
+
+    function tick(nowMs, tickOpts) {
+      if (status !== "playing") return [];
       const row = trail[currentRowIndex];
       if (!row) return [];
       const t = typeof nowMs === "number" ? nowMs : Date.now();
-      if (t - lastActivityMs >= config.idleHintMs) {
-        const hintStone = pickHintStone(row);
-        if (!hintStone) return [];
-        hintStone.hinted = true;
-        micGated = true;
-        totalHints += 1;
+      const dt = Math.max(0, t - lastTickMs);
+      const externalPaused = Boolean(tickOpts && (tickOpts.paused || tickOpts.micGated));
+
+      if (micGated || externalPaused) {
+        lastTickMs = t;
+        if (externalPaused && dt > 0) {
+          lastActivityMs += dt;
+        }
+        return [];
+      }
+
+      lastTickMs = t;
+
+      // On Row 0 (solid grassy near bank), preserve gentle idle-hint timing without sinking.
+      if (currentRowIndex === 0) {
+        padPhase = "steady";
+        if (t - lastActivityMs >= config.idleHintMs) {
+          const hintStone = pickHintStone(row);
+          if (!hintStone) return [];
+          hintStone.hinted = true;
+          micGated = true;
+          totalHints += 1;
+          lastActivityMs = t;
+          return [
+            {
+              type: "hint",
+              trigger: "idle",
+              rowIndex: currentRowIndex,
+              stone: hintStone,
+              audioSequence: ["prompt:hint_try_saying", "item:" + hintStone.itemId],
+            },
+          ];
+        }
+        return [];
+      }
+
+      // On river lily pads (currentRowIndex >= 1), run steady -> wobble -> sink timer.
+      padElapsedMs += dt;
+
+      if (padElapsedMs >= config.padSinkMs) {
+        sinkCount += 1;
+        streak = 0;
+        unrecognizedCount = 0;
+        padElapsedMs = 0;
+        padPhase = "steady";
         lastActivityMs = t;
+
+        if (config.tier === 1) {
+          safetyLogActive = true;
+          const hintStone = pickHintStone(row);
+          if (hintStone) {
+            hintStone.hinted = true;
+            micGated = true;
+            totalHints += 1;
+          }
+          return [
+            {
+              type: "pad_sink",
+              consequence: "safety_log",
+              rowIndex: currentRowIndex,
+              nextRowIndex: currentRowIndex,
+              sfx: "river_splash",
+              stone: hintStone,
+              audioSequence: hintStone
+                ? ["prompt:hint_try_saying", "item:" + hintStone.itemId]
+                : [],
+            },
+          ];
+        }
+
+        const fromRowIndex = currentRowIndex;
+        for (const s of row.stones) {
+          s.splashed = false;
+          s.hinted = false;
+        }
+        currentRowIndex = Math.max(0, currentRowIndex - 1);
+        stars = Math.max(0, stars - 1);
+        safetyLogActive = false;
+        while (pathHistory.length > currentRowIndex) {
+          pathHistory.pop();
+        }
+        const targetRow = trail[currentRowIndex];
+        resetRowStoneFlags(targetRow);
+        const clueSeq =
+          targetRow && targetRow.rule && Array.isArray(targetRow.rule.audioSequence)
+            ? targetRow.rule.audioSequence
+            : [];
         return [
           {
-            type: "hint",
-            trigger: "idle",
+            type: "pad_sink",
+            consequence: "step_back",
+            fromRowIndex,
             rowIndex: currentRowIndex,
-            stone: hintStone,
-            audioSequence: ["prompt:hint_try_saying", "item:" + hintStone.itemId],
+            nextRowIndex: currentRowIndex,
+            sfx: "river_splash",
+            rule: targetRow ? targetRow.rule : null,
+            audioSequence: ["prompt:try_again_gentle"].concat(clueSeq),
           },
         ];
       }
+
+      if (padPhase === "steady" && padElapsedMs >= config.padWobbleMs) {
+        padPhase = "wobble";
+        return [
+          {
+            type: "pad_wobble",
+            rowIndex: currentRowIndex,
+            padPhase: "wobble",
+            sfx: "pad_wobble",
+          },
+        ];
+      }
+
       return [];
     }
 
@@ -1120,6 +1264,7 @@
       }
       if (match && match.command === "repeat") {
         lastActivityMs = t;
+        lastTickMs = t;
         const rule = row ? row.rule : null;
         return {
           action: "command",
@@ -1136,8 +1281,19 @@
           if (!stone.isTarget) {
             stone.splashed = true;
             splashCount += 1;
+            streak = 0;
             unrecognizedCount = 0;
             lastActivityMs = t;
+            lastTickMs = t;
+            if (currentRowIndex >= 1 && config.padSplashPenaltyMs > 0) {
+              padElapsedMs = Math.min(
+                Math.max(0, config.padSinkMs - 1),
+                padElapsedMs + config.padSplashPenaltyMs
+              );
+              if (padPhase === "steady" && padElapsedMs >= config.padWobbleMs) {
+                padPhase = "wobble";
+              }
+            }
             const clueSeq = row.rule && Array.isArray(row.rule.audioSequence) ? row.rule.audioSequence : [];
             return {
               action: "splash",
@@ -1145,10 +1301,21 @@
               rowIndex: currentRowIndex,
               stone,
               splashCount,
+              streak,
+              padPhase,
               rule: row.rule,
               audioSequence: ["prompt:try_again_gentle"].concat(clueSeq),
               match,
             };
+          }
+
+          const wasSteady = padPhase === "steady" && !safetyLogActive;
+          if (wasSteady) {
+            streak += 1;
+            fireflies += 1;
+            if (streak > bestStreak) bestStreak = streak;
+          } else {
+            streak = 0;
           }
 
           stone.stepped = true;
@@ -1156,7 +1323,11 @@
           const starsAwarded = 1;
           stars += starsAwarded;
           unrecognizedCount = 0;
+          padPhase = "steady";
+          padElapsedMs = 0;
+          safetyLogActive = false;
           lastActivityMs = t;
+          lastTickMs = t;
 
           const prevRowIndex = currentRowIndex;
           currentRowIndex += 1;
@@ -1166,19 +1337,27 @@
             itemId: stone.itemId,
             ruleId: row.rule ? row.rule.ruleId : "",
             starsAwarded,
+            quickHop: wasSteady,
           });
 
           const roundComplete = currentRowIndex >= trail.length;
           if (roundComplete) {
             status = "round_complete";
+            dryFeetCrossing = splashCount === 0 && sinkCount === 0;
           }
           const nextRow = !roundComplete && trail[currentRowIndex] ? trail[currentRowIndex] : null;
 
           return {
             action: "step",
             sfx: "river_hop",
+            bonusSfx: wasSteady && streak >= 2 ? "firefly_chime" : null,
             winSfx: roundComplete ? "river_cheer" : null,
             roundComplete,
+            dryFeetCrossing,
+            quickHop: wasSteady,
+            streak,
+            bestStreak,
+            fireflies,
             starsAwarded,
             stars,
             rowIndex: prevRowIndex,
@@ -1193,6 +1372,7 @@
       if (match && match.reason !== "empty") {
         unrecognizedCount += 1;
         lastActivityMs = t;
+        lastTickMs = t;
         if (unrecognizedCount >= config.maxRetriesBeforeHint) {
           unrecognizedCount = 0;
           const hintStone = pickHintStone(row);
@@ -1224,7 +1404,10 @@
     function finishHintPlayback(nowMs) {
       const t = typeof nowMs === "number" ? nowMs : Date.now();
       micGated = false;
+      padPhase = "steady";
+      padElapsedMs = 0;
       lastActivityMs = t;
+      lastTickMs = t;
       return getState();
     }
 

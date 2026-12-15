@@ -832,4 +832,118 @@ assert.strictEqual(/\bwindow\./.test(engineSrc), false, "engine.js must not refe
   assert.ok(seenNumRuleIds.has("num_between"), "Expected num_between to be generated on Tier 3+");
 }
 
+// 13. Issue #152: Wobbling/Sinking Lily Pads, Mic-Gate Timer Pause, Splash Setbacks & Firefly Streaks
+{
+  const WEB_POC_DIR = path.join(ROOT, "web-poc");
+  const APP_PATH = path.join(WEB_POC_DIR, "games", "stepping-stones", "app.js");
+  const appMod = require(APP_PATH);
+
+  // 13a. Tier-scaled padWobbleMs and padSinkMs
+  for (const tier of [1, 2, 3, 4]) {
+    assert.ok(TIER_CONFIG[tier].padWobbleMs > 0, `Tier ${tier} must define padWobbleMs`);
+    assert.ok(
+      TIER_CONFIG[tier].padSinkMs > TIER_CONFIG[tier].padWobbleMs,
+      `Tier ${tier} padSinkMs must exceed padWobbleMs`
+    );
+  }
+  assert.ok(
+    TIER_CONFIG[1].padWobbleMs > TIER_CONFIG[2].padWobbleMs &&
+      TIER_CONFIG[2].padWobbleMs > TIER_CONFIG[3].padWobbleMs &&
+      TIER_CONFIG[3].padWobbleMs > TIER_CONFIG[4].padWobbleMs,
+    "padWobbleMs must tighten from Tier 1 to Tier 4"
+  );
+
+  // 13b. Tier 1: mic-gate pause, steady -> wobble -> forgiving safety_log sink (no step-back)
+  const t1Eng = createSteppingStonesEngine({ items: allDomainItems, tier: 1, voiceMatcher, seed: 1521 });
+  t1Eng.start(1000);
+  const t1Row0Target = t1Eng.getCurrentRow().stones.find((s) => s.isTarget);
+  const t1Hop0 = t1Eng.handleUtterance(t1Row0Target.item.accepted_utterances[0], { nowMs: 1500 });
+  assert.strictEqual(t1Hop0.action, "step");
+  assert.strictEqual(t1Hop0.streak, 1);
+  assert.strictEqual(t1Hop0.fireflies, 1);
+  assert.strictEqual(t1Eng.getState().currentRowIndex, 1);
+
+  // Timer must pause completely while paused/micGated === true
+  assert.deepStrictEqual(t1Eng.tick(1500 + 25000, { paused: true }), []);
+  assert.strictEqual(t1Eng.getState().padPhase, "steady");
+  assert.strictEqual(t1Eng.getState().padElapsedMs, 0);
+
+  // Advance to wobble threshold
+  const t1WobbleEvs = t1Eng.tick(1500 + 25000 + TIER_CONFIG[1].padWobbleMs);
+  assert.strictEqual(t1WobbleEvs.length, 1);
+  assert.strictEqual(t1WobbleEvs[0].type, "pad_wobble");
+  assert.strictEqual(t1WobbleEvs[0].sfx, "pad_wobble");
+  assert.strictEqual(t1Eng.getState().padPhase, "wobble");
+
+  // Advance remaining time to sink -> Tier 1 safety_log rescue on same row
+  const t1SinkDelta = TIER_CONFIG[1].padSinkMs - TIER_CONFIG[1].padWobbleMs;
+  const t1SinkEvs = t1Eng.tick(1500 + 25000 + TIER_CONFIG[1].padWobbleMs + t1SinkDelta);
+  assert.strictEqual(t1SinkEvs.length, 1);
+  assert.strictEqual(t1SinkEvs[0].type, "pad_sink");
+  assert.strictEqual(t1SinkEvs[0].consequence, "safety_log");
+  assert.strictEqual(t1SinkEvs[0].sfx, "river_splash");
+  assert.strictEqual(t1Eng.getState().currentRowIndex, 1, "Tier 1 sink must keep frog on same row");
+  assert.strictEqual(t1Eng.getState().safetyLogActive, true, "Tier 1 sink must activate safety log");
+  assert.strictEqual(t1Eng.getState().streak, 0, "Sink must reset dry-feet streak");
+  assert.strictEqual(t1Eng.getState().micGated, true, "Tier 1 safety-log hint must gate mic");
+
+  // 13c. Tier 2: steady -> wobble -> step_back sink + wrong-stone splash penalty & streak reset
+  const t2Eng = createSteppingStonesEngine({ items: allDomainItems, tier: 2, voiceMatcher, seed: 1522 });
+  t2Eng.start(1000);
+  const t2r0 = t2Eng.getCurrentRow().stones.find((s) => s.isTarget);
+  t2Eng.handleUtterance(t2r0.item.accepted_utterances[0], { nowMs: 1400 });
+  const t2r1 = t2Eng.getCurrentRow().stones.find((s) => s.isTarget);
+  const t2Hop1 = t2Eng.handleUtterance(t2r1.item.accepted_utterances[0], { nowMs: 1900 });
+  assert.strictEqual(t2Hop1.streak, 2);
+  assert.strictEqual(t2Hop1.fireflies, 2);
+  assert.strictEqual(t2Hop1.bonusSfx, "firefly_chime");
+  assert.strictEqual(t2Eng.getState().currentRowIndex, 2);
+
+  // Wrong stone splash resets streak and nudges padElapsedMs forward
+  const t2r2Wrong = t2Eng.getCurrentRow().stones.find((s) => !s.isTarget);
+  const t2Splash = t2Eng.handleUtterance(t2r2Wrong.item.accepted_utterances[0], { nowMs: 2200 });
+  assert.strictEqual(t2Splash.action, "splash");
+  assert.strictEqual(t2Eng.getState().streak, 0);
+  assert.ok(t2Eng.getState().padElapsedMs >= TIER_CONFIG[2].padSplashPenaltyMs);
+
+  // Remaining time to sink -> steps currentRowIndex back from 2 to 1
+  const t2SinkEvs = t2Eng.tick(2200 + TIER_CONFIG[2].padSinkMs);
+  assert.strictEqual(t2SinkEvs.length, 1);
+  assert.strictEqual(t2SinkEvs[0].type, "pad_sink");
+  assert.strictEqual(t2SinkEvs[0].consequence, "step_back");
+  assert.strictEqual(t2SinkEvs[0].fromRowIndex, 2);
+  assert.strictEqual(t2SinkEvs[0].nextRowIndex, 1);
+  assert.strictEqual(t2Eng.getState().currentRowIndex, 1, "Tier 2 sink must step frog back 1 stone");
+  assert.strictEqual(t2Eng.getState().stars, 1, "Tier 2 step-back must decrement stars by 1");
+  assert.strictEqual(t2Eng.getState().streak, 0);
+
+  // 13d. Clean Dry-Feet Crossing sets dryFeetCrossing === true and renders badge + firefly HUD
+  const cleanEng = createSteppingStonesEngine({ items: allDomainItems, tier: 2, voiceMatcher, seed: 1523 });
+  cleanEng.start(1000);
+  let tClean = 1400;
+  let lastCleanStep = null;
+  while (cleanEng.getState().status === "playing") {
+    const target = cleanEng.getCurrentRow().stones.find((s) => s.isTarget);
+    lastCleanStep = cleanEng.handleUtterance(target.item.accepted_utterances[0], { nowMs: tClean });
+    tClean += 500;
+  }
+  assert.strictEqual(lastCleanStep.dryFeetCrossing, true, "Zero-splash/zero-sink crossing must set dryFeetCrossing");
+  assert.strictEqual(cleanEng.getState().fireflies, 4);
+  assert.strictEqual(cleanEng.getState().bestStreak, 4);
+
+  // 13e. New offline SFX registered in assets/manifest.json and present on disk
+  const assetsManifest = JSON.parse(fs.readFileSync(path.join(ROOT, "assets", "manifest.json"), "utf8"));
+  for (const sfxKey of ["pad_wobble", "firefly_chime"]) {
+    assert.ok(assetsManifest.sfx && assetsManifest.sfx[sfxKey], `assets/manifest.json missing SFX "${sfxKey}"`);
+    assert.ok(fs.existsSync(path.join(ROOT, assetsManifest.sfx[sfxKey].path)), `Missing SFX file on disk for "${sfxKey}"`);
+  }
+
+  // 13f. Controller DOM wiring for wobble bubbles, step-back perch sync, and Dry-Feet badge (strict CSP)
+  const appSrc = fs.readFileSync(APP_PATH, "utf8");
+  assert.strictEqual(/\bstyle\s*=/i.test(appSrc), false, "stepping-stones/app.js must contain zero inline style= attributes");
+  assert.ok(appSrc.includes("trail-firefly-hud"), "app.js must render .trail-firefly-hud");
+  assert.ok(appSrc.includes("trail-dry-feet-badge"), "app.js must render .trail-dry-feet-badge");
+  assert.ok(appSrc.includes("trail-wobble-bubbles"), "app.js must render .trail-wobble-bubbles");
+}
+
 console.log("STEPPING STONES RULE-DRIVEN RIVER CROSSING TESTS PASSED | domains=3 tiers=1..4");
