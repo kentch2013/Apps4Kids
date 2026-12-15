@@ -15,6 +15,18 @@
     return Math.max(Number(state.totalRows) || 1, 1);
   }
 
+  function getLaneForStone(stoneIndex, totalStones) {
+    const count = Number(totalStones) || 1;
+    const idx = Number(stoneIndex) || 0;
+    if (count <= 1) return "center";
+    if (count === 2) {
+      return idx <= 0 ? "left" : "right";
+    }
+    if (idx <= 0) return "left";
+    if (idx >= count - 1) return "right";
+    return "center";
+  }
+
   function createController(deps) {
     const engineMod = deps.engineMod;
     const voiceMatcher = deps.voiceMatcher;
@@ -36,9 +48,65 @@
     const playHintSequence = deps.playHintSequence || (() => {});
     const onRoundWin = deps.onRoundWin || (() => {});
     const onStopCommand = deps.onStopCommand || (() => {});
+    const setTimeoutFn =
+      typeof deps.setTimeoutFn === "function"
+        ? deps.setTimeoutFn
+        : typeof setTimeout === "function"
+          ? setTimeout
+          : null;
+    const clearTimeoutFn =
+      typeof deps.clearTimeoutFn === "function"
+        ? deps.clearTimeoutFn
+        : typeof clearTimeout === "function"
+          ? clearTimeout
+          : null;
+    const hopDurationMs =
+      typeof deps.hopDurationMs === "number"
+        ? Math.max(0, deps.hopDurationMs)
+        : boardEl
+          ? 540
+          : 0;
+    const splashDurationMs =
+      typeof deps.splashDurationMs === "number"
+        ? Math.max(0, deps.splashDurationMs)
+        : boardEl
+          ? 420
+          : 0;
 
     let engine = null;
     let mascotAnim = "idle";
+    let frogMood = "normal";
+    let frogPerch = "bank";
+    let frogLane = "center";
+    let frogCols = 3;
+    let perchedItemId = null;
+    let pendingHop = null;
+    let justPoppedRowIndex = -1;
+    let hopTimerId = null;
+    let splashTimerId = null;
+
+    function clearAnimTimers() {
+      if (hopTimerId !== null && clearTimeoutFn) {
+        clearTimeoutFn(hopTimerId);
+      }
+      hopTimerId = null;
+      if (splashTimerId !== null && clearTimeoutFn) {
+        clearTimeoutFn(splashTimerId);
+      }
+      splashTimerId = null;
+    }
+
+    function resetVisualState() {
+      clearAnimTimers();
+      mascotAnim = "idle";
+      frogMood = "normal";
+      frogPerch = "bank";
+      frogLane = "center";
+      frogCols = 3;
+      perchedItemId = null;
+      pendingHop = null;
+      justPoppedRowIndex = -1;
+    }
 
     function createEngineForSession(sessionItems, sessionConfig, extraOpts) {
       const domains = Array.isArray(sessionConfig && sessionConfig.domains)
@@ -56,12 +124,25 @@
         voiceMatcher: voiceMatcher,
         seed: extraOpts && extraOpts.seed,
       });
-      mascotAnim = "idle";
+      resetVisualState();
       return engine;
     }
 
     function getEngine() {
       return engine;
+    }
+
+    function getVisualState() {
+      return {
+        mascotAnim: mascotAnim,
+        frogMood: frogMood,
+        frogPerch: frogPerch,
+        frogLane: frogLane,
+        frogCols: frogCols,
+        perchedItemId: perchedItemId,
+        isHopping: Boolean(pendingHop),
+        justPoppedRowIndex: justPoppedRowIndex,
+      };
     }
 
     function renderDryRunBar(state) {
@@ -108,10 +189,38 @@
       dryRunBarEl.appendChild(wrongBtn);
     }
 
+    function createFrogActor(spriteSrc, opts) {
+      const actor = document.createElement("div");
+      const hopping = Boolean(opts && opts.isHopping);
+      const hopKind = opts && opts.isFinalHop ? "hop-to-far-bank" : "hop-to-stone";
+      let cls = "trail-frog-actor";
+      if (hopping) {
+        cls += " is-hopping " + hopKind;
+      }
+      cls += " mood-" + mascotAnim;
+      actor.className = cls;
+      actor.setAttribute("data-mood", frogMood);
+      actor.setAttribute("data-lane", (opts && opts.lane) || "center");
+      actor.setAttribute("data-cols", String((opts && opts.cols) || 3));
+      if (hopping) {
+        actor.setAttribute("data-from-lane", opts.fromLane || "center");
+        actor.setAttribute("data-to-lane", opts.toLane || "center");
+      }
+
+      const mascotImg = document.createElement("img");
+      mascotImg.className = "trail-mascot mood-" + mascotAnim;
+      mascotImg.src = spriteSrc;
+      mascotImg.alt = "";
+      mascotImg.draggable = false;
+      actor.appendChild(mascotImg);
+      return actor;
+    }
+
     function renderBoard() {
       if (!engine) return;
       const state = engine.getState();
-      const isGated = Boolean(state.micGated || isPromptMicGated());
+      const isHopping = Boolean(pendingHop);
+      const isGated = Boolean(state.micGated || isPromptMicGated() || isHopping);
       renderStars(state.stars, computeMaxStars(state));
       setMicIndicator(isGated);
 
@@ -120,20 +229,56 @@
         const itemsMap = assetsManifest.items || {};
         boardEl.innerHTML = "";
 
-        // 1. Compact river-crossing progress bar (far bank goal + stepping-stone dots)
+        const totalSteps = state.trail.length || 1;
+        const completedSteps = isHopping
+          ? pendingHop.displayRow.rowIndex
+          : state.status === "round_complete"
+            ? totalSteps
+            : state.currentRowIndex;
+        const effectivePerch =
+          state.status === "round_complete" && !isHopping ? "far-bank" : frogPerch;
+        const effectiveLane = effectivePerch === "far-bank" ? "center" : frogLane;
+        const phase = isHopping
+          ? "hopping"
+          : state.status === "round_complete"
+            ? "round_complete"
+            : frogMood === "bopped"
+              ? "splashing"
+              : "ready";
+
+        boardEl.setAttribute("data-phase", phase);
+        boardEl.setAttribute("data-frog-perch", effectivePerch);
+        boardEl.setAttribute("data-frog-lane", effectiveLane);
+        boardEl.setAttribute("data-completed-steps", String(completedSteps));
+        boardEl.setAttribute("data-total-steps", String(totalSteps));
+
+        const spriteSrc =
+          crittersMod && typeof crittersMod.getCritterSpritePath === "function"
+            ? crittersMod.getCritterSpritePath(mascotSpecies, frogMood)
+            : "../assets/visuals/critters/" +
+              mascotSpecies +
+              "_" +
+              (frogMood === "bopped" ? "bopped" : "normal") +
+              ".webp";
+
+        // 1. Far sunny bank with compact river-crossing progress bar + starry destination pad
+        const farBankEl = document.createElement("div");
+        farBankEl.className =
+          "trail-far-bank" + (effectivePerch === "far-bank" ? " reached" : "");
+        farBankEl.setAttribute("data-far-bank", "true");
+
         const progressEl = document.createElement("div");
         progressEl.className = "trail-progress";
         progressEl.setAttribute("aria-label", "River crossing progress");
 
         const dotsWrap = document.createElement("div");
         dotsWrap.className = "trail-progress-dots";
-        const totalSteps = state.trail.length || 1;
         for (let idx = 0; idx < totalSteps; idx++) {
           const dot = document.createElement("span");
           let dotCls = "trail-dot upcoming";
-          if (idx < state.currentRowIndex || state.status === "round_complete") {
+          if (idx < completedSteps || (state.status === "round_complete" && !isHopping)) {
             dotCls = "trail-dot done";
-          } else if (idx === state.currentRowIndex) {
+          } else if (idx === completedSteps) {
             dotCls = "trail-dot current";
           }
           dot.className = dotCls;
@@ -146,31 +291,89 @@
         goalPill.setAttribute("aria-hidden", "true");
         goalPill.textContent = "\u2605";
         progressEl.appendChild(goalPill);
-        boardEl.appendChild(progressEl);
+        farBankEl.appendChild(progressEl);
 
-        // 2. Spotlight ONLY the active row (2-3 large, clear stones)
+        const farGoalEl = document.createElement("div");
+        farGoalEl.className =
+          "trail-far-goal" + (effectivePerch === "far-bank" ? " reached" : "");
+        farGoalEl.setAttribute("data-far-goal", "true");
+
+        const farCrown = document.createElement("span");
+        farCrown.className = "trail-far-crown";
+        farCrown.setAttribute("aria-hidden", "true");
+        farCrown.textContent = "\u2605";
+        farGoalEl.appendChild(farCrown);
+
+        if (effectivePerch === "far-bank") {
+          farGoalEl.appendChild(
+            createFrogActor(spriteSrc, {
+              lane: "center",
+              cols: 3,
+              isHopping: false,
+            })
+          );
+        }
+        farBankEl.appendChild(farGoalEl);
+        boardEl.appendChild(farBankEl);
+
+        // 2. River stage: upcoming lily-pad horizon, active choice stones, and frog perch wake
         const stageEl = document.createElement("div");
         stageEl.className = "trail-river-stage";
 
-        const activeRow =
-          state.currentRow ||
-          (state.trail.length > 0 ? state.trail[state.trail.length - 1] : null);
+        const shimmerEl = document.createElement("div");
+        shimmerEl.className = "trail-water-shimmer";
+        shimmerEl.setAttribute("aria-hidden", "true");
+        stageEl.appendChild(shimmerEl);
+
+        const activeRow = isHopping
+          ? pendingHop.displayRow
+          : state.currentRow ||
+            (state.trail.length > 0 ? state.trail[state.trail.length - 1] : null);
+
+        const remainingAhead =
+          state.status === "round_complete" && !isHopping
+            ? 0
+            : Math.max(0, totalSteps - completedSteps - 1);
+        const upcomingEl = document.createElement("div");
+        upcomingEl.className =
+          "trail-upcoming-zone" + (remainingAhead === 0 ? " is-empty" : "");
+        upcomingEl.setAttribute("data-upcoming-rows", String(remainingAhead));
+        upcomingEl.setAttribute("aria-hidden", "true");
+        const previewCount = Math.min(remainingAhead, 3);
+        for (let p = 0; p < previewCount; p++) {
+          const miniPad = document.createElement("span");
+          miniPad.className = "trail-upcoming-pad";
+          upcomingEl.appendChild(miniPad);
+        }
+        stageEl.appendChild(upcomingEl);
 
         if (activeRow) {
+          const stoneCount = activeRow.stones.length;
           const rowEl = document.createElement("div");
-          const colsClass = activeRow.stones.length >= 3 ? "cols-3" : "cols-2";
-          const rowStatus = state.status === "round_complete" ? "completed" : "active";
-          rowEl.className = "trail-row " + colsClass + " " + rowStatus;
+          const colsClass = stoneCount >= 3 ? "cols-3" : "cols-2";
+          const rowStatus =
+            state.status === "round_complete" && !isHopping ? "completed" : "active";
+          const popInClass =
+            !isHopping && rowStatus === "active" && justPoppedRowIndex === activeRow.rowIndex
+              ? " pop-in"
+              : "";
+          rowEl.className = "trail-row " + colsClass + " " + rowStatus + popInClass;
+          rowEl.setAttribute("data-row-index", String(activeRow.rowIndex));
 
           for (const stone of activeRow.stones) {
+            const lane = getLaneForStone(stone.stoneIndex, stoneCount);
             const stoneEl = document.createElement("div");
-            let cls = "trail-stone";
+            let cls = "trail-stone lane-" + lane;
             if (stone.stepped) cls += " stepped";
             if (stone.splashed) cls += " splashed";
             if (stone.hinted) cls += " hinted";
+            if (isHopping && pendingHop.targetItemId === stone.itemId) {
+              cls += " hop-target";
+            }
             stoneEl.className = cls;
             stoneEl.setAttribute("data-item-id", stone.itemId);
             stoneEl.setAttribute("data-stone-index", String(stone.stoneIndex));
+            stoneEl.setAttribute("data-lane", lane);
 
             const ripple = document.createElement("span");
             ripple.className = "trail-stone-ripple";
@@ -190,22 +393,94 @@
           }
           stageEl.appendChild(rowEl);
         }
+
+        // Frog perch pad inside river (steps 1..N-1) + stepped-pad wake trail
+        const perchZone = document.createElement("div");
+        const hasRiverPerch = effectivePerch === "stone";
+        perchZone.className = "trail-perch-zone" + (hasRiverPerch ? " has-perch" : "");
+        perchZone.setAttribute("data-perch-active", hasRiverPerch ? "true" : "false");
+
+        if (hasRiverPerch) {
+          const perchTrack = document.createElement("div");
+          perchTrack.className =
+            "trail-perch-track " + (frogCols >= 3 ? "cols-3" : "cols-2");
+
+          const perchPad = document.createElement("div");
+          perchPad.className = "trail-perch-pad lane-" + frogLane;
+          perchPad.setAttribute("data-perch-lane", frogLane);
+          if (perchedItemId) {
+            perchPad.setAttribute("data-perch-item-id", perchedItemId);
+            const perchedAsset = itemsMap[perchedItemId];
+            if (perchedAsset && perchedAsset.visual && perchedAsset.visual.svg) {
+              const badgeImg = document.createElement("img");
+              badgeImg.className = "trail-perch-item";
+              badgeImg.src = "../" + perchedAsset.visual.svg.replace(/^\.?\//, "");
+              badgeImg.alt = "";
+              badgeImg.draggable = false;
+              perchPad.appendChild(badgeImg);
+            }
+          }
+
+          perchPad.appendChild(
+            createFrogActor(spriteSrc, {
+              lane: frogLane,
+              cols: isHopping ? pendingHop.toCols : frogCols,
+              isHopping: isHopping,
+              isFinalHop: isHopping && pendingHop.isFinalHop,
+              fromLane: isHopping ? pendingHop.fromLane : frogLane,
+              toLane: isHopping ? pendingHop.toLane : frogLane,
+            })
+          );
+          perchTrack.appendChild(perchPad);
+          perchZone.appendChild(perchTrack);
+        }
+
+        if (completedSteps > 0) {
+          const wakeEl = document.createElement("div");
+          wakeEl.className = "trail-wake-dots";
+          wakeEl.setAttribute("aria-hidden", "true");
+          const wakeCount = Math.min(completedSteps, 4);
+          for (let w = 0; w < wakeCount; w++) {
+            const wakeDot = document.createElement("span");
+            wakeDot.className = "trail-wake-dot";
+            wakeEl.appendChild(wakeDot);
+          }
+          perchZone.appendChild(wakeEl);
+        }
+
+        stageEl.appendChild(perchZone);
         boardEl.appendChild(stageEl);
 
-        // 3. Shared illustrated storybook critter mascot on the near bank
-        const mascotDock = document.createElement("div");
-        mascotDock.className = "trail-mascot-dock";
-        const mascotImg = document.createElement("img");
-        const spriteSrc =
-          crittersMod && typeof crittersMod.getCritterSpritePath === "function"
-            ? crittersMod.getCritterSpritePath(mascotSpecies, "normal")
-            : "../assets/visuals/critters/" + mascotSpecies + "_normal.webp";
-        mascotImg.className = "trail-mascot mood-" + mascotAnim;
-        mascotImg.src = spriteSrc;
-        mascotImg.alt = "";
-        mascotImg.draggable = false;
-        mascotDock.appendChild(mascotImg);
-        boardEl.appendChild(mascotDock);
+        // 3. Near grassy bank (starting perch at step 0, departure footprints afterwards)
+        const nearBankEl = document.createElement("div");
+        nearBankEl.className =
+          "trail-near-bank trail-mascot-dock" +
+          (effectivePerch === "bank" ? " has-frog" : " departed");
+        nearBankEl.setAttribute("data-near-bank", "true");
+
+        if (effectivePerch === "bank") {
+          nearBankEl.appendChild(
+            createFrogActor(spriteSrc, {
+              lane: "center",
+              cols: isHopping ? pendingHop.toCols : frogCols,
+              isHopping: isHopping,
+              isFinalHop: isHopping && pendingHop.isFinalHop,
+              fromLane: isHopping ? pendingHop.fromLane : "center",
+              toLane: isHopping ? pendingHop.toLane : "center",
+            })
+          );
+        } else {
+          const footprints = document.createElement("div");
+          footprints.className = "trail-bank-footprints";
+          footprints.setAttribute("aria-hidden", "true");
+          for (let f = 0; f < 2; f++) {
+            const printDot = document.createElement("span");
+            printDot.className = "trail-footprint";
+            footprints.appendChild(printDot);
+          }
+          nearBankEl.appendChild(footprints);
+        }
+        boardEl.appendChild(nearBankEl);
       }
 
       renderDryRunBar(state);
@@ -219,8 +494,9 @@
 
     function startRound(nowMs) {
       if (!engine) return;
-      mascotAnim = "idle";
+      resetVisualState();
       const state = engine.start(nowMs);
+      justPoppedRowIndex = 0;
       renderBoard();
       if (state && state.currentRule) {
         playRuleClue(state.currentRule);
@@ -231,31 +507,113 @@
       if (!engine || isPromptMicGated()) {
         return { action: "ignored_mic_gated" };
       }
+      if (pendingHop) {
+        return { action: "ignored_hop_animating" };
+      }
       const res = engine.handleUtterance(text, { nowMs: nowMs });
       if (res.action === "step") {
-        mascotAnim = "hop";
+        clearAnimTimers();
+        frogMood = "normal";
+        const stateAfter = engine.getState();
+        const prevRow =
+          stateAfter && Array.isArray(stateAfter.trail)
+            ? stateAfter.trail[res.rowIndex] || null
+            : null;
+        const stoneCount =
+          prevRow && Array.isArray(prevRow.stones) ? prevRow.stones.length : 3;
+        const targetLane = getLaneForStone(
+          res.stone ? res.stone.stoneIndex : 0,
+          stoneCount
+        );
         playSfx(res.sfx || "river_hop");
-        renderBoard();
-        if (res.roundComplete) {
-          onRoundWin(res.stars, computeMaxStars(engine.getState()), res.winSfx || "river_cheer");
-        } else if (res.nextRule) {
-          playRuleClue(res.nextRule);
+
+        const completeHop = function () {
+          hopTimerId = null;
+          pendingHop = null;
+          frogLane = targetLane;
+          frogCols = stoneCount;
+          perchedItemId = res.stone ? res.stone.itemId : null;
+          if (res.roundComplete) {
+            frogPerch = "far-bank";
+            mascotAnim = "celebrate";
+            justPoppedRowIndex = -1;
+            renderBoard();
+            onRoundWin(
+              res.stars,
+              computeMaxStars(engine.getState()),
+              res.winSfx || "river_cheer"
+            );
+          } else {
+            frogPerch = "stone";
+            mascotAnim = "idle";
+            justPoppedRowIndex = res.nextRowIndex;
+            renderBoard();
+            if (res.nextRule) {
+              playRuleClue(res.nextRule);
+            }
+          }
+        };
+
+        if (hopDurationMs > 0 && prevRow && setTimeoutFn) {
+          pendingHop = {
+            fromLane: frogPerch === "bank" ? "center" : frogLane,
+            toLane: targetLane,
+            toCols: stoneCount,
+            isFinalHop: Boolean(res.roundComplete),
+            displayRow: prevRow,
+            targetStoneIndex: res.stone ? res.stone.stoneIndex : 0,
+            targetItemId: res.stone ? res.stone.itemId : "",
+            res: res,
+            nextRowIndex: res.nextRowIndex,
+          };
+          mascotAnim = "hop";
+          justPoppedRowIndex = -1;
+          renderBoard();
+          hopTimerId = setTimeoutFn(completeHop, hopDurationMs);
+        } else {
+          completeHop();
         }
       } else if (res.action === "splash") {
+        if (splashTimerId !== null && clearTimeoutFn) {
+          clearTimeoutFn(splashTimerId);
+          splashTimerId = null;
+        }
         mascotAnim = "wiggle";
+        frogMood = "bopped";
+        justPoppedRowIndex = -1;
         playSfx(res.sfx || "river_splash");
         renderBoard();
+        if (splashDurationMs > 0 && setTimeoutFn) {
+          splashTimerId = setTimeoutFn(function () {
+            splashTimerId = null;
+            if (!pendingHop && engine) {
+              mascotAnim = "idle";
+              frogMood = "normal";
+              renderBoard();
+            }
+          }, splashDurationMs);
+        }
         if (Array.isArray(res.audioSequence) && res.audioSequence.length > 0) {
           playPromptSequence(res.audioSequence);
         }
       } else if (res.action === "hint") {
+        clearAnimTimers();
         mascotAnim = "idle";
+        frogMood = "normal";
+        justPoppedRowIndex = -1;
         renderBoard();
         playHintSequence(res.audioSequence);
       } else if (res.action === "command" && res.command === "stop") {
+        clearAnimTimers();
         onStopCommand();
       } else if (res.action === "command" && res.command === "repeat") {
+        if (splashTimerId !== null && clearTimeoutFn) {
+          clearTimeoutFn(splashTimerId);
+          splashTimerId = null;
+        }
         mascotAnim = "idle";
+        frogMood = "normal";
+        justPoppedRowIndex = -1;
         renderBoard();
         if (Array.isArray(res.audioSequence) && res.audioSequence.length > 0) {
           playPromptSequence(res.audioSequence);
@@ -265,9 +623,10 @@
     }
 
     function handleTick(nowMs) {
-      if (!engine) return [];
+      if (!engine || pendingHop) return [];
       const events = engine.tick(nowMs);
       if (events.length > 0) {
+        justPoppedRowIndex = -1;
         renderBoard();
         for (const ev of events) {
           if (ev.type === "hint" && ev.audioSequence) {
@@ -287,8 +646,8 @@
     }
 
     function reset() {
+      resetVisualState();
       engine = null;
-      mascotAnim = "idle";
       if (boardEl) {
         boardEl.innerHTML = "";
       }
@@ -297,6 +656,7 @@
     return {
       createEngineForSession: createEngineForSession,
       getEngine: getEngine,
+      getVisualState: getVisualState,
       startRound: startRound,
       renderBoard: renderBoard,
       handleUtterance: handleUtterance,
@@ -350,6 +710,7 @@
 
   return {
     computeMaxStars: computeMaxStars,
+    getLaneForStone: getLaneForStone,
     createController: createController,
     plugin: plugin,
   };

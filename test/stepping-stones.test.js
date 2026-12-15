@@ -504,4 +504,210 @@ assert.strictEqual(/\bwindow\./.test(engineSrc), false, "engine.js must not refe
   }
 }
 
+// 12. Issue #150 — Animated Frog River-Trail Progression, Hop Gating, Splash Reaction & Strict CSP
+{
+  const WEB_POC_DIR = path.join(ROOT, "web-poc");
+  const APP_PATH = path.join(WEB_POC_DIR, "games", "stepping-stones", "app.js");
+  const CSS_PATH = path.join(WEB_POC_DIR, "games", "stepping-stones", "styles.css");
+  const appMod = require(APP_PATH);
+
+  assert.strictEqual(typeof appMod.getLaneForStone, "function", "app.js must export getLaneForStone");
+  assert.strictEqual(appMod.getLaneForStone(0, 2), "left");
+  assert.strictEqual(appMod.getLaneForStone(1, 2), "right");
+  assert.strictEqual(appMod.getLaneForStone(0, 3), "left");
+  assert.strictEqual(appMod.getLaneForStone(1, 3), "center");
+  assert.strictEqual(appMod.getLaneForStone(2, 3), "right");
+
+  function createMockEl(tag) {
+    return {
+      tagName: String(tag || "div").toUpperCase(),
+      className: "",
+      textContent: "",
+      src: "",
+      alt: "",
+      draggable: false,
+      attributes: {},
+      children: [],
+      set innerHTML(val) {
+        if (val === "") this.children = [];
+      },
+      get innerHTML() {
+        return "";
+      },
+      setAttribute(k, v) {
+        this.attributes[k] = String(v);
+      },
+      getAttribute(k) {
+        return Object.prototype.hasOwnProperty.call(this.attributes, k) ? this.attributes[k] : null;
+      },
+      appendChild(child) {
+        this.children.push(child);
+        return child;
+      },
+      querySelectorAll(sel) {
+        const out = [];
+        const cls = sel.startsWith(".") ? sel.slice(1) : null;
+        (function walk(node) {
+          for (const ch of node.children || []) {
+            if (cls && String(ch.className || "").split(/\s+/).includes(cls)) out.push(ch);
+            walk(ch);
+          }
+        })(this);
+        return out;
+      },
+      querySelector(sel) {
+        return this.querySelectorAll(sel)[0] || null;
+      },
+    };
+  }
+
+  const prevDoc = global.document;
+  global.document = { createElement: createMockEl };
+  try {
+    const boardEl = createMockEl("div");
+    const scheduled = [];
+    let nextTimerId = 1;
+    let micGatedIndicator = false;
+    const promptsPlayed = [];
+    let winInfo = null;
+
+    const ctrl = appMod.createController({
+      engineMod,
+      voiceMatcher,
+      crittersMod: sharedCritters,
+      boardEl,
+      dryRunBarEl: null,
+      getAssetsManifest: () => ({ items: {} }),
+      getRecognizer: () => null,
+      isPromptMicGated: () => false,
+      renderStars: () => {},
+      setMicIndicator: (v) => {
+        micGatedIndicator = Boolean(v);
+      },
+      playSfx: () => {},
+      playPromptSequence: (seq) => promptsPlayed.push(seq),
+      playHintSequence: () => {},
+      onRoundWin: (stars, maxStars, winSfx) => {
+        winInfo = { stars, maxStars, winSfx };
+      },
+      onStopCommand: () => {},
+      hopDurationMs: 540,
+      splashDurationMs: 420,
+      setTimeoutFn: (fn, ms) => {
+        const id = nextTimerId++;
+        scheduled.push({ id, fn, ms, cleared: false });
+        return id;
+      },
+      clearTimeoutFn: (id) => {
+        const found = scheduled.find((t) => t.id === id);
+        if (found) found.cleared = true;
+      },
+    });
+
+    const taggedItems = [
+      ...numbersItems.map((it) => Object.assign({}, it, { domain: "02_numbers_quantities" })),
+      ...shapesItems.map((it) => Object.assign({}, it, { domain: "04_shapes_spatial" })),
+    ];
+    ctrl.createEngineForSession(
+      taggedItems,
+      { domains: ["02_numbers_quantities", "04_shapes_spatial"], tier: 2 },
+      { seed: 777 }
+    );
+    ctrl.startRound(1000);
+
+    // Initial state: frog on near bank, far bank rendered, 3 choice stones with lane metadata
+    assert.strictEqual(boardEl.getAttribute("data-phase"), "ready");
+    assert.strictEqual(boardEl.getAttribute("data-frog-perch"), "bank");
+    assert.strictEqual(boardEl.getAttribute("data-completed-steps"), "0");
+    assert.ok(boardEl.querySelector(".trail-near-bank"), "Must render .trail-near-bank");
+    assert.ok(boardEl.querySelector(".trail-far-bank"), "Must render .trail-far-bank");
+    assert.ok(boardEl.querySelector(".trail-far-goal"), "Must render .trail-far-goal");
+    const initStones = boardEl.querySelectorAll(".trail-stone");
+    assert.strictEqual(initStones.length, 3);
+    assert.deepStrictEqual(
+      initStones.map((s) => s.getAttribute("data-lane")),
+      ["left", "center", "right"]
+    );
+
+    // Wrong stone: triggers bopped frog reaction while keeping frog perched on near bank
+    const row0 = ctrl.getEngine().getCurrentRow();
+    const wrong0 = row0.stones.find((s) => !s.isTarget);
+    const splashRes = ctrl.handleUtterance(wrong0.item.accepted_utterances[0], 1200);
+    assert.strictEqual(splashRes.action, "splash");
+    assert.strictEqual(boardEl.getAttribute("data-phase"), "splashing");
+    assert.strictEqual(boardEl.getAttribute("data-frog-perch"), "bank");
+    const boppedImg = boardEl.querySelector(".trail-mascot");
+    assert.ok(boppedImg && boppedImg.src.includes("frog_bopped.webp"), "Wrong stone splash must show frog_bopped.webp");
+    const splashTimer = scheduled.find((t) => !t.cleared && t.ms === 420);
+    assert.ok(splashTimer, "Splash reaction must schedule recovery timer");
+    splashTimer.fn();
+    assert.strictEqual(boardEl.getAttribute("data-phase"), "ready");
+    assert.ok(boardEl.querySelector(".trail-mascot").src.includes("frog_normal.webp"), "Frog must return to frog_normal.webp after splash");
+
+    // Correct hops across all rows: verify mid-hop gating + lane perch + monotonic progress + far-bank celebration
+    let now = 2000;
+    const totalRows = ctrl.getEngine().getState().trail.length;
+    for (let stepIdx = 0; stepIdx < totalRows; stepIdx++) {
+      const activeRow = ctrl.getEngine().getCurrentRow();
+      const target = activeRow.stones.find((s) => s.isTarget);
+      const expectedLane = appMod.getLaneForStone(target.stoneIndex, activeRow.stones.length);
+
+      const stepRes = ctrl.handleUtterance(target.item.accepted_utterances[0], now);
+      assert.strictEqual(stepRes.action, "step");
+      assert.strictEqual(boardEl.getAttribute("data-phase"), "hopping", "Mid-hop must set data-phase=hopping");
+      assert.strictEqual(micGatedIndicator, true, "Mic indicator must be gated during hop animation");
+      assert.deepStrictEqual(
+        ctrl.handleUtterance(target.item.accepted_utterances[0], now + 50),
+        { action: "ignored_hop_animating" },
+        "Utterances during hop animation must be ignored"
+      );
+      assert.deepStrictEqual(ctrl.handleTick(now + 20000), [], "Idle ticks during hop animation must be suppressed");
+      const actor = boardEl.querySelector(".trail-frog-actor");
+      assert.ok(actor && actor.className.includes("is-hopping"), "Mid-hop must render .trail-frog-actor.is-hopping");
+      assert.strictEqual(actor.getAttribute("data-to-lane"), expectedLane, "Frog actor must target chosen stone lane");
+
+      const hopTimer = scheduled.filter((t) => !t.cleared && t.ms === 540).pop();
+      assert.ok(hopTimer, "Correct step must schedule hop completion timer");
+      hopTimer.fn();
+
+      assert.strictEqual(
+        Number(boardEl.getAttribute("data-completed-steps")),
+        stepIdx + 1,
+        "data-completed-steps must advance monotonically after each hop"
+      );
+
+      if (stepIdx < totalRows - 1) {
+        assert.strictEqual(boardEl.getAttribute("data-phase"), "ready");
+        assert.strictEqual(boardEl.getAttribute("data-frog-perch"), "stone");
+        assert.strictEqual(boardEl.getAttribute("data-frog-lane"), expectedLane);
+        assert.ok(boardEl.querySelector(".trail-perch-pad"), "Landed stone must become frog perch pad");
+        const nextRowEl = boardEl.querySelector(".trail-row");
+        assert.ok(nextRowEl && nextRowEl.className.includes("pop-in"), "Next row must animate with pop-in class");
+      } else {
+        assert.strictEqual(boardEl.getAttribute("data-phase"), "round_complete");
+        assert.strictEqual(boardEl.getAttribute("data-frog-perch"), "far-bank");
+        assert.ok(boardEl.querySelector(".trail-far-goal").className.includes("reached"), "Far bank goal must be marked reached");
+        assert.ok(winInfo && winInfo.stars === totalRows, "onRoundWin must fire after final far-bank hop completes");
+      }
+      now += 1000;
+    }
+
+    ctrl.reset();
+  } finally {
+    if (typeof prevDoc === "undefined") {
+      delete global.document;
+    } else {
+      global.document = prevDoc;
+    }
+  }
+
+  // Strict CSP hygiene in both app.js and styles.css
+  const appSrc = fs.readFileSync(APP_PATH, "utf8");
+  const cssSrc = fs.readFileSync(CSS_PATH, "utf8");
+  assert.strictEqual(/\bstyle\s*=/i.test(appSrc), false, "stepping-stones/app.js must contain zero inline style= attributes");
+  assert.strictEqual(/<style\b/i.test(appSrc), false, "stepping-stones/app.js must contain zero <style> tags");
+  assert.strictEqual(/\bstyle\s*=/i.test(cssSrc), false, "stepping-stones/styles.css must contain zero inline style= attributes");
+  assert.strictEqual(/<style\b/i.test(cssSrc), false, "stepping-stones/styles.css must contain zero <style> tags");
+}
+
 console.log("STEPPING STONES RULE-DRIVEN RIVER CROSSING TESTS PASSED | domains=3 tiers=1..4");
