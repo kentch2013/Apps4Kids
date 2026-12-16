@@ -214,8 +214,7 @@ function testFourTierStressAndVoiceCollisions() {
           optIdx >= 0,
           `Tier ${tier} seed ${seed}: optimal gate must exist`
         );
-        const res = Engine.selectGate(state, optIdx);
-        state = res.state;
+        Engine.selectGate(state, optIdx);
       }
 
       if (
