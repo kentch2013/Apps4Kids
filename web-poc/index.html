@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="./games/fact-bubble-shooter/styles.css" />
   <link rel="stylesheet" href="./games/sequence-snake/styles.css" />
   <link rel="stylesheet" href="./games/rhythm-match/styles.css" />
+  <link rel="stylesheet" href="./games/veggie-squad/styles.css" />
 </head>
 <body>
   <main class="app-shell">
@@ -27,7 +28,7 @@
       <header class="setup-header">
         <div class="setup-brand">
           <h1>Apps4Kids</h1>
-          <span id="appVersionBadge" class="version-badge">v0.1.0 &middot; SW v54</span>
+          <span id="appVersionBadge" class="version-badge">v0.1.0 &middot; SW v55</span>
         </div>
         <span id="swStatus" class="status-pill">Loading...</span>
       </header>
@@ -177,6 +178,7 @@
       <div id="bubbleBoard" class="bubble-board" aria-label="Fact Bubbles play board" hidden></div>
       <div id="snakeBoard" class="snake-board" aria-label="Caterpillar Crawl play board" hidden></div>
       <div id="rhythmBoard" class="rhythm-board" aria-label="Rhythm Match play board" hidden></div>
+      <div id="veggieBoard" class="veggie-board" aria-label="Veggie Squad play board" hidden></div>
       <div id="gameDryRunBar" class="sim-bar" hidden></div>
     </section>
 
@@ -226,6 +228,9 @@
   <script src="./games/rhythm-match/engine.js"></script>
   <script src="./games/rhythm-match/app.js"></script>
   <script src="./games/whack-a-mole/app.js"></script>
+  <script src="./shared/arithmetic-voice.js"></script>
+  <script src="./games/veggie-squad/engine.js"></script>
+  <script src="./games/veggie-squad/app.js"></script>
   <script src="./core/shell/host.js"></script>
 </body>
 </html>

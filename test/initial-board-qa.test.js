@@ -24,6 +24,9 @@ const SnakeApp = require(path.join(WEB_POC_DIR, "games", "sequence-snake", "app.
 const ApiKeyStore = require(path.join(WEB_POC_DIR, "shared", "api-key-store.js"));
 const RhythmEngine = require(path.join(WEB_POC_DIR, "games", "rhythm-match", "engine.js"));
 const RhythmApp = require(path.join(WEB_POC_DIR, "games", "rhythm-match", "app.js"));
+const ArithmeticVoice = require(path.join(WEB_POC_DIR, "shared", "arithmetic-voice.js"));
+const VeggieEngine = require(path.join(WEB_POC_DIR, "games", "veggie-squad", "engine.js"));
+const VeggieApp = require(path.join(WEB_POC_DIR, "games", "veggie-squad", "app.js"));
 
 const ACTIVE_DOMAINS = [
   "02_numbers_quantities",
@@ -521,4 +524,47 @@ test("7. Rhythm Match mounts with #rhythmPendulum, 4 .rhythm-beat-dot elements, 
   ctrl.unmount();
 });
 
-console.log(`ALL ${passed} INITIAL-BOARD QA TESTS PASSED (6/6 games verified non-empty on mount/start).`);
+// 8. Veggie Squad: non-empty 2D Canvas, 3 lives, timer bar, heard pill, and zero clickable buttons across Tiers 1-4
+test("8. Veggie Squad mounts with 2D Canvas, 3 life icons, timer bar, and zero clickable buttons across Tiers 1-4", () => {
+  withMockDocument((mockDoc) => {
+    for (const tier of [1, 2, 3, 4]) {
+      const boardEl = mockDoc.createElement("div");
+      const ctrl = VeggieApp.createController({
+        engineMod: VeggieEngine,
+        voiceMod: ArithmeticVoice,
+        boardEl,
+        dryRunBarEl: null,
+        renderStars: () => {},
+        setMicIndicator: () => {},
+        playSfx: () => {},
+        onRoundWin: () => {},
+        onStopCommand: () => {},
+      });
+
+      ctrl.createEngineForSession([], { tier }, { seed: 800 + tier });
+      ctrl.startRound(1000);
+
+      const st = ctrl.getState();
+      assert.strictEqual(st.status, "playing", `Veggie Squad tier ${tier} must enter playing status`);
+      assert.strictEqual(st.lives, 3, `Veggie Squad tier ${tier} must start with 3 lives`);
+      assert.ok(Array.isArray(st.activeRow) && st.activeRow.length >= 2, `Veggie Squad tier ${tier} must populate >= 2 active gates`);
+      assert.ok(boardEl.querySelector("canvas"), `Veggie Squad tier ${tier} must render a <canvas> element`);
+      assert.strictEqual(
+        boardEl.querySelectorAll(".veggie-life-icon").length,
+        3,
+        `Veggie Squad tier ${tier} must render 3 .veggie-life-icon elements`
+      );
+      assert.ok(boardEl.querySelector(".veggie-timer-bar"), `Veggie Squad tier ${tier} must render .veggie-timer-bar`);
+      assert.ok(boardEl.querySelector(".veggie-heard-pill"), `Veggie Squad tier ${tier} must render .veggie-heard-pill`);
+      assert.strictEqual(
+        boardEl.querySelectorAll("button").length,
+        0,
+        `Veggie Squad tier ${tier} must render ZERO clickable <button> elements inside #veggieBoard`
+      );
+
+      ctrl.unmount();
+    }
+  });
+});
+
+console.log(`ALL ${passed} INITIAL-BOARD QA TESTS PASSED (7/7 games verified non-empty on mount/start).`);

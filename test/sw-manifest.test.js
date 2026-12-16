@@ -123,6 +123,29 @@ runTest("4. web-poc/sw.js, offline-cache.js, core/version.js, and index.html con
 
   const expectedTag = versionMod.getSwTag(swMod.CACHE_NAME);
   assert.ok(html.includes(`SW ${expectedTag}`), `index.html #appVersionBadge must reflect SW ${expectedTag}`);
+
+  for (const veggieAsset of [
+    "./shared/arithmetic-voice.js",
+    "./games/veggie-squad/engine.js",
+    "./games/veggie-squad/app.js",
+    "./games/veggie-squad/styles.css",
+  ]) {
+    assert.ok(swMod.PRECACHE_ASSETS.includes(veggieAsset), `sw.js PRECACHE_ASSETS must include ${veggieAsset}`);
+    assert.ok(
+      offlineCacheMod.REQUIRED_SHELL_URLS.includes(veggieAsset),
+      `offline-cache.js REQUIRED_SHELL_URLS must include ${veggieAsset}`
+    );
+  }
+  assert.ok(html.includes('href="./games/veggie-squad/styles.css"'), "index.html must link ./games/veggie-squad/styles.css");
+  assert.ok(html.includes('id="veggieBoard"'), "index.html must include #veggieBoard");
+  const idxArith = html.indexOf("./shared/arithmetic-voice.js");
+  const idxVeggieEng = html.indexOf("./games/veggie-squad/engine.js");
+  const idxVeggieApp = html.indexOf("./games/veggie-squad/app.js");
+  const idxHost = html.indexOf("./core/shell/host.js");
+  assert.ok(
+    idxArith > 0 && idxVeggieEng > idxArith && idxVeggieApp > idxVeggieEng && idxHost > idxVeggieApp,
+    "index.html must load arithmetic-voice.js -> veggie-squad/engine.js -> veggie-squad/app.js -> core/shell/host.js"
+  );
 });
 
 async function runAsyncTest(name, fn) {

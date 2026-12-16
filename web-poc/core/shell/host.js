@@ -33,7 +33,7 @@
     const fetchFn = opts.fetchFn || (typeof fetch === "function" ? fetch.bind(root) : null);
 
     const APP_VERSION = (VersionMod && VersionMod.APP_VERSION) || "0.1.0";
-    const SW_CACHE_NAME = (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v54";
+    const SW_CACHE_NAME = (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v55";
 
     function formatVersionBadge(appVersion, cacheName) {
       if (VersionMod && typeof VersionMod.formatVersionBadge === "function") {
@@ -122,6 +122,11 @@
     let wakeLockWanted = false;
     let pausedByVisibility = false;
     let preHideGated = false;
+    let virtualClockOffsetMs = 0;
+
+    function getNowMs() {
+      return Date.now() + virtualClockOffsetMs;
+    }
 
     const audioEngine = AudioEngineMod ? AudioEngineMod.createAudioEngine() : null;
     const voiceController = VoiceControllerMod
@@ -311,9 +316,9 @@
       });
       if (!completed || myToken !== sessionToken || voiceController.getPhase() !== "playing") return;
       if (activeController && typeof activeController.finishHintPlayback === "function") {
-        activeController.finishHintPlayback(Date.now());
+        activeController.finishHintPlayback(getNowMs());
       } else if (engine && typeof engine.finishHintPlayback === "function") {
-        engine.finishHintPlayback(Date.now());
+        engine.finishHintPlayback(getNowMs());
         renderBoard();
       }
     }
@@ -648,7 +653,7 @@
       hideAllGameBoards(activePlugin.id);
       showScreen("game");
       if (typeof activeController.startRound === "function") {
-        activeController.startRound(Date.now());
+        activeController.startRound(getNowMs());
       }
 
       if (tickTimer) {
@@ -662,7 +667,7 @@
           if (!activeController || (voiceController && voiceController.getPhase() !== "playing")) {
             return;
           }
-          activeController.handleTick(Date.now());
+          activeController.handleTick(getNowMs());
         }, intervalMs);
       }
     }
@@ -730,6 +735,7 @@
     function teardownSession() {
       sessionToken += 1;
       pausedByVisibility = false;
+      virtualClockOffsetMs = 0;
       releaseWakeLock();
       if (tickTimer) {
         clearInterval(tickTimer);
@@ -1150,6 +1156,63 @@
       }
     }
 
+    const qaHook = {
+      injectVoice: function (text, opts) {
+        const ts = getNowMs();
+        const payload = { text: String(text || ""), timestampMs: ts };
+        if (!activeController) {
+          return { ok: false, reason: "no_active_controller", timestampMs: ts };
+        }
+        if (opts && opts.partial) {
+          handlePartialRecognizedPayload(payload);
+        } else {
+          handleRecognizedPayload(payload);
+        }
+        return { ok: true, timestampMs: ts };
+      },
+      advanceTime: function (ms) {
+        const delta = Math.max(0, Number(ms) || 0);
+        const stepSize = 500;
+        let remaining = delta;
+        let steps = 0;
+        while (remaining > 0) {
+          const chunk = Math.min(stepSize, remaining);
+          virtualClockOffsetMs += chunk;
+          remaining -= chunk;
+          steps += 1;
+          if (activeController && typeof activeController.handleTick === "function") {
+            activeController.handleTick(getNowMs());
+          }
+        }
+        return { ok: true, nowMs: getNowMs(), steps: steps };
+      },
+      getGameState: function () {
+        const nowMs = getNowMs();
+        return {
+          gameId: activePlugin ? activePlugin.id : null,
+          phase: voiceController ? voiceController.getPhase() : "idle",
+          setupStep: setupStep,
+          nowMs: nowMs,
+          state:
+            activeController && typeof activeController.getState === "function"
+              ? activeController.getState()
+              : null,
+          visual:
+            activeController && typeof activeController.getVisualState === "function"
+              ? activeController.getVisualState(nowMs)
+              : null,
+        };
+      },
+      resetClock: function () {
+        virtualClockOffsetMs = 0;
+        return { ok: true, nowMs: getNowMs() };
+      },
+    };
+
+    if (win) {
+      win.__APPS4KIDS_QA__ = qaHook;
+    }
+
     return {
       init: init,
       showScreen: showScreen,
@@ -1176,6 +1239,7 @@
       setSelectedGameId: function (id) {
         selectedGameId = id;
       },
+      qa: qaHook,
     };
   }
 

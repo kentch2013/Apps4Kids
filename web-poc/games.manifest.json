@@ -111,6 +111,15 @@
       "input_mode": "mic_rhythm",
       "supported_domains": ["02_numbers_quantities", "04_shapes_spatial", "05_colors_measurement"],
       "supported_tiers": [1, 2, 3, 4]
+    },
+    {
+      "id": "veggie-squad",
+      "name": "Veggie Squad",
+      "tagline": "Ages 5-9: Say math gates like plus 5 or times 2 to grow your veggie squad and pop the Zombie Boss!",
+      "entry": "./games/veggie-squad/app.js",
+      "input_mode": "voice_only",
+      "supported_domains": ["02_numbers_quantities", "04_shapes_spatial", "05_colors_measurement"],
+      "supported_tiers": [1, 2, 3, 4]
     }
   ]
 }
