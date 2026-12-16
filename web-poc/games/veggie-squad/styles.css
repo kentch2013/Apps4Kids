@@ -1,0 +1,217 @@
+/* Veggie Squad — 2D Pseudo-3D Math Bridge Runner */
+.veggie-board[hidden] {
+  display: none;
+}
+
+.veggie-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.veggie-hud-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: #f0fdf4;
+  border: 2px solid #86efac;
+  box-sizing: border-box;
+}
+
+.veggie-lives {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.veggie-life-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #dcfce7;
+  border: 2px solid #16a34a;
+  color: #15803d;
+  font-size: 0.85rem;
+  font-weight: 800;
+  transition: opacity 220ms ease, transform 220ms ease;
+}
+
+.veggie-life-icon.is-lost {
+  opacity: 0.25;
+  background: #fee2e2;
+  border-color: #f87171;
+  color: #b91c1c;
+  transform: scale(0.84);
+}
+
+.veggie-timer-wrap {
+  flex: 1 1 110px;
+  min-width: 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.veggie-timer-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #166534;
+}
+
+.veggie-timer-bar {
+  width: 100%;
+  height: 10px;
+  border: none;
+  border-radius: 999px;
+  overflow: hidden;
+  appearance: none;
+  -webkit-appearance: none;
+  background: #dcfce7;
+}
+
+.veggie-timer-bar::-webkit-progress-bar {
+  background: #dcfce7;
+  border-radius: 999px;
+}
+
+.veggie-timer-bar::-webkit-progress-value {
+  background: #22c55e;
+  border-radius: 999px;
+  transition: width 60ms linear;
+}
+
+.veggie-timer-bar.is-slow-mo::-webkit-progress-value {
+  background: #0ea5e9;
+}
+
+.veggie-timer-bar.is-low::-webkit-progress-value {
+  background: #f97316;
+}
+
+.veggie-timer-bar::-moz-progress-bar {
+  background: #22c55e;
+  border-radius: 999px;
+}
+
+.veggie-timer-bar.is-slow-mo::-moz-progress-bar {
+  background: #0ea5e9;
+}
+
+.veggie-timer-bar.is-low::-moz-progress-bar {
+  background: #f97316;
+}
+
+.veggie-heard-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  border: 1.5px solid #38bdf8;
+  color: #0c4a6e;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.veggie-heard-pill.is-matched {
+  background: #dcfce7;
+  border-color: #22c55e;
+  color: #14532d;
+}
+
+.veggie-heard-pill.is-timeout {
+  background: #ffedd5;
+  border-color: #f97316;
+  color: #9a3412;
+}
+
+.veggie-stage-wrap {
+  position: relative;
+  width: 100%;
+  border-radius: 18px;
+  border: 2px solid #86efac;
+  background: linear-gradient(180deg, #bae6fd 0%, #dcfce7 52%, #fef9c3 100%);
+  padding: 6px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.veggie-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 58vh;
+  max-height: 58dvh;
+  border-radius: 12px;
+  background: #e0f2fe;
+}
+
+.veggie-equation-popup {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(20, 83, 45, 0.92);
+  color: #fef08a;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.22);
+}
+
+.veggie-equation-popup[hidden] {
+  display: none;
+}
+
+.veggie-status-banner {
+  width: 100%;
+  text-align: center;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: #fef3c7;
+  border: 1.5px solid #f59e0b;
+  color: #92400e;
+  font-size: 0.86rem;
+  font-weight: 700;
+  box-sizing: border-box;
+}
+
+.veggie-status-banner[hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .veggie-life-icon,
+  .veggie-timer-bar::-webkit-progress-value {
+    transition: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .veggie-canvas {
+    max-height: 50dvh;
+  }
+}
