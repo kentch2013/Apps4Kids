@@ -257,6 +257,41 @@
       "duration_ms": 300,
       "non_verbal": true,
       "description": "Bright playful sparkle chime awarded on quick dry-feet streak hops"
+    },
+    "veggie_launch": {
+      "path": "assets/audio/sfx/veggie_launch.wav",
+      "format": "wav",
+      "duration_ms": 85,
+      "non_verbal": true,
+      "description": "Short playful carrot/tomato toss pop when the Veggie Squad fires down a lane"
+    },
+    "veggie_gate_pop": {
+      "path": "assets/audio/sfx/veggie_gate_pop.wav",
+      "format": "wav",
+      "duration_ms": 340,
+      "non_verbal": true,
+      "description": "Bright upbeat two-note pop chime when a spoken math gate bursts open"
+    },
+    "veggie_preview_shimmer": {
+      "path": "assets/audio/sfx/veggie_preview_shimmer.wav",
+      "format": "wav",
+      "duration_ms": 380,
+      "non_verbal": true,
+      "description": "Sparkling ascending three-note shimmer when the lookahead preview row re-paths"
+    },
+    "veggie_life_fade": {
+      "path": "assets/audio/sfx/veggie_life_fade.wav",
+      "format": "wav",
+      "duration_ms": 340,
+      "non_verbal": true,
+      "description": "Gentle descending soft-whoosh cue when a wave times out and the squad fades briefly"
+    },
+    "veggie_victory": {
+      "path": "assets/audio/sfx/veggie_victory.wav",
+      "format": "wav",
+      "duration_ms": 790,
+      "non_verbal": true,
+      "description": "Joyful five-note victory fanfare when the veggie barrage pops a Zombie Boss shield"
     }
   },
   "prompts": {

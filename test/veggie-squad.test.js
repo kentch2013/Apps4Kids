@@ -298,6 +298,291 @@ test("7. 1,000-round fuzz suite across all 4 tiers (4,000 total rounds): factora
   }
 });
 
+const fs = require("fs");
+const VeggieApp = require(path.resolve(__dirname, "../web-poc/games/veggie-squad/app.js"));
+const ArithmeticVoice = require(path.resolve(__dirname, "../web-poc/shared/arithmetic-voice.js"));
+
+function createMockDom() {
+  const drawCalls = [];
+  function makeCanvasCtx() {
+    return {
+      clearRect: function () { drawCalls.push(["clearRect"]); },
+      fillRect: function () { drawCalls.push(["fillRect"]); },
+      strokeRect: function () { drawCalls.push(["strokeRect"]); },
+      beginPath: function () {},
+      closePath: function () {},
+      moveTo: function () {},
+      lineTo: function () {},
+      arc: function () { drawCalls.push(["arc"]); },
+      fill: function () {},
+      stroke: function () {},
+      save: function () {},
+      restore: function () {},
+      fillText: function (txt) { drawCalls.push(["fillText", String(txt)]); },
+    };
+  }
+  function makeElement(tag) {
+    const el = {
+      tagName: String(tag || "div").toUpperCase(),
+      className: "",
+      textContent: "",
+      hidden: false,
+      width: 0,
+      height: 0,
+      max: 0,
+      value: 0,
+      attrs: {},
+      children: [],
+      listeners: {},
+      setAttribute: function (k, v) { this.attrs[k] = String(v); },
+      getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+      appendChild: function (child) { this.children.push(child); return child; },
+      addEventListener: function (ev, fn) { this.listeners[ev] = fn; },
+      getContext: function (kind) { return this.tagName === "CANVAS" && kind === "2d" ? makeCanvasCtx() : null; },
+      ownerDocument: null,
+    };
+    Object.defineProperty(el, "innerHTML", {
+      get: function () { return ""; },
+      set: function (val) { if (val === "") this.children = []; },
+    });
+    return el;
+  }
+  const doc = {
+    createElement: function (tag) {
+      const node = makeElement(tag);
+      node.ownerDocument = doc;
+      return node;
+    },
+  };
+  const boardEl = doc.createElement("div");
+  const dryRunBarEl = doc.createElement("div");
+  function walk(node, acc) {
+    acc.push(node);
+    for (let i = 0; i < node.children.length; i++) walk(node.children[i], acc);
+    return acc;
+  }
+  return { doc, boardEl, dryRunBarEl, drawCalls, walk };
+}
+
+test("8. Canvas controller renders strictly voice-only DOM (zero clickable gate buttons, zero inline style= attributes)", () => {
+  assert.strictEqual(VeggieApp.plugin.id, "veggie-squad");
+  assert.strictEqual(VeggieApp.plugin.boardId, "veggieBoard");
+  assert.strictEqual(VeggieApp.plugin.inputMode, "voice_only");
+
+  const { boardEl, dryRunBarEl, drawCalls, walk } = createMockDom();
+  const ctrl = VeggieApp.createController({
+    engineMod: Engine,
+    voiceMod: ArithmeticVoice,
+    boardEl: boardEl,
+    dryRunBarEl: dryRunBarEl,
+  });
+
+  const wrapped = ctrl.createEngineForSession([], { tier: 2 }, { seed: 20261216 });
+  assert.ok(wrapped.getGrammar().includes("[unk]"), "Session grammar must include [unk]");
+  assert.ok(wrapped.getActiveWaveGrammar().length >= 2, "Active wave grammar must expose current wave phrases");
+
+  ctrl.startRound(1000);
+
+  const allNodes = walk(boardEl, []);
+  const buttons = allNodes.filter((n) => n.tagName === "BUTTON");
+  assert.strictEqual(buttons.length, 0, "Gameplay board must contain ZERO clickable lane/gate buttons");
+  const canvases = allNodes.filter((n) => n.tagName === "CANVAS");
+  assert.strictEqual(canvases.length, 1, "Gameplay board must render a 2D Canvas");
+  const styledNodes = allNodes.filter((n) => n.getAttribute("style") !== null);
+  assert.strictEqual(styledNodes.length, 0, "Gameplay DOM must contain zero inline style= attributes");
+
+  const st = ctrl.getState();
+  const drawnTexts = drawCalls.filter((c) => c[0] === "fillText").map((c) => c[1]);
+  assert.ok(drawnTexts.includes(String(st.squadCount)), "Canvas must render squad count badge");
+  for (const t of st.targets) {
+    assert.ok(drawnTexts.includes(String(t)), "Canvas must render Zombie Boss target shield " + t);
+  }
+  for (const g of st.activeRow) {
+    assert.ok(drawnTexts.includes(g.label), "Canvas must render active gate label " + g.label);
+  }
+
+  // Static CSP hygiene on app.js & styles.css
+  const appSrc = fs.readFileSync(path.resolve(__dirname, "../web-poc/games/veggie-squad/app.js"), "utf8");
+  const cssSrc = fs.readFileSync(path.resolve(__dirname, "../web-poc/games/veggie-squad/styles.css"), "utf8");
+  assert.strictEqual(/\bstyle\s*=\s*["']/.test(appSrc), false, "app.js must contain zero inline style= attributes");
+  assert.strictEqual(/<style\b/i.test(appSrc), false, "app.js must contain zero <style> tags");
+  assert.strictEqual(/https?:\/\//i.test(appSrc), false, "app.js must contain zero external URLs");
+  assert.strictEqual(/https?:\/\//i.test(cssSrc), false, "styles.css must contain zero external URLs");
+  assert.strictEqual(/@import\b/i.test(cssSrc), false, "styles.css must not use @import");
+});
+
+test("9. Voice command drives autoshoot, gate pop, equation popup, and preview shimmer on rerolled: true", () => {
+  const sfxLog = [];
+  const { boardEl } = createMockDom();
+  const ctrl = VeggieApp.createController({
+    engineMod: Engine,
+    voiceMod: ArithmeticVoice,
+    boardEl: boardEl,
+    playSfx: (k) => sfxLog.push(k),
+    shimmerDurationMs: 700,
+    equationPopupMs: 1400,
+  });
+
+  ctrl.createEngineForSession([], { tier: 3 }, { seed: 42 });
+  const st = ctrl.getState();
+  st.squadCount = 12;
+  st.waveIndex = 0;
+  st.totalSteps = 3;
+  st.targets = [10, 20];
+  st.activeRow = [
+    { op: "+", symbol: "+", operand: 6, label: "+ 6", isOptimal: true },
+    { op: "+", symbol: "+", operand: 1, label: "+ 1", isOptimal: false },
+    { op: "-", symbol: "-", operand: 2, label: "- 2", isOptimal: false },
+  ];
+  st.previewRow = [
+    { op: "/", symbol: "\u00f7", operand: 3, label: "\u00f7 3", isOptimal: true },
+    { op: "+", symbol: "+", operand: 2, label: "+ 2", isOptimal: false },
+    { op: "-", symbol: "-", operand: 4, label: "- 4", isOptimal: false },
+  ];
+
+  ctrl.startRound(1000);
+  // Advance 300ms to verify continuous veggie autoshoot
+  ctrl.handleTick(1300);
+  assert.ok(sfxLog.includes("veggie_launch"), "Autoshoot loop must trigger veggie_launch SFX");
+  assert.ok(ctrl.getVisualState(1300).projectileCount >= 1, "Autoshoot must spawn veggie projectiles");
+
+  // Spoken detour command ("plus won" homophone -> + 1) breaks / 3 preview factorability
+  const res = ctrl.onVoiceResult({ text: "plus won", timestampMs: 1350 });
+  assert.ok(res && res.matched, "Homophone spoken command must match active gate");
+  assert.strictEqual(res.event.rerolled, true, "Detour must trigger preview re-pathing");
+
+  const vis = ctrl.getVisualState(1400);
+  assert.strictEqual(vis.squadCount, 13);
+  assert.strictEqual(vis.equationText, "12 + 1 = 13");
+  assert.strictEqual(vis.shimmerActive, true, "Rerolled previewRow must activate shimmer animation");
+  assert.strictEqual(vis.isSlowMo, true, "Detour must engage adaptive slow-mo");
+  assert.ok(sfxLog.includes("veggie_gate_pop"), "Gate blast must play veggie_gate_pop SFX");
+  assert.ok(sfxLog.includes("veggie_preview_shimmer"), "Preview reroll must play veggie_preview_shimmer SFX");
+});
+
+test("10. Timeout sequence fades squad, decrements lives 3 -> 2 -> 1 -> 0, advances randomly, and triggers Try Again", () => {
+  const sfxLog = [];
+  const endCalls = [];
+  const { boardEl } = createMockDom();
+  const ctrl = VeggieApp.createController({
+    engineMod: Engine,
+    voiceMod: ArithmeticVoice,
+    boardEl: boardEl,
+    playSfx: (k) => sfxLog.push(k),
+    onRoundWin: (filled, total, sfx, summary) => endCalls.push({ filled, total, sfx, summary }),
+    fadeDurationMs: 500,
+  });
+
+  ctrl.createEngineForSession([], { tier: 4 }, { seed: 777 });
+  ctrl.getState().totalSteps = 4;
+  ctrl.startRound(1000);
+
+  let clock = 1000;
+  function advanceMs(ms) {
+    const step = 500;
+    let rem = ms;
+    while (rem > 0) {
+      const chunk = Math.min(step, rem);
+      clock += chunk;
+      ctrl.handleTick(clock);
+      rem -= chunk;
+    }
+  }
+
+  // Timeout 1 (8000ms): 3 -> 2
+  advanceMs(8000);
+  assert.strictEqual(ctrl.getState().lives, 2, "First timeout must decrement lives to 2");
+  assert.strictEqual(ctrl.getVisualState(clock).isFading, true, "Squad must fade briefly on timeout");
+  assert.ok(sfxLog.includes("veggie_life_fade"), "Timeout must play veggie_life_fade SFX");
+
+  // Reform squad after 500ms fade
+  advanceMs(500);
+  assert.strictEqual(ctrl.getVisualState(clock).isFading, false, "Squad must reform after fade completes");
+
+  // Timeout 2 (10000ms slow-mo): 2 -> 1
+  advanceMs(10000);
+  assert.strictEqual(ctrl.getState().lives, 1, "Second timeout must decrement lives to 1");
+  advanceMs(500);
+
+  // Timeout 3 (12000ms slow-mo): 1 -> 0 -> lost
+  advanceMs(12000);
+  assert.strictEqual(ctrl.getState().lives, 0, "Third timeout must decrement lives to 0");
+  assert.strictEqual(ctrl.getState().status, "lost", "0 lives must transition state to lost");
+  assert.strictEqual(endCalls.length, 0, "Try Again screen waits for brief life-fade completion");
+
+  advanceMs(500);
+  assert.strictEqual(endCalls.length, 1, "Try Again callback must fire after final fade completes");
+  assert.strictEqual(endCalls[0].filled, 0);
+  assert.strictEqual(endCalls[0].summary.status, "lost");
+  assert.ok(endCalls[0].summary.headline.includes("Nice Try"), "Defeat summary must use kid-friendly Try Again copy");
+});
+
+test("11. Victory barrage pops matching Zombie Boss shield and celebrates win", () => {
+  const sfxLog = [];
+  const endCalls = [];
+  const { boardEl } = createMockDom();
+  const ctrl = VeggieApp.createController({
+    engineMod: Engine,
+    voiceMod: ArithmeticVoice,
+    boardEl: boardEl,
+    playSfx: (k) => sfxLog.push(k),
+    onRoundWin: (filled, total, sfx, summary) => endCalls.push({ filled, total, sfx, summary }),
+    victoryBarrageMs: 600,
+  });
+
+  ctrl.createEngineForSession([], { tier: 1 }, { seed: 1001 });
+  ctrl.startRound(1000);
+
+  let ts = 1100;
+  while (ctrl.getState().status === "playing") {
+    const optGate = ctrl.getState().activeRow.find((g) => g.isOptimal);
+    const spoken = ArithmeticVoice.buildArithmeticGrammar([optGate], { includeUnk: false })[0];
+    const res = ctrl.onVoiceResult({ text: spoken, timestampMs: ts });
+    assert.ok(res && res.matched, "Optimal spoken command must match: " + spoken);
+    ts += 200;
+  }
+
+  assert.strictEqual(ctrl.getState().status, "won");
+  assert.strictEqual(ctrl.getVisualState(ts - 100).victoryBarrage, true, "Victory must trigger full-squad veggie barrage");
+  assert.ok(sfxLog.includes("veggie_victory"), "Victory must play veggie_victory SFX");
+  assert.ok(ctrl.getVisualState(ts - 100).projectileCount >= 6, "Victory barrage must spawn multi-veggie volley");
+
+  ctrl.handleTick(ts + 700);
+  assert.strictEqual(endCalls.length, 1, "Victory summary callback must fire after barrage");
+  assert.strictEqual(endCalls[0].filled, 3);
+  assert.strictEqual(endCalls[0].sfx, "veggie_victory");
+  assert.strictEqual(endCalls[0].summary.status, "won");
+});
+
+test("12. Offline procedural Veggie Squad SFX exist as valid WAVs with permissive attribution", () => {
+  const rootDir = path.resolve(__dirname, "..");
+  const manifest = JSON.parse(fs.readFileSync(path.join(rootDir, "assets", "manifest.json"), "utf8"));
+  const attr = JSON.parse(fs.readFileSync(path.join(rootDir, "assets", "ATTRIBUTION.json"), "utf8"));
+  const attrByPath = new Map((attr.assets || []).map((a) => [a.path, a]));
+  const expectedKeys = [
+    "veggie_launch",
+    "veggie_gate_pop",
+    "veggie_preview_shimmer",
+    "veggie_life_fade",
+    "veggie_victory",
+  ];
+
+  for (const key of expectedKeys) {
+    const entry = manifest.sfx && manifest.sfx[key];
+    assert.ok(entry, "assets/manifest.json missing sfx." + key);
+    assert.strictEqual(entry.non_verbal, true, "sfx." + key + " must be non_verbal: true");
+    const abs = path.join(rootDir, entry.path);
+    assert.ok(fs.existsSync(abs), "Missing WAV file on disk: " + entry.path);
+    const buf = fs.readFileSync(abs);
+    assert.strictEqual(buf.slice(0, 4).toString("ascii"), "RIFF", entry.path + " must have RIFF header");
+    assert.strictEqual(buf.slice(8, 12).toString("ascii"), "WAVE", entry.path + " must have WAVE header");
+    const attrEntry = attrByPath.get(entry.path);
+    assert.ok(attrEntry, "assets/ATTRIBUTION.json missing entry for " + entry.path);
+    assert.strictEqual(attrEntry.creation_method, "procedural_pcm_synthesis");
+    assert.strictEqual(attrEntry.commercial_terms_verified, true);
+  }
+});
+
 if (!process.exitCode) {
-  console.log("VEGGIE SQUAD ENGINE TESTS PASSED (" + passed + "/7)");
+  console.log("VEGGIE SQUAD TESTS PASSED (" + passed + "/12)");
 }
