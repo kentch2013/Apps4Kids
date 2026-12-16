@@ -159,8 +159,8 @@ async function main() {
     assert.strictEqual(reg.list().length, 0);
   });
 
-  // 3. All 6 games expose valid plugin descriptors and register cleanly
-  await runTest("3. All 6 playable games export valid Apps4KidsGameRegistry plugins with expected metadata", () => {
+  // 3. All 7 games expose valid plugin descriptors and register cleanly
+  await runTest("3. All 7 playable games export valid Apps4KidsGameRegistry plugins with expected metadata", () => {
     const RegistryMod = require(path.join(WEB_POC_DIR, "core", "shell", "registry.js"));
     const reg = RegistryMod.createRegistry();
 
@@ -171,6 +171,7 @@ async function main() {
       { file: "fact-bubble-shooter", boardId: "bubbleBoard", frameSize: 4096, inputMode: "voice_only" },
       { file: "sequence-snake", boardId: "snakeBoard", frameSize: 2048, inputMode: "voice_only" },
       { file: "rhythm-match", boardId: "rhythmBoard", frameSize: 4096, inputMode: "mic_rhythm" },
+      { file: "veggie-squad", boardId: "veggieBoard", frameSize: 4096, inputMode: "voice_only" },
     ];
 
     for (const spec of gameMods) {
@@ -185,11 +186,14 @@ async function main() {
       assert.strictEqual(p.inputMode, spec.inputMode, `${spec.file} inputMode mismatch`);
     }
 
-    assert.strictEqual(reg.list().length, 6, "All 6 games must register cleanly");
+    assert.strictEqual(reg.list().length, 7, "All 7 games must register cleanly");
     assert.strictEqual(reg.get("sequence-snake").supportsPartialResults, true);
     assert.strictEqual(reg.get("sequence-snake").focusedGrammarOnSkipCalib, true);
     assert.strictEqual(reg.get("fact-bubble-shooter").supportsPartialResults, true);
     assert.strictEqual(reg.get("fact-bubble-shooter").focusedGrammarOnSkipCalib, true);
+    assert.strictEqual(reg.get("veggie-squad").supportsPartialResults, true);
+    assert.strictEqual(reg.get("veggie-squad").focusedGrammarOnSkipCalib, true);
+    assert.strictEqual(reg.get("veggie-squad").tickIntervalMs, 50);
   });
 
   // 4. Dynamic Apps4KidsShellHost dispatch, voice routing & clean unmount/remount transitions
@@ -773,7 +777,100 @@ async function main() {
     assert.strictEqual(elMap.setupTierCard.hidden, true, "Game->Skill Step 2 hides #setupTierCard for specialized game");
   });
 
-  console.log("ALL 8 SHELL REGISTRY TESTS PASSED.");
+  // 9. Non-visual headless QA hook (host.qa / window.__APPS4KIDS_QA__)
+  await runTest("9. host.js exposes non-visual headless QA hook for deterministic voice injection and wave-timer stepping", async () => {
+    const RegistryMod = require(path.join(WEB_POC_DIR, "core", "shell", "registry.js"));
+    const HostMod = require(path.join(WEB_POC_DIR, "core", "shell", "host.js"));
+    const VeggieApp = require(path.join(WEB_POC_DIR, "games", "veggie-squad", "app.js"));
+    const reg = RegistryMod.createRegistry();
+    reg.register(VeggieApp.plugin);
+
+    const doc = createMockDocument([
+      "screenSetup", "screenCalib", "screenGame", "screenWin",
+      "veggieBoard", "starBar", "micIndicator",
+      "startSetupBtn", "micCheckBtn", "calibStartBtn", "calibSkipBtn",
+      "calibError", "calibDryRunBar", "gameDryRunBar", "winStars", "winSummary",
+    ]);
+    const win = { addEventListener: () => {} };
+
+    let voicePhase = "idle";
+    let voiceGated = false;
+    const host = HostMod.createHost({
+      document: doc,
+      window: win,
+      registry: reg,
+      launcher: {
+        buildSessionConfig: (_m, cfg) => ({ gameId: cfg.gameId, domains: cfg.domains, tier: 3 }),
+      },
+      audioEngineMod: {
+        createAudioEngine: () => ({
+          ensureContext: async () => ({ state: "running" }),
+          getContext: () => ({ state: "running" }),
+          predecodeSfx: async () => {},
+          playSfx: () => {},
+          playAudioRel: async () => {},
+          playSequence: async () => true,
+          stopPlayback: () => {},
+          close: () => {},
+        }),
+      },
+      voiceControllerMod: {
+        createVoiceController: () => ({
+          getPhase: () => voicePhase,
+          setPhase: (p) => { voicePhase = p; },
+          isGated: () => voiceGated,
+          setGated: (g) => { voiceGated = g; },
+          getStageBSession: () => null,
+          getRecognizer: () => ({ mode: "dry-run" }),
+          getMediaStream: () => null,
+          setMediaStream: () => {},
+          unlockMic: async () => null,
+          attachCapture: async () => {},
+          disconnectCapture: () => {},
+          initRecognizer: async () => ({ mode: "dry-run" }),
+          teardown: () => { voicePhase = "idle"; },
+        }),
+      },
+    });
+
+    assert.strictEqual(win.__APPS4KIDS_QA__, host.qa, "window.__APPS4KIDS_QA__ must reference host.qa");
+    host.setSelectedGameId("veggie-squad");
+    await host.initializeSessionAndAudio({ skipCalibration: true });
+
+    const before = host.qa.getGameState();
+    assert.strictEqual(before.gameId, "veggie-squad");
+    assert.strictEqual(before.phase, "playing");
+    assert.strictEqual(before.state.lives, 3);
+    assert.ok(before.state.totalSteps >= 3, "Tier 3 round must have >= 3 waves");
+    const waveBefore = before.state.waveIndex;
+
+    // Advance 8000ms monotonically -> triggers timeout, decrements lives 3 -> 2, and engages slow-mo
+    const stepRes = host.qa.advanceTime(8000);
+    assert.strictEqual(stepRes.ok, true);
+    assert.ok(stepRes.steps >= 16, "8000ms advanceTime must step in <=500ms chunks");
+    const afterTimeout = host.qa.getGameState();
+    assert.strictEqual(afterTimeout.state.lives, 2, "advanceTime(8000) must trigger wave timeout life loss");
+    assert.strictEqual(afterTimeout.state.waveIndex, waveBefore + 1);
+    assert.strictEqual(afterTimeout.visual.isSlowMo, true, "Timeout must engage adaptive slow-mo");
+
+    // Clear 650ms life fade, then inject deterministic arithmetic voice transcript for activeRow[0]
+    host.qa.advanceTime(700);
+    const activeGate = host.qa.getGameState().state.activeRow[0];
+    const ArithmeticVoice = require(path.join(WEB_POC_DIR, "shared", "arithmetic-voice.js"));
+    const phrase = ArithmeticVoice.buildArithmeticGrammar([activeGate], { includeUnk: false })[0];
+    const injectRes = host.qa.injectVoice(phrase);
+    assert.strictEqual(injectRes.ok, true);
+    assert.strictEqual(
+      host.qa.getGameState().state.waveIndex,
+      waveBefore + 2,
+      "qa.injectVoice() must advance wave via deterministic arithmetic voice command"
+    );
+
+    host.qa.resetClock();
+    host.teardownSession();
+  });
+
+  console.log("ALL 9 SHELL REGISTRY TESTS PASSED.");
 }
 
 main().catch((err) => {

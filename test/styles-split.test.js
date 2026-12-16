@@ -15,6 +15,7 @@ const SCOPED_STYLESHEETS = [
   "./games/fact-bubble-shooter/styles.css",
   "./games/sequence-snake/styles.css",
   "./games/rhythm-match/styles.css",
+  "./games/veggie-squad/styles.css",
 ];
 
 let passed = 0;
@@ -118,6 +119,7 @@ runTest("4. Scoped stylesheet ownership boundaries (shell vs. per-game selectors
     ["fact-bubble-shooter", [".bubble-board", ".bubble-circle", ".bubble-cannon-barrel"]],
     ["sequence-snake", [".snake-setup-card[hidden]", ".snake-board", ".snake-avatar-btn"]],
     ["rhythm-match", [".rhythm-setup-card[hidden]", ".rhythm-board", ".rhythm-stage-svg", ".rhythm-beat-dot"]],
+    ["veggie-squad", [".veggie-board[hidden]", ".veggie-board", ".veggie-canvas", ".veggie-life-icon"]],
   ];
   for (const [gameId, selectors] of expectedByGame) {
     const gameCss = fs.readFileSync(path.join(WEB_POC_DIR, "games", gameId, "styles.css"), "utf8");

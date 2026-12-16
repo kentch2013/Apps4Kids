@@ -29,10 +29,10 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
 
   // Path A: Skill -> Games
   const gamesForNumbers = launcher.getEligibleGames(manifest, ["02_numbers_quantities"], 1);
-  assert.strictEqual(gamesForNumbers.length, 6, "Active Numbers domain must return Whack-a-Mole, Stepping Stones, Memory Match, Fact Bubbles, Caterpillar Crawl, and Rhythm Match");
+  assert.strictEqual(gamesForNumbers.length, 7, "Active Numbers domain must return all 7 active game entries including Veggie Squad");
   assert.deepStrictEqual(
     gamesForNumbers.map((g) => g.id).sort(),
-    ["fact-bubble-shooter", "memory-match", "rhythm-match", "sequence-snake", "stepping-stones", "whack-a-mole"]
+    ["fact-bubble-shooter", "memory-match", "rhythm-match", "sequence-snake", "stepping-stones", "veggie-squad", "whack-a-mole"]
   );
 
   const gamesForBoth = launcher.getEligibleGames(
@@ -40,16 +40,16 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
     ["02_numbers_quantities", "05_colors_measurement"],
     2
   );
-  assert.strictEqual(gamesForBoth.length, 6, "Numbers + Colors must return all 6 active game entries");
+  assert.strictEqual(gamesForBoth.length, 7, "Numbers + Colors must return all 7 active game entries");
 
   const gamesForInactive = launcher.getEligibleGames(manifest, ["01_letters"], 1);
   assert.strictEqual(gamesForInactive.length, 0, "Inactive domains must return no eligible games");
 
   const gamesForShapes = launcher.getEligibleGames(manifest, ["04_shapes_spatial"], 1);
-  assert.strictEqual(gamesForShapes.length, 6, "Active 04_shapes_spatial domain must return all 6 active game entries");
+  assert.strictEqual(gamesForShapes.length, 7, "Active 04_shapes_spatial domain must return all 7 active game entries");
   assert.deepStrictEqual(
     gamesForShapes.map((g) => g.id).sort(),
-    ["fact-bubble-shooter", "memory-match", "rhythm-match", "sequence-snake", "stepping-stones", "whack-a-mole"]
+    ["fact-bubble-shooter", "memory-match", "rhythm-match", "sequence-snake", "stepping-stones", "veggie-squad", "whack-a-mole"]
   );
 
   // Path B: Game -> Skills
