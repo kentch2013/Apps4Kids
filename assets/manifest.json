@@ -3227,5 +3227,27 @@
       "non_verbal": true,
       "instrument": "bassG2"
     }
+  },
+  "veggie_squad": {
+    "carrot": {
+      "path": "assets/visuals/veggie-squad/carrot.png",
+      "mime": "image/png"
+    },
+    "broccoli": {
+      "path": "assets/visuals/veggie-squad/broccoli.png",
+      "mime": "image/png"
+    },
+    "tomato": {
+      "path": "assets/visuals/veggie-squad/tomato.png",
+      "mime": "image/png"
+    },
+    "snail": {
+      "path": "assets/visuals/veggie-squad/snail.png",
+      "mime": "image/png"
+    },
+    "bridge": {
+      "path": "assets/visuals/veggie-squad/bridge.jpg",
+      "mime": "image/jpeg"
+    }
   }
 }

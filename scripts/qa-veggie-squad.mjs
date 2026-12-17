@@ -384,15 +384,15 @@ async function main() {
         }
       });
 
-      // Pillar 1: Hub -> Wizard Launch & Offline SW v56
+      // Pillar 1: Hub -> Wizard Launch & Offline SW v57
       await page.goto(`${args.baseUrl}/web-poc/index.html`, {
         waitUntil: "networkidle",
       });
       await page.locator("#hubGamesCard").waitFor({ state: "visible" });
       const badge = await page.locator("#appVersionBadge").textContent();
       assert.ok(
-        badge && badge.includes("SW v56"),
-        `Expected SW v56 in badge, got: ${badge}`
+        badge && badge.includes("SW v57"),
+        `Expected SW v57 in badge, got: ${badge}`
       );
       await page.evaluate(() => navigator.serviceWorker.ready);
       await openGamesFromHubIfVisible(page);
@@ -416,7 +416,7 @@ async function main() {
       );
       await auditLayout(page, vp.width, `${vp.name}-step2`);
 
-      // Offline SW v56 reload & WAV fetch
+      // Offline SW v57 reload & WAV + Option C sprite fetch
       isOfflineMode = true;
       await context.setOffline(true);
       const reloadRes = await page.reload({ waitUntil: "domcontentloaded" });
@@ -443,6 +443,24 @@ async function main() {
       });
       for (const w of wavChecks) {
         assert.ok(w.ok && w.status === 200, `Offline WAV failed: ${w.key}`);
+      }
+      const spriteChecks = await page.evaluate(async () => {
+        const files = [
+          "carrot.png",
+          "broccoli.png",
+          "tomato.png",
+          "snail.png",
+          "bridge.jpg",
+        ];
+        const out = [];
+        for (const f of files) {
+          const r = await fetch(`../assets/visuals/veggie-squad/${f}`);
+          out.push({ file: f, ok: r.ok, status: r.status });
+        }
+        return out;
+      });
+      for (const s of spriteChecks) {
+        assert.ok(s.ok && s.status === 200, `Offline sprite failed: ${s.file}`);
       }
       await context.setOffline(false);
       isOfflineMode = false;
@@ -722,7 +740,7 @@ async function main() {
     console.log("\n## Veggie Squad E2E QA Summary\n");
     console.log("| Pillar | Status | Details |");
     console.log("| --- | --- | --- |");
-    console.log("| 1. Hub, Wizard & Offline SW v56 | PASS | 375x667 & 1280x800, offline reload 200, 5 WAVs fetched offline |");
+    console.log("| 1. Hub, Wizard & Offline SW v57 | PASS | 375x667 & 1280x800, offline reload 200, 5 WAVs + 5 Option C sprites fetched offline |");
     console.log("| 2. Live 4-Tier Gameplay | PASS | Tiers 1-4 won, voice-only canvas, distractor/partial, 3-lives timeout & replay |");
     console.log(`| 3. WebAudio SFX Telemetry | PASS | decodeSuccesses=${aggTelemetry.decodeSuccesses}, decodeErrors=${aggTelemetry.decodeErrors}, bufferSourceStarts=${aggTelemetry.bufferSourceStarts} |`);
     console.log(`| 4. Layout & Canvas | PASS | 0 overflow, 0 [hidden] leaks, 0 <44px targets, distinctColors=${canvasStatsReport?.distinctColors} |`);
