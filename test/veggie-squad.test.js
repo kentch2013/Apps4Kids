@@ -318,6 +318,12 @@ function createMockDom() {
       stroke: function () {},
       save: function () {},
       restore: function () {},
+      rect: function () { drawCalls.push(["rect"]); },
+      clip: function () { drawCalls.push(["clip"]); },
+      quadraticCurveTo: function () {},
+      setLineDash: function (d) { drawCalls.push(["setLineDash", d]); },
+      drawImage: function () { drawCalls.push(["drawImage"]); },
+      strokeText: function (txt) { drawCalls.push(["strokeText", String(txt)]); },
       fillText: function (txt) { drawCalls.push(["fillText", String(txt)]); },
     };
   }
@@ -631,6 +637,123 @@ test("13. Option C Veggie Squad sprites exist with valid headers, attribution, a
   }
 });
 
+test("14. Pedagogical grouping decomposes factored equal groups (x), circled 10-clusters (+/-), and equal shares (/)", () => {
+  // Multiplication: 4 x 3 -> 4 factored equal groups of 3
+  const mul1 = VeggieApp.computePedagogicalGrouping(4, { op: "*", operand: 3 });
+  assert.strictEqual(mul1.mode, "factored_groups");
+  assert.strictEqual(mul1.resultCount, 12);
+  assert.strictEqual(mul1.groups.length, 4);
+  assert.ok(mul1.groups.every((g) => g.size === 3 && g.circled === false));
+
+  // Multiplication by 10: 10 x 2 -> 2 circled groups of 10
+  const mul10 = VeggieApp.computePedagogicalGrouping(10, { op: "*", operand: 2 });
+  assert.strictEqual(mul10.mode, "factored_groups");
+  assert.strictEqual(mul10.resultCount, 20);
+  assert.strictEqual(mul10.tenClusters, 2);
+  assert.strictEqual(mul10.groups.length, 2);
+  assert.ok(mul10.groups.every((g) => g.size === 10 && g.circled === true));
+
+  // Addition: 4 + 7 = 11 -> 1 circled 10-cluster + 1 lone singleton
+  const add1 = VeggieApp.computePedagogicalGrouping(4, { op: "+", operand: 7 });
+  assert.strictEqual(add1.mode, "base10_clusters");
+  assert.strictEqual(add1.resultCount, 11);
+  assert.strictEqual(add1.tenClusters, 1);
+  assert.strictEqual(add1.singletons, 1);
+
+  // Subtraction: 25 - 3 = 22 -> 2 circled 10-clusters + 2 singletons
+  const sub1 = VeggieApp.computePedagogicalGrouping(25, { op: "-", operand: 3 });
+  assert.strictEqual(sub1.mode, "base10_clusters");
+  assert.strictEqual(sub1.resultCount, 22);
+  assert.strictEqual(sub1.tenClusters, 2);
+  assert.strictEqual(sub1.singletons, 2);
+
+  // Division: 12 / 3 = 4 -> resulting equal-share group of 4
+  const div1 = VeggieApp.computePedagogicalGrouping(12, { op: "/", operand: 3 });
+  assert.strictEqual(div1.mode, "equal_share");
+  assert.strictEqual(div1.resultCount, 4);
+  assert.strictEqual(div1.groups.length, 1);
+  assert.strictEqual(div1.groups[0].size, 4);
+
+  // Performance cap at 100 visual veggies
+  const cap = VeggieApp.decomposeBase10(145);
+  assert.strictEqual(cap.total, 100);
+  assert.strictEqual(cap.tenClusters, 10);
+  assert.strictEqual(cap.singletons, 0);
+});
+
+test("15. Option C Canvas renderer clips ghostly previews inside lanes, supports sprite fallback & drawImage, and spawns shatter shards", () => {
+  // 100% bottom-width bridge geometry
+  assert.strictEqual(VeggieApp.bridgeWidthAtY(VeggieApp.CANVAS_HEIGHT), VeggieApp.CANVAS_WIDTH);
+  assert.ok(VeggieApp.bridgeWidthAtY(88) < VeggieApp.bridgeWidthAtY(VeggieApp.CANVAS_HEIGHT));
+
+  const mockImg = { naturalWidth: 1280, naturalHeight: 720 };
+  const fakeBank = {
+    getImage: () => mockImg,
+    getLoadedCount: () => 5,
+    total: 5,
+  };
+
+  const { boardEl, drawCalls } = createMockDom();
+  const canvas = boardEl.ownerDocument.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+
+  const sampleState = {
+    status: "playing",
+    squadCount: 14,
+    targets: [27],
+    activeRow: [
+      { op: "+", operand: 9, label: "+ 9" },
+      { op: "*", operand: 2, label: "\u00d7 2" },
+    ],
+    previewRow: [
+      { op: "-", operand: 1, label: "- 1" },
+      { op: "+", operand: 4, label: "+ 4" },
+    ],
+  };
+
+  VeggieApp.drawBridgeCanvas(ctx, {
+    state: sampleState,
+    squadX: 200,
+    projectiles: [{ x: 200, y: 340, radius: 6, veggie: "carrot" }],
+    shards: [{ x: 180, y: 278, size: 6, color: "#86efac", alpha: 0.9 }],
+    spriteBank: fakeBank,
+    animTimeMs: 500,
+    isFading: false,
+    shimmerActive: false,
+    victoryBarrage: false,
+  });
+
+  const drawImages = drawCalls.filter((c) => c[0] === "drawImage");
+  const clips = drawCalls.filter((c) => c[0] === "clip");
+  const dashes = drawCalls.filter((c) => c[0] === "setLineDash");
+  const texts = drawCalls.filter((c) => c[0] === "fillText").map((c) => c[1]);
+
+  assert.ok(drawImages.length >= 16, "Loaded sprites must render via ctx.drawImage");
+  assert.ok(clips.length >= 2, "Ghostly lane previews must clip strictly inside each lane");
+  assert.ok(dashes.length >= 1, "Perspective lane dividers must use dashed strokes");
+  assert.ok(texts.includes("14"), "Squad badge must display 14");
+  assert.ok(texts.includes("10"), "Circled 10-cluster must display 10 rim pip");
+  assert.ok(texts.includes("27"), "Snail shield must display target 27");
+  assert.strictEqual(texts.includes("23"), false, "Ghostly preview must NOT print computed +9 answer (23)");
+  assert.strictEqual(texts.includes("28"), false, "Ghostly preview must NOT print computed x2 answer (28)");
+
+  // Controller voice match spawns Juicy Shatter shards and decays them cleanly
+  const ctrl = VeggieApp.createController({
+    engineMod: Engine,
+    voiceMod: ArithmeticVoice,
+    boardEl: boardEl,
+  });
+  ctrl.createEngineForSession([], { tier: 1 }, { seed: 20261217 });
+  ctrl.startRound(1000);
+  const optGate = ctrl.getState().activeRow.find((g) => g.isOptimal);
+  const spoken = ArithmeticVoice.buildArithmeticGrammar([optGate], { includeUnk: false })[0];
+  const matched = ctrl.onVoiceResult({ text: spoken, timestampMs: 1100 });
+  assert.ok(matched && matched.matched);
+  assert.ok(ctrl.getVisualState(1100).shardCount >= 10, "Gate hit must spawn Juicy Shatter shards");
+  ctrl.handleTick(1700);
+  assert.strictEqual(ctrl.getVisualState(1700).shardCount, 0, "Shatter shards must fade out cleanly");
+});
+
 if (!process.exitCode) {
-  console.log("VEGGIE SQUAD TESTS PASSED (" + passed + "/13)");
+  console.log("VEGGIE SQUAD TESTS PASSED (" + passed + "/15)");
 }
