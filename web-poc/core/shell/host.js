@@ -33,7 +33,7 @@
     const fetchFn = opts.fetchFn || (typeof fetch === "function" ? fetch.bind(root) : null);
 
     const APP_VERSION = (VersionMod && VersionMod.APP_VERSION) || "0.1.0";
-    const SW_CACHE_NAME = (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v55";
+    const SW_CACHE_NAME = (VersionMod && VersionMod.SW_CACHE_NAME) || "apps4kids-webpoc-v56";
 
     function formatVersionBadge(appVersion, cacheName) {
       if (VersionMod && typeof VersionMod.formatVersionBadge === "function") {
@@ -49,6 +49,8 @@
     }
 
     const screens = {
+      hub: byId("screenHub"),
+      miniapps: byId("screenMiniApps"),
       setup: byId("screenSetup"),
       calib: byId("screenCalib"),
       game: byId("screenGame"),
@@ -58,6 +60,14 @@
     const els = {
       swStatus: byId("swStatus"),
       appVersionBadge: byId("appVersionBadge"),
+      hubGamesCard: byId("hubGamesCard"),
+      hubMiniAppsCard: byId("hubMiniAppsCard"),
+      hubGamesCount: byId("hubGamesCount"),
+      hubMiniAppsCount: byId("hubMiniAppsCount"),
+      miniAppsHomeBtn: byId("miniAppsHomeBtn"),
+      miniAppList: byId("miniAppList"),
+      miniAppsEmptyState: byId("miniAppsEmptyState"),
+      setupHomeBtn: byId("setupHomeBtn"),
       setupFlowToggle: byId("setupFlowToggle"),
       flowSkillBtn: byId("flowSkillBtn"),
       flowGameBtn: byId("flowGameBtn"),
@@ -101,8 +111,10 @@
     };
 
     let gamesManifest = null;
+    let miniAppsManifest = { schema_version: 1, miniapps: [] };
     let assetsManifest = null;
     let curriculumByDomain = {};
+    let activeScreenName = screens.hub ? "hub" : "setup";
 
     let launcherFlow = "skill_to_game";
     let setupStep = 1;
@@ -154,10 +166,93 @@
       : null;
 
     function showScreen(name) {
+      const target = screens[name] ? name : "setup";
+      activeScreenName = target;
       Object.keys(screens).forEach(function (key) {
         if (screens[key]) {
-          screens[key].hidden = key !== name;
+          screens[key].hidden = key !== target;
         }
+      });
+    }
+
+    function resolveInitialScreen() {
+      if (!screens.hub) {
+        return "setup";
+      }
+      const search =
+        win && win.location && typeof win.location.search === "string"
+          ? win.location.search
+          : "";
+      if (search && typeof URLSearchParams === "function") {
+        const params = new URLSearchParams(search);
+        const view = String(params.get("view") || "").trim().toLowerCase();
+        if (view === "games" || view === "setup") {
+          return "setup";
+        }
+        if (view === "miniapps" && screens.miniapps) {
+          return "miniapps";
+        }
+      }
+      return "hub";
+    }
+
+    function renderHub() {
+      if (els.hubGamesCount) {
+        const gameCount =
+          gamesManifest && Array.isArray(gamesManifest.games)
+            ? gamesManifest.games.length
+            : 0;
+        els.hubGamesCount.textContent =
+          gameCount === 1 ? "1 Game" : gameCount + " Games";
+      }
+      if (els.hubMiniAppsCount) {
+        const list =
+          miniAppsManifest && Array.isArray(miniAppsManifest.miniapps)
+            ? miniAppsManifest.miniapps
+            : [];
+        const activeCount = list.filter(function (item) {
+          return item && item.status !== "coming_soon";
+        }).length;
+        els.hubMiniAppsCount.textContent =
+          activeCount === 0
+            ? "Coming Soon"
+            : activeCount === 1
+              ? "1 Tool"
+              : activeCount + " Tools";
+      }
+    }
+
+    function renderMiniApps() {
+      if (!els.miniAppList) return;
+      const list =
+        miniAppsManifest && Array.isArray(miniAppsManifest.miniapps)
+          ? miniAppsManifest.miniapps
+          : [];
+      els.miniAppList.innerHTML = "";
+      if (els.miniAppsEmptyState) {
+        els.miniAppsEmptyState.hidden = list.length > 0;
+      }
+      if (!doc || typeof doc.createElement !== "function") return;
+      list.forEach(function (item) {
+        if (!item || typeof item.id !== "string") return;
+        const btn = doc.createElement("button");
+        btn.type = "button";
+        btn.className = "miniapp-card";
+        btn.setAttribute("data-miniapp-id", item.id);
+        if (item.status === "coming_soon") {
+          btn.disabled = true;
+        }
+        const titleEl = doc.createElement("span");
+        titleEl.className = "miniapp-card-title";
+        titleEl.textContent = item.name || item.id;
+        btn.appendChild(titleEl);
+        if (item.tagline) {
+          const descEl = doc.createElement("span");
+          descEl.className = "miniapp-card-desc";
+          descEl.textContent = item.tagline;
+          btn.appendChild(descEl);
+        }
+        els.miniAppList.appendChild(btn);
       });
     }
 
@@ -972,6 +1067,32 @@
     }
 
     function bindEvents() {
+      if (els.hubGamesCard) {
+        els.hubGamesCard.addEventListener("click", function () {
+          setupStep = 1;
+          renderSetup();
+          showScreen("setup");
+        });
+      }
+      if (els.hubMiniAppsCard) {
+        els.hubMiniAppsCard.addEventListener("click", function () {
+          renderMiniApps();
+          showScreen("miniapps");
+        });
+      }
+      if (els.setupHomeBtn) {
+        els.setupHomeBtn.addEventListener("click", function () {
+          setupStep = 1;
+          renderHub();
+          showScreen("hub");
+        });
+      }
+      if (els.miniAppsHomeBtn) {
+        els.miniAppsHomeBtn.addEventListener("click", function () {
+          renderHub();
+          showScreen("hub");
+        });
+      }
       if (els.flowSkillBtn) {
         els.flowSkillBtn.addEventListener("click", function () {
           launcherFlow = "skill_to_game";
@@ -1098,12 +1219,33 @@
     }
 
     async function init() {
+      const badgeText = formatVersionBadge(APP_VERSION, SW_CACHE_NAME);
       if (els.appVersionBadge) {
-        els.appVersionBadge.textContent = formatVersionBadge(APP_VERSION, SW_CACHE_NAME);
+        els.appVersionBadge.textContent = badgeText;
       }
+      if (doc && typeof doc.querySelectorAll === "function") {
+        doc.querySelectorAll("[data-version-badge-mirror]").forEach(function (el) {
+          el.textContent = badgeText;
+        });
+      }
+      const swStatusTarget = els.swStatus
+        ? {
+            get textContent() {
+              return els.swStatus.textContent;
+            },
+            set textContent(val) {
+              els.swStatus.textContent = val;
+              if (doc && typeof doc.querySelectorAll === "function") {
+                doc.querySelectorAll("[data-sw-status-mirror]").forEach(function (el) {
+                  el.textContent = val;
+                });
+              }
+            },
+          }
+        : null;
       if (OfflineCacheMod && typeof OfflineCacheMod.registerServiceWorker === "function") {
         OfflineCacheMod.registerServiceWorker({
-          swStatusEl: els.swStatus,
+          swStatusEl: swStatusTarget,
           cacheName: SW_CACHE_NAME,
         });
       }
@@ -1113,12 +1255,29 @@
 
       bindEvents();
 
-      const [gamesRes, assetsRes] = await Promise.all([
+      const [gamesRes, assetsRes, miniAppsRes] = await Promise.all([
         fetchFn("./games.manifest.json"),
         fetchFn("../assets/manifest.json"),
+        Promise.resolve()
+          .then(function () {
+            return fetchFn("./miniapps.manifest.json");
+          })
+          .catch(function () {
+            return null;
+          }),
       ]);
       gamesManifest = await gamesRes.json();
       assetsManifest = await assetsRes.json();
+      if (miniAppsRes && typeof miniAppsRes.json === "function" && miniAppsRes.ok !== false) {
+        try {
+          const parsedMiniApps = await miniAppsRes.json();
+          if (parsedMiniApps && Array.isArray(parsedMiniApps.miniapps)) {
+            miniAppsManifest = parsedMiniApps;
+          }
+        } catch (_err) {
+          miniAppsManifest = { schema_version: 1, miniapps: [] };
+        }
+      }
 
       const activeDomains = gamesManifest.domains.filter(function (d) {
         return d.active;
@@ -1131,8 +1290,10 @@
         })
       );
 
+      renderHub();
+      renderMiniApps();
       renderSetup();
-      showScreen("setup");
+      showScreen(resolveInitialScreen());
 
       if (
         ApiKeyStore &&
@@ -1216,7 +1377,12 @@
     return {
       init: init,
       showScreen: showScreen,
+      renderHub: renderHub,
+      renderMiniApps: renderMiniApps,
       renderSetup: renderSetup,
+      getActiveScreen: function () {
+        return activeScreenName;
+      },
       setSetupStep: setSetupStep,
       getSetupStep: function () {
         return setupStep;

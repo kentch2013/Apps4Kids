@@ -49,6 +49,7 @@
     "./index.html",
     "./launcher.js",
     "./manifest.webmanifest",
+    "./miniapps.manifest.json",
     "./precache-manifest.js",
     "./shared/api-key-store.js",
     "./shared/arithmetic-voice.js",
