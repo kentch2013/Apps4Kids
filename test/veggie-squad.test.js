@@ -583,6 +583,54 @@ test("12. Offline procedural Veggie Squad SFX exist as valid WAVs with permissiv
   }
 });
 
+test("13. Option C Veggie Squad sprites exist with valid headers, attribution, and SW precache coverage", () => {
+  const rootDir = path.resolve(__dirname, "..");
+  const manifest = JSON.parse(fs.readFileSync(path.join(rootDir, "assets", "manifest.json"), "utf8"));
+  const attr = JSON.parse(fs.readFileSync(path.join(rootDir, "assets", "ATTRIBUTION.json"), "utf8"));
+  const sw = require(path.join(rootDir, "web-poc", "sw.js"));
+  const swUrls = sw.extractManifestAssetUrls(manifest, "../");
+  const attrByPath = new Map((attr.assets || []).map((a) => [a.path, a]));
+  const expectedSprites = [
+    { key: "carrot", file: "carrot.png", mime: "image/png", kind: "png" },
+    { key: "broccoli", file: "broccoli.png", mime: "image/png", kind: "png" },
+    { key: "tomato", file: "tomato.png", mime: "image/png", kind: "png" },
+    { key: "snail", file: "snail.png", mime: "image/png", kind: "png" },
+    { key: "bridge", file: "bridge.jpg", mime: "image/jpeg", kind: "jpg" },
+  ];
+
+  assert.ok(manifest.veggie_squad && typeof manifest.veggie_squad === "object", "assets/manifest.json missing veggie_squad");
+
+  for (const spec of expectedSprites) {
+    const entry = manifest.veggie_squad[spec.key];
+    const expectedPath = "assets/visuals/veggie-squad/" + spec.file;
+    assert.ok(entry, "assets/manifest.json missing veggie_squad." + spec.key);
+    assert.strictEqual(entry.path, expectedPath, "veggie_squad." + spec.key + " path mismatch");
+    assert.strictEqual(entry.mime, spec.mime, "veggie_squad." + spec.key + " mime mismatch");
+
+    const abs = path.join(rootDir, entry.path);
+    assert.ok(fs.existsSync(abs), "Missing sprite file on disk: " + entry.path);
+    const buf = fs.readFileSync(abs);
+    assert.ok(buf.length > 1000, "Sprite file unexpectedly small: " + entry.path);
+    if (spec.kind === "png") {
+      assert.strictEqual(buf[0], 0x89, entry.path + " must have PNG signature");
+      assert.strictEqual(buf.slice(1, 4).toString("ascii"), "PNG", entry.path + " must have PNG header");
+    } else {
+      assert.strictEqual(buf[0], 0xff, entry.path + " must have JPEG SOI byte 0");
+      assert.strictEqual(buf[1], 0xd8, entry.path + " must have JPEG SOI byte 1");
+      assert.strictEqual(buf[2], 0xff, entry.path + " must have JPEG marker byte 2");
+    }
+
+    const attrEntry = attrByPath.get(entry.path);
+    assert.ok(attrEntry, "assets/ATTRIBUTION.json missing entry for " + entry.path);
+    assert.strictEqual(attrEntry.creation_method, "offline_ai_assisted");
+    assert.strictEqual(attrEntry.commercial_terms_verified, true);
+    assert.ok(
+      swUrls.includes("../" + entry.path),
+      "web-poc/sw.js extractManifestAssetUrls must include ../" + entry.path
+    );
+  }
+});
+
 if (!process.exitCode) {
-  console.log("VEGGIE SQUAD TESTS PASSED (" + passed + "/12)");
+  console.log("VEGGIE SQUAD TESTS PASSED (" + passed + "/13)");
 }

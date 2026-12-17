@@ -5753,6 +5753,61 @@
       "creation_method": "offline_ai_assisted",
       "commercial_terms_verified": true,
       "notes": "Approved illustrated storybook critter sprite (transparent WebP, blank cream belly patch) from whack-a-mole-critters-v1.zip"
+    },
+    {
+      "path": "assets/visuals/veggie-squad/carrot.png",
+      "title": "Veggie Squad Option C Carrot Sprite",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Option C Crisp Kawaii Vector transparent PNG sprite for Veggie Squad"
+    },
+    {
+      "path": "assets/visuals/veggie-squad/broccoli.png",
+      "title": "Veggie Squad Option C Broccoli Sprite",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Option C Crisp Kawaii Vector transparent PNG sprite for Veggie Squad"
+    },
+    {
+      "path": "assets/visuals/veggie-squad/tomato.png",
+      "title": "Veggie Squad Option C Tomato Sprite",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Option C Crisp Kawaii Vector transparent PNG sprite for Veggie Squad"
+    },
+    {
+      "path": "assets/visuals/veggie-squad/snail.png",
+      "title": "Veggie Squad Option C Garden Snail Boss Sprite",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Option C Crisp Kawaii Vector transparent PNG boss sprite for Veggie Squad"
+    },
+    {
+      "path": "assets/visuals/veggie-squad/bridge.jpg",
+      "title": "Veggie Squad Option C Meadow Stream Bridge Backdrop",
+      "author": "kentch2013",
+      "source_url": "original",
+      "license": "Original",
+      "license_url": "LICENSE",
+      "creation_method": "offline_ai_assisted",
+      "commercial_terms_verified": true,
+      "notes": "Option C Crisp Kawaii Vector deep-horizon Meadow Stream bridge JPEG backdrop for Veggie Squad"
     }
   ]
 }
