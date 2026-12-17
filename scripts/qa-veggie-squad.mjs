@@ -475,6 +475,21 @@ async function main() {
         await startVeggieTier(page, tier);
 
         if (tier === 1) {
+          await page.waitForFunction(
+            () => {
+              const gs = window.__APPS4KIDS_QA__ && window.__APPS4KIDS_QA__.getGameState();
+              return gs && gs.visual && gs.visual.spritesLoaded === gs.visual.spritesTotal;
+            },
+            { timeout: 4000 }
+          );
+          const spriteVis = await page.evaluate(() =>
+            window.__APPS4KIDS_QA__.getGameState().visual
+          );
+          assert.equal(
+            spriteVis.spritesLoaded,
+            5,
+            `Expected all 5 Option C sprites loaded, got ${spriteVis.spritesLoaded}/${spriteVis.spritesTotal}`
+          );
           const stats0 = await getCanvasStats(page);
           assert.ok(
             stats0 && stats0.distinctColors >= 6,

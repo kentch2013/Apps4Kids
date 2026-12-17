@@ -24,15 +24,150 @@
   const SHIMMER_DURATION_MS = 700;
   const EQUATION_POPUP_MS = 1400;
   const VICTORY_BARRAGE_MS = 950;
+  const SHARD_DURATION_MS = 480;
+  const MAX_VISUAL_VEGGIES = 100;
+  const BRIDGE_TOP_Y = 88;
+  const BRIDGE_BOT_Y = CANVAS_HEIGHT;
+  const BRIDGE_TOP_W = 148;
+  const BRIDGE_BOT_W = CANVAS_WIDTH;
   const CHEERING_CRITTERS = Object.freeze(["frog", "bunny", "panda"]);
-  const VEGGIE_TYPES = Object.freeze(["carrot", "tomato", "broccoli"]);
+  const VEGGIE_TYPES = Object.freeze(["carrot", "broccoli", "tomato"]);
+  const SPRITE_PATHS = Object.freeze({
+    carrot: "../assets/visuals/veggie-squad/carrot.png",
+    broccoli: "../assets/visuals/veggie-squad/broccoli.png",
+    tomato: "../assets/visuals/veggie-squad/tomato.png",
+    snail: "../assets/visuals/veggie-squad/snail.png",
+    bridge: "../assets/visuals/veggie-squad/bridge.jpg",
+  });
 
   const OP_PALETTE = Object.freeze({
-    "+": Object.freeze({ fill: "#16a34a", stroke: "#14532d", text: "#ffffff" }),
-    "-": Object.freeze({ fill: "#ea580c", stroke: "#7c2d12", text: "#ffffff" }),
-    "*": Object.freeze({ fill: "#2563eb", stroke: "#1e3a8a", text: "#ffffff" }),
-    "/": Object.freeze({ fill: "#7c3aed", stroke: "#4c1d95", text: "#ffffff" }),
+    "+": Object.freeze({ fill: "#16a34a", stroke: "#14532d", gloss: "#86efac", text: "#ffffff" }),
+    "-": Object.freeze({ fill: "#ea580c", stroke: "#7c2d12", gloss: "#fdba74", text: "#ffffff" }),
+    "*": Object.freeze({ fill: "#2563eb", stroke: "#1e3a8a", gloss: "#93c5fd", text: "#ffffff" }),
+    "/": Object.freeze({ fill: "#7c3aed", stroke: "#4c1d95", gloss: "#c4b5fd", text: "#ffffff" }),
   });
+
+  function createSpriteBank(onSpriteLoaded) {
+    const entries = {};
+    const keys = Object.keys(SPRITE_PATHS);
+    const hasImageCtor = typeof Image === "function";
+    for (let i = 0; i < keys.length; i += 1) {
+      const key = keys[i];
+      const src = SPRITE_PATHS[key];
+      const entry = { key: key, src: src, img: null, loaded: false, failed: false };
+      if (hasImageCtor) {
+        const img = new Image();
+        entry.img = img;
+        img.onload = function () {
+          entry.loaded = true;
+          if (typeof onSpriteLoaded === "function") onSpriteLoaded(key);
+        };
+        img.onerror = function () {
+          entry.failed = true;
+        };
+        img.src = src;
+      }
+      entries[key] = entry;
+    }
+    return {
+      entries: entries,
+      getImage: function (key) {
+        const e = entries[key];
+        if (!e || !e.loaded || !e.img) return null;
+        if (typeof e.img.naturalWidth === "number" && e.img.naturalWidth <= 0) return null;
+        return e.img;
+      },
+      getLoadedCount: function () {
+        let count = 0;
+        for (let i = 0; i < keys.length; i += 1) {
+          if (entries[keys[i]].loaded) count += 1;
+        }
+        return count;
+      },
+      total: keys.length,
+    };
+  }
+
+  function decomposeBase10(count) {
+    const clamped = Math.max(0, Math.min(MAX_VISUAL_VEGGIES, Math.floor(Number(count) || 0)));
+    return {
+      total: clamped,
+      tenClusters: Math.floor(clamped / 10),
+      singletons: clamped % 10,
+    };
+  }
+
+  function computePedagogicalGrouping(squadCount, gate) {
+    const base = Math.max(0, Math.floor(Number(squadCount) || 0));
+    const op = gate && gate.op ? gate.op : "+";
+    const operand = Math.max(0, Math.floor(Number(gate && gate.operand) || 0));
+
+    let resultCount = base;
+    if (op === "+") resultCount = Math.max(0, base + operand);
+    else if (op === "-") resultCount = Math.max(0, base - operand);
+    else if (op === "*") resultCount = Math.max(0, base * operand);
+    else if (op === "/") resultCount = operand > 0 ? Math.max(0, Math.floor(base / operand)) : 0;
+
+    const visualTotal = Math.min(MAX_VISUAL_VEGGIES, resultCount);
+
+    if (op === "*") {
+      if (visualTotal === 0 || base === 0 || operand === 0) {
+        return {
+          op: op,
+          resultCount: resultCount,
+          visualTotal: 0,
+          mode: "factored_groups",
+          groups: [],
+          tenClusters: 0,
+          singletons: 0,
+        };
+      }
+      if (base === 10 || operand === 10) {
+        const numTens = Math.min(10, base === 10 ? operand : base);
+        const groups = [];
+        for (let i = 0; i < numTens; i += 1) groups.push({ size: 10, circled: true });
+        return {
+          op: op,
+          resultCount: resultCount,
+          visualTotal: numTens * 10,
+          mode: "factored_groups",
+          groups: groups,
+          tenClusters: numTens,
+          singletons: 0,
+        };
+      }
+      if (operand <= 10) {
+        const maxGroups = Math.min(base, Math.floor(MAX_VISUAL_VEGGIES / Math.max(1, operand)));
+        const groups = [];
+        for (let i = 0; i < maxGroups; i += 1) {
+          groups.push({ size: operand, circled: operand === 10 });
+        }
+        return {
+          op: op,
+          resultCount: resultCount,
+          visualTotal: maxGroups * operand,
+          mode: "factored_groups",
+          groups: groups,
+          tenClusters: operand === 10 ? maxGroups : 0,
+          singletons: 0,
+        };
+      }
+    }
+
+    const b10 = decomposeBase10(visualTotal);
+    const groups = [];
+    for (let i = 0; i < b10.tenClusters; i += 1) groups.push({ size: 10, circled: true });
+    if (b10.singletons > 0) groups.push({ size: b10.singletons, circled: false });
+    return {
+      op: op,
+      resultCount: resultCount,
+      visualTotal: visualTotal,
+      mode: op === "/" ? "equal_share" : op === "*" ? "factored_groups" : "base10_clusters",
+      groups: groups,
+      tenClusters: b10.tenClusters,
+      singletons: b10.singletons,
+    };
+  }
 
   function resolveEngineMod(overrideMod) {
     if (overrideMod && typeof overrideMod.createGameState === "function") {
@@ -162,10 +297,171 @@
   }
 
   function bridgeWidthAtY(y) {
-    const topY = 92;
-    const botY = CANVAS_HEIGHT - 24;
-    const t = Math.max(0, Math.min(1, (y - topY) / (botY - topY)));
-    return 184 + (368 - 184) * t;
+    const t = Math.max(0, Math.min(1, (y - BRIDGE_TOP_Y) / (BRIDGE_BOT_Y - BRIDGE_TOP_Y)));
+    return BRIDGE_TOP_W + (BRIDGE_BOT_W - BRIDGE_TOP_W) * t;
+  }
+
+  function traceRoundedRect(ctx, x, y, width, height, radius) {
+    const r = Math.max(0, Math.min(radius, width / 2, height / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + width - r, y);
+    if (typeof ctx.quadraticCurveTo === "function") {
+      ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+      ctx.lineTo(x + width, y + height - r);
+      ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+      ctx.lineTo(x + r, y + height);
+      ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+    } else {
+      ctx.lineTo(x + width, y);
+      ctx.lineTo(x + width, y + height);
+      ctx.lineTo(x, y + height);
+    }
+    ctx.closePath();
+  }
+
+  function drawVeggieSprite(ctx, spriteBank, kind, cx, cy, size) {
+    const img = spriteBank && typeof spriteBank.getImage === "function" ? spriteBank.getImage(kind) : null;
+    if (img && typeof ctx.drawImage === "function") {
+      ctx.drawImage(img, cx - size / 2, cy - size / 2, size, size);
+      return;
+    }
+    const r = Math.max(3, size * 0.42);
+    ctx.fillStyle = kind === "carrot" ? "#fb923c" : kind === "tomato" ? "#ef4444" : "#22c55e";
+    ctx.strokeStyle = "#14532d";
+    ctx.lineWidth = Math.max(1, size * 0.1);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  function drawCircledTenCluster(ctx, spriteBank, cx, cy, radius, veggieSize, baseIndex, showPip) {
+    // Glowing unmistakable circle around tight 10-veggie formation
+    ctx.save();
+    ctx.fillStyle = showPip ? "rgba(254, 240, 138, 0.24)" : "rgba(255, 255, 255, 0.16)";
+    ctx.strokeStyle = showPip ? "#fde047" : "#fef08a";
+    ctx.lineWidth = showPip ? 2.5 : 1.6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 1 center + 9 tightly packed ring = exact 10 veggies
+    drawVeggieSprite(ctx, spriteBank, VEGGIE_TYPES[baseIndex % 3], cx, cy, veggieSize);
+    const ringR = radius * 0.6;
+    for (let k = 0; k < 9; k += 1) {
+      const ang = (k / 9) * Math.PI * 2 - Math.PI / 2;
+      const vx = cx + Math.cos(ang) * ringR;
+      const vy = cy + Math.sin(ang) * ringR;
+      drawVeggieSprite(ctx, spriteBank, VEGGIE_TYPES[(baseIndex + k + 1) % 3], vx, vy, veggieSize);
+    }
+
+    // "10" rim pip badge on player squad clusters
+    if (showPip) {
+      const pipX = cx + radius * 0.72;
+      const pipY = cy - radius * 0.72;
+      ctx.fillStyle = "#14532d";
+      ctx.strokeStyle = "#fde047";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(pipX, pipY, 8.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#fef08a";
+      ctx.font = "bold 9px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("10", pipX, pipY);
+    }
+    ctx.restore();
+  }
+
+  function drawGhostlyGroup(ctx, spriteBank, group, cx, cy, maxW, maxH, baseIndex) {
+    const size = Math.max(0, group.size || 0);
+    if (size === 0) return;
+
+    if (group.circled && size === 10) {
+      const r = Math.max(9, Math.min(maxW * 0.45, maxH * 0.45, 17));
+      const vSize = Math.max(6, Math.min(10, r * 0.54));
+      drawCircledTenCluster(ctx, spriteBank, cx, cy, r, vSize, baseIndex, false);
+      return;
+    }
+
+    const cols = size <= 2 ? size : size <= 4 ? 2 : size <= 6 ? 3 : Math.min(4, Math.ceil(Math.sqrt(size)));
+    const rows = Math.ceil(size / cols);
+    const cellW = Math.min(13, maxW / Math.max(1, cols));
+    const cellH = Math.min(13, maxH / Math.max(1, rows));
+    const vSize = Math.max(6, Math.min(12, Math.min(cellW, cellH) * 0.92));
+
+    // Light dashed enclosure for factored equal groups (size > 1)
+    if (size > 1 && group.enclose) {
+      const boxW = Math.min(maxW, cols * cellW + 4);
+      const boxH = Math.min(maxH, rows * cellH + 4);
+      ctx.save();
+      ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+      ctx.strokeStyle = "rgba(254, 240, 138, 0.75)";
+      ctx.lineWidth = 1.2;
+      if (typeof ctx.setLineDash === "function") ctx.setLineDash([3, 2]);
+      traceRoundedRect(ctx, cx - boxW / 2, cy - boxH / 2, boxW, boxH, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (let i = 0; i < size; i += 1) {
+      const r = Math.floor(i / cols);
+      const c = i % cols;
+      const itemsInRow = r === rows - 1 ? size - r * cols : cols;
+      const vx = cx + (c - (itemsInRow - 1) / 2) * cellW;
+      const vy = cy + (r - (rows - 1) / 2) * cellH;
+      drawVeggieSprite(ctx, spriteBank, VEGGIE_TYPES[(baseIndex + i) % 3], vx, vy, vSize);
+    }
+  }
+
+  function drawGhostlyLanePreview(ctx, spriteBank, squadCount, gate, laneLeft, laneW, topY, height, laneSeed) {
+    const grouping = computePedagogicalGrouping(squadCount, gate);
+    if (!grouping || grouping.visualTotal <= 0) return;
+
+    const padX = 3;
+    const padY = 3;
+    const innerLeft = laneLeft + padX;
+    const innerW = Math.max(8, laneW - padX * 2);
+    const innerTop = topY + padY;
+    const innerH = Math.max(8, height - padY * 2);
+    const centerX = innerLeft + innerW / 2;
+
+    ctx.save();
+    if (typeof ctx.rect === "function" && typeof ctx.clip === "function") {
+      ctx.beginPath();
+      ctx.rect(innerLeft, innerTop, innerW, innerH);
+      ctx.clip();
+    }
+    ctx.globalAlpha = 0.56;
+
+    const groups = grouping.groups || [];
+    const gCount = groups.length;
+    if (gCount > 0) {
+      const cols = gCount === 1 ? 1 : gCount <= 4 ? 2 : gCount <= 6 ? 2 : 3;
+      const rows = Math.ceil(gCount / cols);
+      const slotW = innerW / cols;
+      const slotH = innerH / rows;
+      const enclose = grouping.mode === "factored_groups" && gCount > 1;
+      for (let i = 0; i < gCount; i += 1) {
+        const r = Math.floor(i / cols);
+        const c = i % cols;
+        const itemsInRow = r === rows - 1 ? gCount - r * cols : cols;
+        const gx = centerX + (c - (itemsInRow - 1) / 2) * slotW;
+        const gy = innerTop + (r + 0.5) * slotH;
+        const grp = { size: groups[i].size, circled: groups[i].circled, enclose: enclose };
+        drawGhostlyGroup(ctx, spriteBank, grp, gx, gy, slotW - 3, slotH - 3, laneSeed + i * 3);
+      }
+    }
+
+    ctx.restore();
   }
 
   function drawBridgeCanvas(ctx, snapshot) {
@@ -173,6 +469,8 @@
     const w = CANVAS_WIDTH;
     const h = CANVAS_HEIGHT;
     const state = snapshot.state;
+    const spriteBank = snapshot.spriteBank || null;
+    const animTimeMs = typeof snapshot.animTimeMs === "number" ? snapshot.animTimeMs : 0;
     const laneCount =
       state && Array.isArray(state.activeRow) && state.activeRow.length > 0
         ? state.activeRow.length
@@ -182,132 +480,188 @@
 
     ctx.clearRect(0, 0, w, h);
 
-    // 1. Sky & Horizon Meadow
-    ctx.fillStyle = "#bae6fd";
-    ctx.fillRect(0, 0, w, 108);
-    ctx.fillStyle = "#86efac";
-    ctx.fillRect(0, 96, w, h - 96);
-
-    // 2. Pseudo-3D Bridge Trapezoid
-    const topY = 92;
-    const botY = h - 24;
+    // 1. Deep-Horizon Sunny Garden Arcade + Meadow Stream Bridge Backdrop
+    const topY = BRIDGE_TOP_Y;
+    const botY = BRIDGE_BOT_Y;
     const topW = bridgeWidthAtY(topY);
     const botW = bridgeWidthAtY(botY);
+    const bridgeImg = spriteBank && typeof spriteBank.getImage === "function" ? spriteBank.getImage("bridge") : null;
 
-    ctx.fillStyle = "#d97706";
-    ctx.beginPath();
-    ctx.moveTo((w - topW) / 2 - 8, topY);
-    ctx.lineTo((w + topW) / 2 + 8, topY);
-    ctx.lineTo((w + botW) / 2 + 12, botY);
-    ctx.lineTo((w - botW) / 2 - 12, botY);
-    ctx.closePath();
-    ctx.fill();
+    if (bridgeImg && typeof ctx.drawImage === "function") {
+      // Center-crop bridge.jpg (1280x720) so finish arch is centered & bridge fills 100% bottom width
+      const srcW = Math.min(bridgeImg.naturalWidth || 1280, Math.round((bridgeImg.naturalWidth || 1280) * 0.72));
+      const srcX = Math.round(((bridgeImg.naturalWidth || 1280) - srcW) / 2);
+      ctx.drawImage(bridgeImg, srcX, 0, srcW, bridgeImg.naturalHeight || 720, 0, 0, w, h);
+    } else {
+      ctx.fillStyle = "#7dd3fc";
+      ctx.fillRect(0, 0, w, 108);
+      ctx.fillStyle = "#86efac";
+      ctx.fillRect(0, 94, w, h - 94);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(0, 114, w, 82);
 
-    ctx.fillStyle = "#fde68a";
-    ctx.beginPath();
-    ctx.moveTo((w - topW) / 2, topY);
-    ctx.lineTo((w + topW) / 2, topY);
-    ctx.lineTo((w + botW) / 2, botY);
-    ctx.lineTo((w - botW) / 2, botY);
-    ctx.closePath();
-    ctx.fill();
-
-    // Horizontal bridge planks (subtle perspective spacing)
-    ctx.strokeStyle = "rgba(180, 83, 9, 0.25)";
-    ctx.lineWidth = 1.5;
-    for (let p = 1; p <= 8; p += 1) {
-      const py = topY + Math.pow(p / 9, 1.35) * (botY - topY);
-      const pw = bridgeWidthAtY(py);
+      // Wooden bridge trapezoid (deep horizon -> 100% full bottom width)
+      ctx.fillStyle = "#92400e";
       ctx.beginPath();
-      ctx.moveTo((w - pw) / 2, py);
-      ctx.lineTo((w + pw) / 2, py);
-      ctx.stroke();
+      ctx.moveTo((w - topW) / 2 - 6, topY);
+      ctx.lineTo((w + topW) / 2 + 6, topY);
+      ctx.lineTo((w + botW) / 2 + 6, botY);
+      ctx.lineTo((w - botW) / 2 - 6, botY);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#eab366";
+      ctx.beginPath();
+      ctx.moveTo((w - topW) / 2, topY);
+      ctx.lineTo((w + topW) / 2, topY);
+      ctx.lineTo((w + botW) / 2, botY);
+      ctx.lineTo((w - botW) / 2, botY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Horizontal planks
+      ctx.strokeStyle = "rgba(120, 53, 15, 0.28)";
+      ctx.lineWidth = 1.5;
+      for (let p = 1; p <= 10; p += 1) {
+        const py = topY + Math.pow(p / 11, 1.35) * (botY - topY);
+        const pw = bridgeWidthAtY(py);
+        ctx.beginPath();
+        ctx.moveTo((w - pw) / 2, py);
+        ctx.lineTo((w + pw) / 2, py);
+        ctx.stroke();
+      }
     }
 
-    // Perspective lane dividers
-    ctx.strokeStyle = "rgba(146, 64, 14, 0.4)";
+    // Subtle left-to-right animated water shimmer on left & right stream banks
+    ctx.save();
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
     ctx.lineWidth = 2;
+    const flowPhase = (animTimeMs * 0.025) % 44;
+    for (let s = 0; s < 4; s += 1) {
+      const sy = 124 + s * 16;
+      const bw = bridgeWidthAtY(sy);
+      const leftBankMax = (w - bw) / 2 - 8;
+      const rightBankMin = (w + bw) / 2 + 8;
+      if (leftBankMax > 14) {
+        const lx = ((s * 17 + flowPhase) % Math.max(12, leftBankMax - 12));
+        ctx.beginPath();
+        ctx.moveTo(lx, sy);
+        ctx.lineTo(Math.min(leftBankMax, lx + 16), sy);
+        ctx.stroke();
+      }
+      if (w - rightBankMin > 14) {
+        const rx = rightBankMin + ((s * 19 + flowPhase) % Math.max(12, w - rightBankMin - 14));
+        ctx.beginPath();
+        ctx.moveTo(rx, sy);
+        ctx.lineTo(Math.min(w - 4, rx + 16), sy);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // Clearly marked dashed perspective lane divider lines (finish arch -> bottom edge)
+    ctx.save();
     for (let l = 1; l < laneCount; l += 1) {
       const tx = (w - topW) / 2 + (topW / laneCount) * l;
       const bx = (w - botW) / 2 + (botW / laneCount) * l;
+
+      ctx.strokeStyle = "rgba(69, 26, 3, 0.55)";
+      ctx.lineWidth = 4;
+      if (typeof ctx.setLineDash === "function") ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(tx, topY);
+      ctx.lineTo(bx, botY);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(254, 249, 195, 0.9)";
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(tx, topY);
       ctx.lineTo(bx, botY);
       ctx.stroke();
     }
+    if (typeof ctx.setLineDash === "function") ctx.setLineDash([]);
+    ctx.restore();
 
-    // 3. Silly Zombie Bosses at the Finish Line with Target Shield Numbers
+    // 2. Cheeky Garden Snails perched at the Finish-Line Arch with Gold Target Shields
     const targets = state && Array.isArray(state.targets) ? state.targets : [];
-    const bossY = 56;
-    const bossSpan = Math.min(280, Math.max(160, targets.length * 96));
+    const bossY = 52;
+    const bossSpan = Math.min(260, Math.max(140, targets.length * 88));
+    const snailImg = spriteBank && typeof spriteBank.getImage === "function" ? spriteBank.getImage("snail") : null;
     for (let i = 0; i < targets.length; i += 1) {
       const bx =
         targets.length === 1
           ? w / 2
           : (w - bossSpan) / 2 + (bossSpan / (targets.length - 1)) * i;
+      const bob = Math.sin(animTimeMs * 0.004 + i * 1.4) * 1.6;
+      const by = bossY + bob;
       const targetVal = targets[i];
       const isPopped = Boolean(snapshot.victoryBarrage && state.squadCount === targetVal);
 
-      // Boss body
-      ctx.fillStyle = isPopped ? "#a7f3d0" : "#84cc16";
-      ctx.beginPath();
-      ctx.arc(bx, bossY - 6, 20, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#365314";
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
+      if (snailImg && typeof ctx.drawImage === "function") {
+        const sw = 68;
+        const sh = 72;
+        ctx.save();
+        if (isPopped) ctx.globalAlpha = 0.55;
+        ctx.drawImage(snailImg, bx - sw / 2, by - sh / 2, sw, sh);
+        ctx.restore();
+      } else {
+        // Fallback procedural snail & gold shield
+        ctx.fillStyle = isPopped ? "#a7f3d0" : "#a855f7";
+        ctx.beginPath();
+        ctx.arc(bx, by - 4, 19, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#4c1d95";
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
 
-      // Googly eyes
-      ctx.fillStyle = "#ffffff";
-      ctx.beginPath();
-      ctx.arc(bx - 7, bossY - 10, 5, 0, Math.PI * 2);
-      ctx.arc(bx + 7, bossY - 10, 5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#1e293b";
-      ctx.beginPath();
-      ctx.arc(bx - 6, bossY - 10, 2.2, 0, Math.PI * 2);
-      ctx.arc(bx + 8, bossY - 10, 2.2, 0, Math.PI * 2);
-      ctx.fill();
+        ctx.fillStyle = isPopped ? "#fef08a" : "#f59e0b";
+        ctx.strokeStyle = "#78350f";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(bx, by + 15, 16, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
 
-      // Target shield badge
-      ctx.fillStyle = isPopped ? "#fef08a" : "#ef4444";
-      ctx.strokeStyle = isPopped ? "#ca8a04" : "#7f1d1d";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(bx, bossY + 18, 17, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = isPopped ? "#713f12" : "#ffffff";
-      ctx.font = "bold 14px system-ui, sans-serif";
+      // Bold high-contrast target numeral centered on the snail's gold shield
+      const shieldY = by + 15;
+      ctx.font = "900 16px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(isPopped ? "POP!" : String(targetVal), bx, bossY + 18);
+      if (typeof ctx.strokeText === "function") {
+        ctx.strokeStyle = isPopped ? "#fef08a" : "#451a03";
+        ctx.lineWidth = 3.5;
+        ctx.strokeText(isPopped ? "POP!" : String(targetVal), bx, shieldY);
+      }
+      ctx.fillStyle = isPopped ? "#14532d" : "#ffffff";
+      ctx.fillText(isPopped ? "POP!" : String(targetVal), bx, shieldY);
     }
 
-    // 4. Dimmed 1-Row Lookahead Preview Gates (further up the bridge)
+    // 3. Dimmed 1-Row Lookahead Preview Gates (near horizon)
     if (state && Array.isArray(state.previewRow) && state.previewRow.length > 0) {
-      const prevY = 162;
+      const prevY = 138;
       const prevW = bridgeWidthAtY(prevY);
       const prevCount = state.previewRow.length;
       const slotW = prevW / prevCount;
       ctx.save();
-      ctx.globalAlpha = snapshot.shimmerActive ? 0.92 : 0.56;
+      ctx.globalAlpha = snapshot.shimmerActive ? 0.94 : 0.6;
       for (let i = 0; i < prevCount; i += 1) {
         const g = state.previewRow[i];
         const pal = OP_PALETTE[g.op] || OP_PALETTE["+"];
         const cx = computeLaneCenterX(i, prevCount, prevW, w);
-        const boxW = Math.max(46, slotW - 10);
-        const boxH = 34;
+        const boxW = Math.max(38, slotW - 8);
+        const boxH = 26;
 
         ctx.fillStyle = snapshot.shimmerActive ? "#fde047" : pal.fill;
         ctx.strokeStyle = snapshot.shimmerActive ? "#ca8a04" : pal.stroke;
-        ctx.lineWidth = snapshot.shimmerActive ? 3 : 2;
-        ctx.fillRect(cx - boxW / 2, prevY - boxH / 2, boxW, boxH);
-        ctx.strokeRect(cx - boxW / 2, prevY - boxH / 2, boxW, boxH);
+        ctx.lineWidth = snapshot.shimmerActive ? 2.5 : 1.8;
+        traceRoundedRect(ctx, cx - boxW / 2, prevY - boxH / 2, boxW, boxH, 8);
+        ctx.fill();
+        ctx.stroke();
 
         ctx.fillStyle = snapshot.shimmerActive ? "#713f12" : pal.text;
-        ctx.font = "bold 13px system-ui, sans-serif";
+        ctx.font = "bold 12px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(g.label, cx, prevY);
@@ -315,9 +669,33 @@
       ctx.restore();
     }
 
-    // 5. Active Math Gates (color-coded by operator)
+    // 4. Pedagogical Ghostly Lane Result Previews (strictly bounded behind each active gate)
     if (state && Array.isArray(state.activeRow) && state.activeRow.length > 0) {
-      const gateY = 264;
+      const ghostTop = 160;
+      const ghostHeight = 82;
+      const ghostMidY = ghostTop + ghostHeight / 2;
+      const ghostBridgeW = bridgeWidthAtY(ghostMidY);
+      const count = state.activeRow.length;
+      const laneW = ghostBridgeW / count;
+      const bridgeLeft = (w - ghostBridgeW) / 2;
+      for (let i = 0; i < count; i += 1) {
+        drawGhostlyLanePreview(
+          ctx,
+          spriteBank,
+          state.squadCount,
+          state.activeRow[i],
+          bridgeLeft + laneW * i,
+          laneW,
+          ghostTop,
+          ghostHeight,
+          i * 7
+        );
+      }
+    }
+
+    // 5. Active Chunky Jelly-Glass Math Gates
+    if (state && Array.isArray(state.activeRow) && state.activeRow.length > 0) {
+      const gateY = 278;
       const gateW = bridgeWidthAtY(gateY);
       const count = state.activeRow.length;
       const slotW = gateW / count;
@@ -325,74 +703,155 @@
         const g = state.activeRow[i];
         const pal = OP_PALETTE[g.op] || OP_PALETTE["+"];
         const cx = computeLaneCenterX(i, count, gateW, w);
-        const boxW = Math.max(60, slotW - 12);
-        const boxH = 52;
+        const boxW = Math.max(46, slotW - 10);
+        const boxH = 48;
+        const left = cx - boxW / 2;
+        const top = gateY - boxH / 2;
 
+        // Chunky bevel base
+        ctx.fillStyle = pal.stroke;
+        traceRoundedRect(ctx, left, top + 3, boxW, boxH, 12);
+        ctx.fill();
+
+        // Translucent jelly-glass body
+        ctx.save();
+        ctx.globalAlpha = 0.9;
         ctx.fillStyle = pal.fill;
         ctx.strokeStyle = pal.stroke;
-        ctx.lineWidth = 3;
-        ctx.fillRect(cx - boxW / 2, gateY - boxH / 2, boxW, boxH);
-        ctx.strokeRect(cx - boxW / 2, gateY - boxH / 2, boxW, boxH);
+        ctx.lineWidth = 2.5;
+        traceRoundedRect(ctx, left, top, boxW, boxH - 2, 12);
+        ctx.fill();
+        ctx.stroke();
 
-        ctx.fillStyle = pal.text;
-        ctx.font = "bold 18px system-ui, sans-serif";
+        // Top specular glass highlight bar
+        ctx.fillStyle = "rgba(255, 255, 255, 0.34)";
+        traceRoundedRect(ctx, left + 5, top + 4, Math.max(8, boxW - 10), 10, 5);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.font = "900 17px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(g.label, cx, gateY);
+        if (typeof ctx.strokeText === "function") {
+          ctx.strokeStyle = pal.stroke;
+          ctx.lineWidth = 3;
+          ctx.strokeText(g.label, cx, gateY + 1);
+        }
+        ctx.fillStyle = pal.text;
+        ctx.fillText(g.label, cx, gateY + 1);
       }
     }
 
-    // 6. Autoshoot Veggie Projectiles
+    // 6. Juicy Shatter Glass Shards
+    const shards = snapshot.shards || [];
+    for (let i = 0; i < shards.length; i += 1) {
+      const sh = shards[i];
+      if (sh.alpha <= 0.02) continue;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, sh.alpha));
+      ctx.fillStyle = sh.color || "#fde047";
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+      ctx.lineWidth = 1;
+      const sz = sh.size || 6;
+      ctx.beginPath();
+      ctx.moveTo(sh.x, sh.y - sz);
+      ctx.lineTo(sh.x + sz * 0.75, sh.y);
+      ctx.lineTo(sh.x, sh.y + sz);
+      ctx.lineTo(sh.x - sz * 0.75, sh.y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 7. Autoshoot Veggie Projectiles
     const projectiles = snapshot.projectiles || [];
     for (let i = 0; i < projectiles.length; i += 1) {
       const p = projectiles[i];
-      ctx.fillStyle =
-        p.veggie === "carrot" ? "#f97316" : p.veggie === "tomato" ? "#ef4444" : "#15803d";
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.radius || 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
+      const pSize = (p.radius || 6) * 2.4;
+      drawVeggieSprite(ctx, spriteBank, p.veggie || "carrot", p.x, p.y, pSize);
     }
 
-    // 7. Clustered Veggie Squad + Bold Numeric Count Badge
-    const squadY = 420;
+    // 8. Exact 1-to-1 Player Veggie Squad + Tight Circled 10-Clusters + Bold Numeric Badge
+    const squadY = 424;
     const squadX = snapshot.squadX;
     const squadCount = state ? state.squadCount : 0;
-    const visibleMembers = Math.max(1, Math.min(9, squadCount));
+    const b10 = decomposeBase10(squadCount);
 
     ctx.save();
     ctx.globalAlpha = snapshot.isFading ? 0.25 : 1;
-    for (let m = 0; m < visibleMembers; m += 1) {
-      const angle = (m / visibleMembers) * Math.PI * 2;
-      const dist = m === 0 ? 0 : 18 + (m % 2) * 8;
-      const mx = squadX + Math.cos(angle) * dist;
-      const my = squadY + Math.sin(angle) * (dist * 0.55);
-      const kind = VEGGIE_TYPES[m % VEGGIE_TYPES.length];
-      ctx.fillStyle = kind === "carrot" ? "#fb923c" : kind === "tomato" ? "#f87171" : "#22c55e";
-      ctx.strokeStyle = "#14532d";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(mx, my, 9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+
+    const tenCount = b10.tenClusters;
+    const singleCount = b10.singletons;
+
+    if (tenCount > 0) {
+      const clusterCols = tenCount <= 3 ? tenCount : Math.min(5, Math.ceil(tenCount / 2));
+      const clusterRows = Math.ceil(tenCount / clusterCols);
+      const clusterR = tenCount <= 2 ? 25 : tenCount <= 4 ? 21 : 18;
+      const vSize = tenCount <= 2 ? 15 : tenCount <= 4 ? 12 : 10;
+      const stepX = clusterR * 2 + 10;
+      const stepY = clusterR * 2 + 8;
+      const totalW = clusterCols * stepX;
+      const anchorX = Math.max(totalW / 2 + 12, Math.min(w - totalW / 2 - 12, squadX));
+      const baseCy = singleCount > 0 && tenCount >= 3 ? squadY - 12 : squadY + 4;
+
+      for (let c = 0; c < tenCount; c += 1) {
+        const row = Math.floor(c / clusterCols);
+        const col = c % clusterCols;
+        const rowItems = row === clusterRows - 1 ? tenCount - row * clusterCols : clusterCols;
+        const cx = anchorX + (col - (rowItems - 1) / 2) * stepX;
+        const cy = baseCy + (row - (clusterRows - 1) / 2) * stepY + Math.sin(animTimeMs * 0.005 + c) * 1.4;
+        drawCircledTenCluster(ctx, spriteBank, cx, cy, clusterR, vSize, c * 10, true);
+      }
+
+      // Render lone singletons clearly outside the circled 10-clusters
+      if (singleCount > 0) {
+        const sSize = 18;
+        const sGap = 20;
+        const sRowY = Math.min(h - 16, baseCy + (clusterRows * stepY) / 2 + 14);
+        const sTotalW = singleCount * sGap;
+        const sAnchorX = Math.max(sTotalW / 2 + 14, Math.min(w - sTotalW / 2 - 14, squadX));
+        for (let s = 0; s < singleCount; s += 1) {
+          const sx = sAnchorX + (s - (singleCount - 1) / 2) * sGap;
+          const sy = sRowY + Math.sin(animTimeMs * 0.006 + s) * 1.6;
+          drawVeggieSprite(ctx, spriteBank, VEGGIE_TYPES[(tenCount * 10 + s) % 3], sx, sy, sSize);
+        }
+      }
+    } else if (singleCount > 0) {
+      // Exact 1-to-1 Classic Garden Trio formation (1..9 singletons)
+      const cols = singleCount <= 3 ? singleCount : singleCount <= 6 ? 3 : 5;
+      const rows = Math.ceil(singleCount / cols);
+      const sSize = singleCount <= 4 ? 26 : 22;
+      const stepX = sSize + 2;
+      const stepY = sSize - 2;
+      const totalW = cols * stepX;
+      const anchorX = Math.max(totalW / 2 + 14, Math.min(w - totalW / 2 - 14, squadX));
+      for (let s = 0; s < singleCount; s += 1) {
+        const row = Math.floor(s / cols);
+        const col = s % cols;
+        const rowItems = row === rows - 1 ? singleCount - row * cols : cols;
+        const sx = anchorX + (col - (rowItems - 1) / 2) * stepX;
+        const sy = squadY + 6 + (row - (rows - 1) / 2) * stepY + Math.sin(animTimeMs * 0.006 + s) * 1.8;
+        drawVeggieSprite(ctx, spriteBank, VEGGIE_TYPES[s % 3], sx, sy, sSize);
+      }
     }
 
     // Bold squad count badge
-    ctx.fillStyle = "#14532d";
-    ctx.strokeStyle = "#fef08a";
+    const badgeX = Math.max(26, Math.min(w - 26, squadX));
+    const badgeY = tenCount >= 4 ? 356 : 374;
+    ctx.fillStyle = "#0f172a";
+    ctx.strokeStyle = "#fde047";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(squadX, squadY - 26, 20, 0, Math.PI * 2);
+    ctx.arc(badgeX, badgeY, 20, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = "#ffffff";
-    ctx.font = "bold 16px system-ui, sans-serif";
+    ctx.font = "900 16px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(String(squadCount), squadX, squadY - 26);
+    ctx.fillText(String(squadCount), badgeX, badgeY);
     ctx.restore();
   }
 
@@ -424,7 +883,12 @@
     let squadX = CANVAS_WIDTH / 2;
     let targetSquadX = CANVAS_WIDTH / 2;
     let projectiles = [];
+    let shards = [];
     let lastTickMs = 0;
+    let animTimeMs = 0;
+    const spriteBank = createSpriteBank(function () {
+      if (state) renderBoard(lastTickMs);
+    });
     let waveElapsedMs = 0;
     let autoshootAccMs = 0;
     let fadeUntilMs = 0;
@@ -456,7 +920,9 @@
       squadX = computeLaneXForState(0);
       targetSquadX = squadX;
       projectiles = [];
+      shards = [];
       lastTickMs = ts;
+      animTimeMs = 0;
       waveElapsedMs = 0;
       autoshootAccMs = 0;
       fadeUntilMs = 0;
@@ -642,6 +1108,9 @@
         heardText: heardText,
         heardMode: heardMode,
         projectileCount: projectiles.length,
+        shardCount: shards.length,
+        spritesLoaded: spriteBank.getLoadedCount(),
+        spritesTotal: spriteBank.total,
         endDispatched: endDispatched,
       };
     }
@@ -707,6 +1176,9 @@
               state: state,
               squadX: squadX,
               projectiles: projectiles,
+              shards: shards,
+              spriteBank: spriteBank,
+              animTimeMs: animTimeMs,
               isFading: vis.isFading,
               shimmerActive: vis.shimmerActive,
               victoryBarrage: vis.victoryBarrage,
@@ -726,6 +1198,29 @@
         radius: radius || 6,
         veggie: VEGGIE_TYPES[projectileSeq % VEGGIE_TYPES.length],
       });
+    }
+
+    function spawnGateShatter(gateIndex, op, laneCount) {
+      const gateY = 278;
+      const cx = computeLaneCenterX(gateIndex, laneCount, bridgeWidthAtY(gateY), CANVAS_WIDTH);
+      const pal = OP_PALETTE[op] || OP_PALETTE["+"];
+      for (let i = 0; i < 12; i += 1) {
+        const ang = (i / 12) * Math.PI * 2 + (i % 2) * 0.2;
+        const speed = 55 + (i % 4) * 28;
+        shards.push({
+          x: cx + Math.cos(ang) * 8,
+          y: gateY + Math.sin(ang) * 6,
+          vx: Math.cos(ang) * speed,
+          vy: Math.sin(ang) * speed - 35,
+          size: 4 + (i % 3) * 2,
+          color: i % 3 === 0 ? pal.gloss : pal.fill,
+          ageMs: 0,
+          alpha: 1,
+        });
+      }
+      if (shards.length > 48) {
+        shards = shards.slice(shards.length - 48);
+      }
     }
 
     function spawnVictoryBarrage() {
@@ -770,13 +1265,15 @@
       const ts = typeof nowMs === "number" ? nowMs : Date.now();
       const dt = lastTickMs > 0 ? Math.max(0, Math.min(1000, ts - lastTickMs)) : 0;
       lastTickMs = ts;
+      animTimeMs += dt;
 
-      // Smooth lane dash interpolation
-      squadX += (targetSquadX - squadX) * 0.35;
+      // Calm & Smooth lane dash interpolation
+      squadX += (targetSquadX - squadX) * 0.28;
       if (Math.abs(targetSquadX - squadX) < 0.5) squadX = targetSquadX;
 
       // Advance projectiles
-      const dy = (PROJECTILE_SPEED_PER_SEC * dt) / 1000;
+      const dtSec = dt / 1000;
+      const dy = PROJECTILE_SPEED_PER_SEC * dtSec;
       const nextProjectiles = [];
       for (let i = 0; i < projectiles.length; i += 1) {
         const p = projectiles[i];
@@ -784,6 +1281,23 @@
         if (p.y > 54) nextProjectiles.push(p);
       }
       projectiles = nextProjectiles;
+
+      // Advance Juicy Shatter glass shards
+      if (shards.length > 0 && dt > 0) {
+        const nextShards = [];
+        for (let i = 0; i < shards.length; i += 1) {
+          const sh = shards[i];
+          sh.ageMs += dt;
+          if (sh.ageMs < SHARD_DURATION_MS) {
+            sh.x += sh.vx * dtSec;
+            sh.y += sh.vy * dtSec;
+            sh.vy += 210 * dtSec;
+            sh.alpha = Math.max(0, 1 - sh.ageMs / SHARD_DURATION_MS);
+            nextShards.push(sh);
+          }
+        }
+        shards = nextShards;
+      }
 
       let isFading = false;
       if (fadeUntilMs > 0) {
@@ -875,6 +1389,11 @@
         return null;
       }
 
+      const prevLaneCount =
+        Array.isArray(state.activeRow) && state.activeRow.length > 0 ? state.activeRow.length : 2;
+      const matchedGate = state.activeRow && state.activeRow[match.gateIndex];
+      const matchedOp = matchedGate ? matchedGate.op : "+";
+
       const ev = engineMod.selectGate(state, match.gateIndex);
       if (!ev || !ev.ok) {
         renderBoard(ts);
@@ -891,6 +1410,7 @@
       equationUntilMs = ts + equationPopupMs;
 
       spawnProjectile(squadX, 340, 7);
+      spawnGateShatter(match.gateIndex, matchedOp, prevLaneCount);
       playSfx("veggie_gate_pop");
 
       if (ev.rerolled) {
@@ -1000,7 +1520,14 @@
     SHIMMER_DURATION_MS: SHIMMER_DURATION_MS,
     EQUATION_POPUP_MS: EQUATION_POPUP_MS,
     VICTORY_BARRAGE_MS: VICTORY_BARRAGE_MS,
+    SHARD_DURATION_MS: SHARD_DURATION_MS,
+    MAX_VISUAL_VEGGIES: MAX_VISUAL_VEGGIES,
+    SPRITE_PATHS: SPRITE_PATHS,
     OP_PALETTE: OP_PALETTE,
+    createSpriteBank: createSpriteBank,
+    decomposeBase10: decomposeBase10,
+    computePedagogicalGrouping: computePedagogicalGrouping,
+    bridgeWidthAtY: bridgeWidthAtY,
     buildSessionGrammar: buildSessionGrammar,
     buildRoundSummary: buildRoundSummary,
     computeLaneCenterX: computeLaneCenterX,
