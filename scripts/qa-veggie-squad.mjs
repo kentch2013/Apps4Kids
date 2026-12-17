@@ -180,7 +180,18 @@ async function collectTelemetry(page, aggTelemetry) {
   }
 }
 
+async function openGamesFromHubIfVisible(page) {
+  const hubBtn = page.locator("#hubGamesCard");
+  if (await hubBtn.isVisible().catch(() => false)) {
+    await hubBtn.click();
+    await page
+      .locator('#gameList button[data-game-id="veggie-squad"]')
+      .waitFor({ state: "visible" });
+  }
+}
+
 async function startVeggieTier(page, tier) {
+  await openGamesFromHubIfVisible(page);
   await page.locator('#gameList button[data-game-id="veggie-squad"]').click();
   await page.locator("#setupStep2Header").waitFor({ state: "visible" });
   await page.locator(`#tierList button:has-text("Tier ${tier}")`).click();
@@ -373,19 +384,18 @@ async function main() {
         }
       });
 
-      // Pillar 1: Wizard Launch & Offline SW v55
+      // Pillar 1: Hub -> Wizard Launch & Offline SW v56
       await page.goto(`${args.baseUrl}/web-poc/index.html`, {
         waitUntil: "networkidle",
       });
-      await page
-        .locator('#gameList button[data-game-id="veggie-squad"]')
-        .waitFor({ state: "visible" });
+      await page.locator("#hubGamesCard").waitFor({ state: "visible" });
       const badge = await page.locator("#appVersionBadge").textContent();
       assert.ok(
-        badge && badge.includes("SW v55"),
-        `Expected SW v55 in badge, got: ${badge}`
+        badge && badge.includes("SW v56"),
+        `Expected SW v56 in badge, got: ${badge}`
       );
       await page.evaluate(() => navigator.serviceWorker.ready);
+      await openGamesFromHubIfVisible(page);
 
       await page
         .locator('#gameList button[data-game-id="veggie-squad"]')
@@ -406,7 +416,7 @@ async function main() {
       );
       await auditLayout(page, vp.width, `${vp.name}-step2`);
 
-      // Offline SW v55 reload & WAV fetch
+      // Offline SW v56 reload & WAV fetch
       isOfflineMode = true;
       await context.setOffline(true);
       const reloadRes = await page.reload({ waitUntil: "domcontentloaded" });
@@ -589,6 +599,7 @@ async function main() {
         await page.goto(`${args.baseUrl}/web-poc/index.html`, {
           waitUntil: "networkidle",
         });
+        await openGamesFromHubIfVisible(page);
         await page
           .locator('#gameList button[data-game-id="veggie-squad"]')
           .waitFor({ state: "visible" });
@@ -711,7 +722,7 @@ async function main() {
     console.log("\n## Veggie Squad E2E QA Summary\n");
     console.log("| Pillar | Status | Details |");
     console.log("| --- | --- | --- |");
-    console.log("| 1. Wizard & Offline SW v55 | PASS | 375x667 & 1280x800, offline reload 200, 5 WAVs fetched offline |");
+    console.log("| 1. Hub, Wizard & Offline SW v56 | PASS | 375x667 & 1280x800, offline reload 200, 5 WAVs fetched offline |");
     console.log("| 2. Live 4-Tier Gameplay | PASS | Tiers 1-4 won, voice-only canvas, distractor/partial, 3-lives timeout & replay |");
     console.log(`| 3. WebAudio SFX Telemetry | PASS | decodeSuccesses=${aggTelemetry.decodeSuccesses}, decodeErrors=${aggTelemetry.decodeErrors}, bufferSourceStarts=${aggTelemetry.bufferSourceStarts} |`);
     console.log(`| 4. Layout & Canvas | PASS | 0 overflow, 0 [hidden] leaks, 0 <44px targets, distinctColors=${canvasStatsReport?.distinctColors} |`);
