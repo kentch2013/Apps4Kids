@@ -23,14 +23,67 @@
 </head>
 <body>
   <main class="app-shell">
-    <!-- Screen 1: Parent Touch Setup Launcher -->
-    <section id="screenSetup" class="screen" data-setup-step="1" data-setup-flow="skill_to_game">
+    <!-- Screen 0: 2-Way Home Hub -->
+    <section id="screenHub" class="screen hub-screen" aria-label="Apps4Kids Home">
       <header class="setup-header">
         <div class="setup-brand">
           <h1>Apps4Kids</h1>
-          <span id="appVersionBadge" class="version-badge">v0.1.0 &middot; SW v55</span>
+          <span id="appVersionBadge" class="version-badge">v0.1.0 &middot; SW v56</span>
         </div>
         <span id="swStatus" class="status-pill">Loading...</span>
+      </header>
+
+      <div class="hub-intro">
+        <h2 class="hub-title">Choose an Activity</h2>
+        <p class="hub-subtitle">Pick voice-powered learning games or kid-friendly productivity tools.</p>
+      </div>
+
+      <div id="hubPortalGrid" class="hub-portal-grid">
+        <button id="hubGamesCard" type="button" class="hub-portal-card hub-portal-games" data-hub-target="setup">
+          <span class="hub-portal-badge" id="hubGamesCount">7 Games</span>
+          <span class="hub-portal-title">Learning Games</span>
+          <span class="hub-portal-desc">Voice-powered math, shapes, colors, rhythm, and memory games.</span>
+          <span class="hub-portal-cta">Open Games &rarr;</span>
+        </button>
+
+        <button id="hubMiniAppsCard" type="button" class="hub-portal-card hub-portal-miniapps" data-hub-target="miniapps">
+          <span class="hub-portal-badge" id="hubMiniAppsCount">Coming Soon</span>
+          <span class="hub-portal-title">Productivity Mini-Apps</span>
+          <span class="hub-portal-desc">Timers, visual schedules, checklists, and educational study helpers.</span>
+          <span class="hub-portal-cta">Open Mini-Apps &rarr;</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Screen 0B: Educational Productivity Mini-Apps Selection Panel -->
+    <section id="screenMiniApps" class="screen miniapps-screen" hidden aria-label="Educational Productivity Mini-Apps">
+      <header class="setup-header">
+        <div class="setup-brand">
+          <button id="miniAppsHomeBtn" type="button" class="ghost-btn setup-back-btn">&larr; Home</button>
+          <h1>Mini-Apps</h1>
+        </div>
+        <span class="status-pill" data-sw-status-mirror>Loading...</span>
+      </header>
+
+      <div id="miniAppsCard" class="card miniapps-panel-card">
+        <h2 class="miniapps-heading">Educational Productivity Tools</h2>
+        <div id="miniAppList" class="miniapp-list"></div>
+        <div id="miniAppsEmptyState" class="miniapps-empty-state">
+          <p class="miniapps-empty-title">Mini-Apps Coming Soon</p>
+          <p class="miniapps-empty-desc">Visual timers, study checklists, and kid-friendly productivity tools will appear here as they are added to <code>miniapps.manifest.json</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Screen 1: Parent Touch Setup Launcher -->
+    <section id="screenSetup" class="screen" hidden data-setup-step="1" data-setup-flow="skill_to_game">
+      <header class="setup-header">
+        <div class="setup-brand">
+          <button id="setupHomeBtn" type="button" class="ghost-btn setup-back-btn">&larr; Home</button>
+          <h1>Apps4Kids</h1>
+          <span class="version-badge" data-version-badge-mirror>v0.1.0 &middot; SW v56</span>
+        </div>
+        <span class="status-pill" data-sw-status-mirror>Loading...</span>
       </header>
 
       <div id="setupFlowToggle" class="flow-toggle" role="tablist" aria-label="Launcher flow">

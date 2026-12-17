@@ -10,11 +10,12 @@ const TOP_LEVEL_FILES = [
   "./index.html",
   "./manifest.webmanifest",
   "./games.manifest.json",
+  "./miniapps.manifest.json",
   "./launcher.js",
   "./precache-manifest.js",
 ];
 
-const SCAN_DIRS = ["core", "shared", "games", "spike-voice"];
+const SCAN_DIRS = ["core", "shared", "games", "miniapps", "spike-voice"];
 const EXCLUDED_DIRS = new Set(["vendor", "node_modules", ".git"]);
 const EXCLUDED_FILES = new Set(["sw.js", "config.local.js", "config.local.example.js"]);
 const ALLOWED_EXTS = new Set([".js", ".css", ".html", ".webmanifest"]);
