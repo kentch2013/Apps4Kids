@@ -318,7 +318,94 @@ async function main() {
     assert.strictEqual(ctx.state, "suspended");
   });
 
-  console.log("ALL 6 AUDIO ENGINE TESTS PASSED.");
+  // 7. getMasterVolume(), clamping, HTMLAudioElement SFX volume scaling, and unattenuated spoken prompts
+  await runTest("7. getMasterVolume(), setMasterVolume() clamping, HTMLAudioElement playSfx() scaling, and unattenuated playAudioRel()", async () => {
+    const AudioEngineMod = require(path.join(WEB_POC_DIR, "core", "audio", "audio-engine.js"));
+    let masterGainRef = null;
+    const createdAudios = [];
+
+    class MockAudioContext {
+      constructor() {
+        this.state = "running";
+        this.destination = { kind: "destination" };
+      }
+      createGain() {
+        masterGainRef = {
+          gain: { value: 1 },
+          connect() {},
+          disconnect() {},
+        };
+        return masterGainRef;
+      }
+      close() {}
+    }
+
+    class MockAudio {
+      constructor(url) {
+        this.url = url;
+        this.volume = 1.0;
+        this.playCalled = false;
+        this.listeners = {};
+        createdAudios.push(this);
+      }
+      addEventListener(type, fn) {
+        this.listeners[type] = fn;
+      }
+      play() {
+        this.playCalled = true;
+        if (this.listeners.ended) {
+          Promise.resolve().then(() => this.listeners.ended());
+        }
+        return Promise.resolve();
+      }
+      pause() {}
+    }
+
+    const engine = AudioEngineMod.createAudioEngine({
+      AudioContextCtor: MockAudioContext,
+      AudioCtor: MockAudio,
+    });
+
+    assert.strictEqual(engine.getMasterVolume(), 1.0, "Initial master volume must be 1.0");
+    await engine.ensureContext();
+
+    engine.setMasterVolume(0.4);
+    assert.strictEqual(engine.getMasterVolume(), 0.4);
+    assert.strictEqual(masterGainRef.gain.value, 0.4);
+
+    const manifest = {
+      sfx: { pop: { path: "assets/audio/sfx/pop.wav" } },
+    };
+
+    const playedAt40 = engine.playSfx("pop", manifest);
+    assert.strictEqual(playedAt40, true);
+    assert.strictEqual(createdAudios.length, 1);
+    assert.strictEqual(createdAudios[0].volume, 0.4, "HTMLAudioElement playSfx() fallback must apply masterVolume");
+    assert.strictEqual(createdAudios[0].playCalled, true);
+
+    // Spoken prompt must NOT be attenuated by masterVolume (SFX-only scope)
+    await engine.playAudioRel("assets/audio/prompts/round_start.wav");
+    assert.strictEqual(createdAudios.length, 2);
+    assert.strictEqual(createdAudios[1].volume, 1.0, "playAudioRel() spoken prompts must remain at full volume");
+
+    // Clamping out-of-range values
+    engine.setMasterVolume(-0.5);
+    assert.strictEqual(engine.getMasterVolume(), 0);
+    assert.strictEqual(masterGainRef.gain.value, 0);
+
+    // Muted playSfx() fallback skips playback cleanly while returning true
+    const playedMuted = engine.playSfx("pop", manifest);
+    assert.strictEqual(playedMuted, true);
+    assert.strictEqual(createdAudios.length, 3);
+    assert.strictEqual(createdAudios[2].volume, 0);
+    assert.strictEqual(createdAudios[2].playCalled, false, "Muted playSfx() fallback must skip audio.play()");
+
+    engine.setMasterVolume(2.5);
+    assert.strictEqual(engine.getMasterVolume(), 1.0);
+    assert.strictEqual(masterGainRef.gain.value, 1.0);
+  });
+
+  console.log("ALL 7 AUDIO ENGINE TESTS PASSED.");
 }
 
 main().catch((err) => {

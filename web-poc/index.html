@@ -220,6 +220,27 @@
       <header class="game-hud">
         <div id="starBar" class="star-bar" aria-label="Stars earned"></div>
         <div class="hud-right">
+          <div id="sfxVolumeControl" class="volume-control">
+            <button id="sfxVolumeBtn" type="button" class="volume-icon-btn" aria-label="Sound effects volume" aria-expanded="false" aria-controls="sfxVolumePopover">
+              <svg class="volume-icon-svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                <path class="vol-speaker" d="M3 9v6h4l5 4V5L7 9H3z"></path>
+                <path class="vol-wave-low" d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+                <path class="vol-wave-high" d="M18.2 5.8a8.5 8.5 0 0 1 0 12.4"></path>
+                <path class="vol-mute-x" d="M16 9l5 6M21 9l-5 6"></path>
+              </svg>
+              <span id="sfxVolumeBadge" class="volume-badge">100%</span>
+            </button>
+            <div id="sfxVolumePopover" class="volume-popover" role="dialog" aria-label="Sound effects volume controls" hidden>
+              <div class="volume-popover-header">
+                <span class="volume-popover-title">SFX Volume</span>
+                <button id="sfxMuteBtn" type="button" class="volume-mute-btn" aria-pressed="false">Mute</button>
+              </div>
+              <div class="volume-slider-row">
+                <input id="sfxVolumeSlider" type="range" class="volume-slider" min="0" max="100" step="5" value="100" aria-label="Sound effects volume level" />
+                <span id="sfxVolumeValue" class="volume-value">100%</span>
+              </div>
+            </div>
+          </div>
           <div id="micIndicator" class="mic-pill listening" aria-label="Listening"></div>
           <button id="parentExitBtn" type="button" class="exit-icon-btn" aria-label="Exit to parent setup">&times;</button>
         </div>
