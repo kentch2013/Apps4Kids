@@ -10,12 +10,13 @@
   "use strict";
 
   const INITIAL_LIVES = 3;
-  const BASELINE_WAVE_MS = 8000;
+  const BASELINE_WAVE_MS = 10000;
+  const TIER1_BASELINE_WAVE_MS = 12000;
   const SLOW_MO_STEP_MS = 2000;
   const RECOVERY_STEP_MS = 1000;
   const TIER4_STREAK_STEP_MS = 500;
-  const MIN_TIER4_WAVE_MS = 6500;
-  const MAX_WAVE_MS = 14000;
+  const MIN_TIER4_WAVE_MS = 8000;
+  const MAX_WAVE_MS = 16000;
   const MIN_SQUAD_COUNT = 2;
 
   const OP_SYMBOLS = Object.freeze({
@@ -40,7 +41,8 @@
       minTargets: 2,
       maxTargets: 2,
       preferredAddSubMax: 8,
-      minWaveMs: BASELINE_WAVE_MS,
+      initialWaveMs: TIER1_BASELINE_WAVE_MS,
+      minWaveMs: TIER1_BASELINE_WAVE_MS,
     }),
     2: Object.freeze({
       tier: 2,
@@ -56,6 +58,7 @@
       minTargets: 2,
       maxTargets: 2,
       preferredAddSubMax: 12,
+      initialWaveMs: BASELINE_WAVE_MS,
       minWaveMs: BASELINE_WAVE_MS,
     }),
     3: Object.freeze({
@@ -72,6 +75,7 @@
       minTargets: 2,
       maxTargets: 3,
       preferredAddSubMax: 15,
+      initialWaveMs: BASELINE_WAVE_MS,
       minWaveMs: BASELINE_WAVE_MS,
     }),
     4: Object.freeze({
@@ -88,6 +92,7 @@
       minTargets: 2,
       maxTargets: 3,
       preferredAddSubMax: 20,
+      initialWaveMs: BASELINE_WAVE_MS,
       minWaveMs: MIN_TIER4_WAVE_MS,
     }),
   });
@@ -544,7 +549,7 @@
       status: "playing",
       lives: INITIAL_LIVES,
       maxLives: INITIAL_LIVES,
-      waveDurationMs: BASELINE_WAVE_MS,
+      waveDurationMs: tierConfig.initialWaveMs || BASELINE_WAVE_MS,
       optimalStreak: 0,
       waveIndex: 0,
       totalSteps: round.totalSteps,
@@ -560,16 +565,20 @@
   }
 
   function adjustWaveDuration(state, isOptimal) {
+    const baselineMs =
+      (state.tierConfig && state.tierConfig.initialWaveMs) || BASELINE_WAVE_MS;
+    const minWaveMs =
+      (state.tierConfig && state.tierConfig.minWaveMs) || baselineMs;
     if (isOptimal) {
       state.optimalStreak += 1;
-      if (state.waveDurationMs > BASELINE_WAVE_MS) {
+      if (state.waveDurationMs > baselineMs) {
         state.waveDurationMs = Math.max(
-          BASELINE_WAVE_MS,
+          baselineMs,
           state.waveDurationMs - RECOVERY_STEP_MS
         );
       } else if (state.tier === 4 && state.optimalStreak >= 2) {
         state.waveDurationMs = Math.max(
-          MIN_TIER4_WAVE_MS,
+          minWaveMs,
           state.waveDurationMs - TIER4_STREAK_STEP_MS
         );
       }
@@ -750,6 +759,7 @@
   return {
     INITIAL_LIVES: INITIAL_LIVES,
     BASELINE_WAVE_MS: BASELINE_WAVE_MS,
+    TIER1_BASELINE_WAVE_MS: TIER1_BASELINE_WAVE_MS,
     SLOW_MO_STEP_MS: SLOW_MO_STEP_MS,
     RECOVERY_STEP_MS: RECOVERY_STEP_MS,
     TIER4_STREAK_STEP_MS: TIER4_STREAK_STEP_MS,
