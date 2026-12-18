@@ -59,6 +59,18 @@
   transform: scale(0.84);
 }
 
+@keyframes veggie-life-shake {
+  0%, 100% { transform: translateX(0) scale(1); }
+  20% { transform: translateX(-4px) scale(1.06); }
+  40% { transform: translateX(4px) scale(1.06); }
+  60% { transform: translateX(-3px) scale(1.03); }
+  80% { transform: translateX(3px) scale(1.03); }
+}
+
+.veggie-lives.is-life-lost {
+  animation: veggie-life-shake 420ms ease-in-out 2;
+}
+
 .veggie-timer-wrap {
   flex: 1 1 110px;
   min-width: 96px;
@@ -210,6 +222,9 @@
   .veggie-life-icon,
   .veggie-timer-bar::-webkit-progress-value {
     transition: none;
+  }
+  .veggie-lives.is-life-lost {
+    animation: none;
   }
 }
 

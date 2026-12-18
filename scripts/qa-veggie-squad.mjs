@@ -199,6 +199,23 @@ async function startVeggieTier(page, tier) {
   await page.locator("#veggieBoard:not([hidden])").waitFor({ state: "visible" });
 }
 
+async function speakAndBreakGate(page, phrase, opts = {}) {
+  await page.evaluate(
+    ({ p, o }) => window.__APPS4KIDS_QA__.injectVoice(p, o),
+    { p: phrase, o: opts }
+  );
+  let gs = null;
+  for (let i = 0; i < 30; i++) {
+    await page.evaluate(() => window.__APPS4KIDS_QA__.advanceTime(100));
+    gs = await page.evaluate(() => window.__APPS4KIDS_QA__.getGameState());
+    if (gs.state.status !== "playing" || gs.visual.inRoundBreakDelay) break;
+  }
+  if (gs && gs.state.status === "playing" && gs.visual.inRoundBreakDelay) {
+    await page.evaluate(() => window.__APPS4KIDS_QA__.advanceTime(1600));
+  }
+  return page.evaluate(() => window.__APPS4KIDS_QA__.getGameState());
+}
+
 async function main() {
   const args = parseArgs(process.argv);
   const require = createRequire(path.join(args.playwrightDir, "package.json"));
@@ -551,6 +568,17 @@ async function main() {
             beforeClick.state.squadCount
           );
 
+          // Verbalized-only shooting invariant: zero projectiles before speech
+          await page.evaluate(() => window.__APPS4KIDS_QA__.advanceTime(300));
+          const preSpeech = await page.evaluate(() =>
+            window.__APPS4KIDS_QA__.getGameState()
+          );
+          assert.equal(
+            preSpeech.visual.projectileCount,
+            0,
+            "Zero projectiles allowed before verbalization"
+          );
+
           const optGate = beforeClick.state.activeRow.find((g) => g.isOptimal);
           const spoken = phraseForGate(optGate);
           await page.evaluate(
@@ -572,6 +600,8 @@ async function main() {
               hashAfter: stats1.hash,
             };
           }
+          // Finish current volley + 1.5s post-break delay cleanly
+          await speakAndBreakGate(page, spoken, { partial: true });
         }
 
         if (tier === 3) {
@@ -584,10 +614,7 @@ async function main() {
             "Tier 3 must have non-empty previewRow"
           );
           const opt = st.state.activeRow.find((g) => g.isOptimal);
-          await page.evaluate(
-            (p) => window.__APPS4KIDS_QA__.injectVoice(p),
-            phraseForGate(opt)
-          );
+          await speakAndBreakGate(page, phraseForGate(opt));
           await saveShot(
             page,
             args.screenshotsDir,
@@ -604,10 +631,7 @@ async function main() {
           );
           if (st.state.status !== "playing") break;
           const opt = st.state.activeRow.find((g) => g.isOptimal);
-          await page.evaluate(
-            (p) => window.__APPS4KIDS_QA__.injectVoice(p),
-            phraseForGate(opt)
-          );
+          await speakAndBreakGate(page, phraseForGate(opt));
         }
         await page.evaluate(() => window.__APPS4KIDS_QA__.advanceTime(1200));
         await page.locator("#screenWin:not([hidden])").waitFor({ state: "visible" });
@@ -647,10 +671,7 @@ async function main() {
         );
         const sub = st.state.activeRow.find((g) => !g.isOptimal);
         if (sub) {
-          await page.evaluate(
-            (p) => window.__APPS4KIDS_QA__.injectVoice(p),
-            phraseForGate(sub)
-          );
+          await speakAndBreakGate(page, phraseForGate(sub));
         }
         const count = await page.evaluate(
           () => window.__VEGGIE_QA_TELEMETRY__.sfxCounts.veggie_preview_shimmer
@@ -689,7 +710,7 @@ async function main() {
       );
       await auditLayout(page, vp.width, `${vp.name}-timeout-life-lost`);
 
-      await page.evaluate(() => window.__APPS4KIDS_QA__.advanceTime(700));
+      await page.evaluate(() => window.__APPS4KIDS_QA__.advanceTime(1400));
       stLife = await page.evaluate(() =>
         window.__APPS4KIDS_QA__.getGameState()
       );
@@ -697,7 +718,7 @@ async function main() {
         (ms) => window.__APPS4KIDS_QA__.advanceTime(ms),
         stLife.state.waveDurationMs + 100
       );
-      await page.evaluate(() => window.__APPS4KIDS_QA__.advanceTime(700));
+      await page.evaluate(() => window.__APPS4KIDS_QA__.advanceTime(1400));
       stLife = await page.evaluate(() =>
         window.__APPS4KIDS_QA__.getGameState()
       );
@@ -711,7 +732,7 @@ async function main() {
         (ms) => window.__APPS4KIDS_QA__.advanceTime(ms),
         stLife.state.waveDurationMs + 100
       );
-      await page.evaluate(() => window.__APPS4KIDS_QA__.advanceTime(800));
+      await page.evaluate(() => window.__APPS4KIDS_QA__.advanceTime(1400));
       await page.locator("#screenWin:not([hidden])").waitFor({ state: "visible" });
       const lostSummary = await page.locator("#winSummary").textContent();
       assert.ok(lostSummary.includes("Nice Try, Veggie Squad!"));
