@@ -873,7 +873,134 @@ async function main() {
     host.teardownSession();
   });
 
-  console.log("ALL 9 SHELL REGISTRY TESTS PASSED.");
+  // 10. Shared game HUD SFX volume control markup, popover toggle, slider, mute/unmute, and localStorage persistence
+  await runTest("10. Shared HUD SFX volume control updates audioEngine, toggles mute/popover, and persists in localStorage", async () => {
+    const html = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
+    const css = fs.readFileSync(path.join(WEB_POC_DIR, "core", "shell.css"), "utf8");
+
+    const hudRightMatch = html.match(/<div class="hud-right">([\s\S]*?)<\/div>\s*<\/header>/);
+    assert.ok(hudRightMatch, "web-poc/index.html must contain #screenGame .game-hud .hud-right");
+    const hudRightHtml = hudRightMatch[1];
+    assert.ok(hudRightHtml.includes('id="sfxVolumeBtn"'), ".hud-right must contain #sfxVolumeBtn");
+    assert.ok(hudRightHtml.includes('id="sfxVolumePopover"'), ".hud-right must contain #sfxVolumePopover");
+    assert.ok(hudRightHtml.includes('id="sfxVolumeSlider"'), ".hud-right must contain #sfxVolumeSlider");
+    assert.ok(hudRightHtml.includes('id="sfxMuteBtn"'), ".hud-right must contain #sfxMuteBtn");
+    assert.ok(
+      hudRightHtml.indexOf('id="sfxVolumeBtn"') < hudRightHtml.indexOf('id="micIndicator"'),
+      "#sfxVolumeBtn must appear before #micIndicator in .hud-right"
+    );
+    assert.strictEqual(/\bstyle\s*=/i.test(hudRightHtml), false, "HUD volume markup must have zero inline style= attributes");
+    assert.ok(css.includes(".volume-control"), "core/shell.css must define .volume-control");
+    assert.ok(css.includes(".volume-icon-btn"), "core/shell.css must define .volume-icon-btn");
+    assert.ok(css.includes(".volume-popover[hidden]"), "core/shell.css must hide .volume-popover[hidden]");
+
+    const AudioEngineMod = require(path.join(WEB_POC_DIR, "core", "audio", "audio-engine.js"));
+    const HostMod = require(path.join(WEB_POC_DIR, "core", "shell", "host.js"));
+
+    const storageData = {};
+    const mockStorage = {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(storageData, k) ? storageData[k] : null),
+      setItem: (k, v) => { storageData[k] = String(v); },
+    };
+
+    const makeVolEnv = () => {
+      const docListeners = {};
+      const ids = [
+        "screenHub", "screenMiniApps", "screenSetup", "screenCalib", "screenGame", "screenWin",
+        "sfxVolumeControl", "sfxVolumeBtn", "sfxVolumeBadge", "sfxVolumePopover",
+        "sfxMuteBtn", "sfxVolumeSlider", "sfxVolumeValue", "parentExitBtn",
+      ];
+      const doc = createMockDocument(ids);
+      doc._elements.get("sfxVolumePopover").hidden = true;
+      doc._elements.get("sfxVolumeSlider").value = "100";
+      doc._elements.get("sfxVolumeControl").contains = (node) =>
+        node === doc._elements.get("sfxVolumeControl") ||
+        node === doc._elements.get("sfxVolumeBtn") ||
+        node === doc._elements.get("sfxVolumePopover");
+      doc.addEventListener = (ev, fn) => {
+        if (!docListeners[ev]) docListeners[ev] = [];
+        docListeners[ev].push(fn);
+      };
+      doc.dispatch = (ev, payload) => {
+        (docListeners[ev] || []).forEach((fn) => fn(payload));
+      };
+      let createdEngine = null;
+      const wrappedAudioMod = {
+        createAudioEngine: (o) => {
+          createdEngine = AudioEngineMod.createAudioEngine(o);
+          return createdEngine;
+        },
+      };
+      const host = HostMod.createHost({
+        document: doc,
+        window: { addEventListener: () => {}, localStorage: mockStorage },
+        audioEngineMod: wrappedAudioMod,
+        fetchFn: async () => ({ json: async () => ({ domains: [], games: [], items: [] }) }),
+      });
+      return { doc, host, getEngine: () => createdEngine };
+    };
+
+    const env1 = makeVolEnv();
+    await env1.host.init();
+    const els1 = env1.doc._elements;
+
+    assert.strictEqual(env1.getEngine().getMasterVolume(), 1.0);
+    assert.strictEqual(els1.get("sfxVolumeBadge").textContent, "100%");
+    assert.strictEqual(els1.get("sfxVolumePopover").hidden, true);
+
+    // Open popover
+    els1.get("sfxVolumeBtn").dispatch("click");
+    assert.strictEqual(els1.get("sfxVolumePopover").hidden, false);
+    assert.strictEqual(els1.get("sfxVolumeBtn").getAttribute("aria-expanded"), "true");
+
+    // Slider input -> 40%
+    els1.get("sfxVolumeSlider").value = "40";
+    els1.get("sfxVolumeSlider").dispatch("input");
+    assert.strictEqual(env1.getEngine().getMasterVolume(), 0.4);
+    assert.strictEqual(els1.get("sfxVolumeValue").textContent, "40%");
+    assert.strictEqual(els1.get("sfxVolumeBadge").textContent, "40%");
+    assert.strictEqual(els1.get("sfxVolumeBtn").classList.contains("is-low"), true);
+    assert.strictEqual(storageData["apps4kids.sfxVolume"], "0.4");
+
+    // Mute -> 0, then Unmute -> restores 0.4 (lastNonZeroVolume)
+    els1.get("sfxMuteBtn").dispatch("click");
+    assert.strictEqual(env1.getEngine().getMasterVolume(), 0);
+    assert.strictEqual(els1.get("sfxVolumeBadge").textContent, "Off");
+    assert.strictEqual(els1.get("sfxVolumeBtn").classList.contains("is-muted"), true);
+    assert.strictEqual(els1.get("sfxMuteBtn").getAttribute("aria-pressed"), "true");
+
+    els1.get("sfxMuteBtn").dispatch("click");
+    assert.strictEqual(env1.getEngine().getMasterVolume(), 0.4);
+    assert.strictEqual(els1.get("sfxVolumeBadge").textContent, "40%");
+    assert.strictEqual(els1.get("sfxVolumeBtn").classList.contains("is-muted"), false);
+    assert.strictEqual(els1.get("sfxMuteBtn").getAttribute("aria-pressed"), "false");
+
+    // Escape closes popover
+    env1.doc.dispatch("keydown", { key: "Escape" });
+    assert.strictEqual(els1.get("sfxVolumePopover").hidden, true);
+    assert.strictEqual(els1.get("sfxVolumeBtn").getAttribute("aria-expanded"), "false");
+
+    // Outside click closes popover
+    els1.get("sfxVolumeBtn").dispatch("click");
+    assert.strictEqual(els1.get("sfxVolumePopover").hidden, false);
+    env1.doc.dispatch("click", { target: els1.get("screenGame") });
+    assert.strictEqual(els1.get("sfxVolumePopover").hidden, true);
+
+    // Teardown closes popover
+    els1.get("sfxVolumeBtn").dispatch("click");
+    assert.strictEqual(els1.get("sfxVolumePopover").hidden, false);
+    env1.host.teardownSession();
+    assert.strictEqual(els1.get("sfxVolumePopover").hidden, true);
+    assert.strictEqual(els1.get("sfxVolumeBtn").getAttribute("aria-expanded"), "false");
+
+    // Second host instance restores persisted 0.4 from localStorage
+    const env2 = makeVolEnv();
+    assert.strictEqual(env2.getEngine().getMasterVolume(), 0.4, "Saved SFX volume must persist across host reloads");
+    assert.strictEqual(env2.doc._elements.get("sfxVolumeSlider").value, "40");
+    assert.strictEqual(env2.doc._elements.get("sfxVolumeBadge").textContent, "40%");
+  });
+
+  console.log("ALL 10 SHELL REGISTRY TESTS PASSED.");
 }
 
 main().catch((err) => {

@@ -634,6 +634,132 @@ html, body {
   justify-content: center;
   cursor: pointer;
 }
+.volume-control {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.volume-icon-btn {
+  min-width: 44px;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+}
+.volume-icon-btn.is-muted {
+  border-color: #fca5a5;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.volume-icon-svg {
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.volume-icon-svg .vol-speaker {
+  fill: currentColor;
+  stroke: none;
+}
+.volume-icon-svg .vol-mute-x {
+  display: none;
+}
+.volume-icon-btn.is-low .vol-wave-high {
+  display: none;
+}
+.volume-icon-btn.is-muted .vol-wave-low,
+.volume-icon-btn.is-muted .vol-wave-high {
+  display: none;
+}
+.volume-icon-btn.is-muted .vol-mute-x {
+  display: block;
+}
+.volume-badge {
+  min-width: 2.2em;
+  text-align: center;
+}
+.volume-popover[hidden] {
+  display: none;
+}
+.volume-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: 220px;
+  max-width: calc(100vw - 32px);
+  padding: 12px;
+  border-radius: 14px;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.volume-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.volume-popover-title {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+.volume-mute-btn {
+  min-height: 44px;
+  min-width: 68px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  border: 2px solid #cbd5e1;
+  background: #f8fafc;
+  color: #0f172a;
+  font-size: 0.82rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.volume-mute-btn.is-muted {
+  border-color: #f87171;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+.volume-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.volume-slider {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  accent-color: #2563eb;
+  cursor: pointer;
+}
+.volume-value {
+  min-width: 36px;
+  text-align: right;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #334155;
+}
 .critter-figure {
   position: relative;
   display: inline-flex;
@@ -781,6 +907,8 @@ summary,
 .primary-btn,
 .ghost-btn,
 .exit-icon-btn,
+.volume-icon-btn,
+.volume-mute-btn,
 .sim-btn {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;

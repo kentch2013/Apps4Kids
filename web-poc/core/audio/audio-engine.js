@@ -93,6 +93,10 @@
       return masterGain;
     }
 
+    function getMasterVolume() {
+      return masterVolume;
+    }
+
     function setMasterVolume(level) {
       masterVolume = clampVolume(level);
       applyGain();
@@ -185,6 +189,10 @@
         return false;
       }
       const audio = new AudioCtor(basePath + assetsManifest.sfx[key].path);
+      audio.volume = masterVolume;
+      if (masterVolume === 0) {
+        return true;
+      }
       const p = audio.play();
       if (p && typeof p.catch === "function") {
         p.catch(function () {});
@@ -253,6 +261,7 @@
       suspendContext: suspendContext,
       getContext: getContext,
       getMasterGain: getMasterGain,
+      getMasterVolume: getMasterVolume,
       setMasterVolume: setMasterVolume,
       setMusicDucking: setMusicDucking,
       predecodeSfx: predecodeSfx,

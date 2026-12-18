@@ -11,6 +11,7 @@
   "use strict";
 
   const CRITTER_SPRITE_PREFIX = "../assets/visuals/critters/";
+  const SFX_VOLUME_STORAGE_KEY = "apps4kids.sfxVolume";
 
   function createHost(options) {
     const opts = options || {};
@@ -100,6 +101,13 @@
       calibDryRunBar: byId("calibDryRunBar"),
 
       starBar: byId("starBar"),
+      sfxVolumeControl: byId("sfxVolumeControl"),
+      sfxVolumeBtn: byId("sfxVolumeBtn"),
+      sfxVolumeBadge: byId("sfxVolumeBadge"),
+      sfxVolumePopover: byId("sfxVolumePopover"),
+      sfxMuteBtn: byId("sfxMuteBtn"),
+      sfxVolumeSlider: byId("sfxVolumeSlider"),
+      sfxVolumeValue: byId("sfxVolumeValue"),
       micIndicator: byId("micIndicator"),
       parentExitBtn: byId("parentExitBtn"),
       gameDryRunBar: byId("gameDryRunBar"),
@@ -141,6 +149,121 @@
     }
 
     const audioEngine = AudioEngineMod ? AudioEngineMod.createAudioEngine() : null;
+
+    let currentSfxVolume = 1.0;
+    let lastNonZeroVolume = 0.8;
+
+    function clampSfxVolume(level) {
+      const num = Number(level);
+      if (!Number.isFinite(num)) return 1.0;
+      return Math.max(0, Math.min(1, num));
+    }
+
+    function getStorage() {
+      try {
+        if (win && win.localStorage) return win.localStorage;
+        if (typeof localStorage !== "undefined") return localStorage;
+      } catch (_err) {}
+      return null;
+    }
+
+    function readSavedSfxVolume() {
+      try {
+        const storage = getStorage();
+        if (!storage || typeof storage.getItem !== "function") return 1.0;
+        const raw = storage.getItem(SFX_VOLUME_STORAGE_KEY);
+        if (raw === null || raw === undefined || String(raw).trim() === "") return 1.0;
+        const parsed = Number(raw);
+        if (!Number.isFinite(parsed)) return 1.0;
+        return Math.max(0, Math.min(1, parsed));
+      } catch (_err) {
+        return 1.0;
+      }
+    }
+
+    function saveSfxVolume(vol) {
+      try {
+        const storage = getStorage();
+        if (storage && typeof storage.setItem === "function") {
+          storage.setItem(SFX_VOLUME_STORAGE_KEY, String(vol));
+        }
+      } catch (_err) {}
+    }
+
+    function syncSfxVolumeUI() {
+      const pct = Math.round(currentSfxVolume * 100);
+      const isMuted = pct === 0;
+      const isLow = !isMuted && pct <= 50;
+      if (els.sfxVolumeSlider) {
+        els.sfxVolumeSlider.value = String(pct);
+      }
+      if (els.sfxVolumeValue) {
+        els.sfxVolumeValue.textContent = pct + "%";
+      }
+      if (els.sfxVolumeBadge) {
+        els.sfxVolumeBadge.textContent = isMuted ? "Off" : pct + "%";
+      }
+      if (els.sfxVolumeBtn && els.sfxVolumeBtn.classList) {
+        els.sfxVolumeBtn.classList.toggle("is-muted", isMuted);
+        els.sfxVolumeBtn.classList.toggle("is-low", isLow);
+      }
+      if (els.sfxMuteBtn) {
+        els.sfxMuteBtn.textContent = isMuted ? "Unmute" : "Mute";
+        if (typeof els.sfxMuteBtn.setAttribute === "function") {
+          els.sfxMuteBtn.setAttribute("aria-pressed", isMuted ? "true" : "false");
+        }
+        if (els.sfxMuteBtn.classList) {
+          els.sfxMuteBtn.classList.toggle("is-muted", isMuted);
+        }
+      }
+    }
+
+    function applySfxVolume(level, persist) {
+      currentSfxVolume = clampSfxVolume(level);
+      if (currentSfxVolume > 0) {
+        lastNonZeroVolume = currentSfxVolume;
+      }
+      if (audioEngine && typeof audioEngine.setMasterVolume === "function") {
+        audioEngine.setMasterVolume(currentSfxVolume);
+      }
+      if (persist) {
+        saveSfxVolume(currentSfxVolume);
+      }
+      syncSfxVolumeUI();
+    }
+
+    function closeSfxVolumePopover() {
+      if (els.sfxVolumePopover) {
+        els.sfxVolumePopover.hidden = true;
+      }
+      if (els.sfxVolumeBtn && typeof els.sfxVolumeBtn.setAttribute === "function") {
+        els.sfxVolumeBtn.setAttribute("aria-expanded", "false");
+      }
+    }
+
+    function toggleSfxVolumePopover() {
+      if (!els.sfxVolumePopover) return;
+      const willOpen = Boolean(els.sfxVolumePopover.hidden);
+      els.sfxVolumePopover.hidden = !willOpen;
+      if (els.sfxVolumeBtn && typeof els.sfxVolumeBtn.setAttribute === "function") {
+        els.sfxVolumeBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      }
+    }
+
+    function toggleSfxMute() {
+      if (currentSfxVolume === 0) {
+        applySfxVolume(lastNonZeroVolume > 0 ? lastNonZeroVolume : 0.8, true);
+      } else {
+        applySfxVolume(0, true);
+      }
+    }
+
+    (function initSfxVolume() {
+      const saved = readSavedSfxVolume();
+      lastNonZeroVolume = saved > 0 ? saved : 0.8;
+      applySfxVolume(saved, false);
+      closeSfxVolumePopover();
+    })();
     const voiceController = VoiceControllerMod
       ? VoiceControllerMod.createVoiceController({
           calMod: Cal,
@@ -168,6 +291,9 @@
     function showScreen(name) {
       const target = screens[name] ? name : "setup";
       activeScreenName = target;
+      if (target !== "game") {
+        closeSfxVolumePopover();
+      }
       Object.keys(screens).forEach(function (key) {
         if (screens[key]) {
           screens[key].hidden = key !== target;
@@ -806,6 +932,7 @@
     }
 
     function finishRoundWin(customFilled, customTotal, customWinSfx, customSummary) {
+      closeSfxVolumePopover();
       releaseWakeLock();
       if (tickTimer) {
         clearInterval(tickTimer);
@@ -828,6 +955,7 @@
     }
 
     function teardownSession() {
+      closeSfxVolumePopover();
       sessionToken += 1;
       pausedByVisibility = false;
       virtualClockOffsetMs = 0;
@@ -1169,6 +1297,27 @@
           showScreen("setup");
         });
       }
+      if (els.sfxVolumeBtn) {
+        els.sfxVolumeBtn.addEventListener("click", function (ev) {
+          if (ev && typeof ev.stopPropagation === "function") {
+            ev.stopPropagation();
+          }
+          toggleSfxVolumePopover();
+        });
+      }
+      if (els.sfxMuteBtn) {
+        els.sfxMuteBtn.addEventListener("click", function () {
+          toggleSfxMute();
+        });
+      }
+      if (els.sfxVolumeSlider) {
+        const handleSliderInput = function () {
+          const val = Number(els.sfxVolumeSlider.value);
+          applySfxVolume(val / 100, true);
+        };
+        els.sfxVolumeSlider.addEventListener("input", handleSliderInput);
+        els.sfxVolumeSlider.addEventListener("change", handleSliderInput);
+      }
       if (els.parentExitBtn) {
         els.parentExitBtn.addEventListener("click", function () {
           teardownSession();
@@ -1212,6 +1361,24 @@
       }
       if (doc && typeof doc.addEventListener === "function") {
         doc.addEventListener("visibilitychange", handleVisibilityChange);
+        doc.addEventListener("click", function (ev) {
+          if (!els.sfxVolumePopover || els.sfxVolumePopover.hidden) return;
+          const target = ev && ev.target;
+          if (
+            els.sfxVolumeControl &&
+            typeof els.sfxVolumeControl.contains === "function" &&
+            target &&
+            els.sfxVolumeControl.contains(target)
+          ) {
+            return;
+          }
+          closeSfxVolumePopover();
+        });
+        doc.addEventListener("keydown", function (ev) {
+          if (ev && ev.key === "Escape" && els.sfxVolumePopover && !els.sfxVolumePopover.hidden) {
+            closeSfxVolumePopover();
+          }
+        });
       }
       if (win && typeof win.addEventListener === "function") {
         win.addEventListener("pagehide", handlePageHide);
