@@ -99,7 +99,7 @@ test("2. Deterministic seeded round creation produces identical states", () => {
   assert.deepStrictEqual(s1.activeRow, s2.activeRow);
   assert.deepStrictEqual(s1.previewRow, s2.previewRow);
   assert.strictEqual(s1.lives, 3);
-  assert.strictEqual(s1.waveDurationMs, 8000);
+  assert.strictEqual(s1.waveDurationMs, 10000);
   assert.strictEqual(s1.status, "playing");
 });
 
@@ -153,7 +153,7 @@ test("4. Forced detour breaking previewRow factorability triggers dynamic re-pat
   assert.strictEqual(ev.ok, true);
   assert.strictEqual(ev.nextSquad, 13);
   assert.strictEqual(ev.rerolled, true, "Unfactorable previewRow after detour must trigger rerolled: true");
-  assert.strictEqual(ev.waveDurationMs, 10000, "Detour must extend wave timer by +2000ms");
+  assert.strictEqual(ev.waveDurationMs, 12000, "Detour must extend wave timer by +2000ms");
   assertRowInvariants(state.activeRow, state.squadCount, state.tierConfig, "post-detour reroll");
 
   // Complete the rest of the round optimally and confirm target is still reachable
@@ -177,7 +177,7 @@ test("5. 3-lives timeout state machine decrements 3 -> 2 -> 1 -> 0, applies rand
   assert.strictEqual(t1.reason, "no_command");
   assert.strictEqual(t1.livesRemaining, 2);
   assert.strictEqual(state.lives, 2);
-  assert.strictEqual(state.waveDurationMs, 10000);
+  assert.strictEqual(state.waveDurationMs, 12000);
   assert.strictEqual(state.status, "playing");
   assert.strictEqual(state.waveIndex, 1);
 
@@ -186,7 +186,7 @@ test("5. 3-lives timeout state machine decrements 3 -> 2 -> 1 -> 0, applies rand
   assert.strictEqual(t2.type, "timeoutLifeLost");
   assert.strictEqual(t2.livesRemaining, 1);
   assert.strictEqual(state.lives, 1);
-  assert.strictEqual(state.waveDurationMs, 12000);
+  assert.strictEqual(state.waveDurationMs, 14000);
   assert.strictEqual(state.status, "playing");
   assert.strictEqual(state.waveIndex, 2);
 
@@ -195,7 +195,7 @@ test("5. 3-lives timeout state machine decrements 3 -> 2 -> 1 -> 0, applies rand
   assert.strictEqual(t3.type, "timeoutLifeLost");
   assert.strictEqual(t3.livesRemaining, 0);
   assert.strictEqual(state.lives, 0);
-  assert.strictEqual(state.waveDurationMs, 14000);
+  assert.strictEqual(state.waveDurationMs, 16000);
   assert.strictEqual(state.status, "lost");
   assert.deepStrictEqual(state.activeRow, []);
   assert.strictEqual(state.previewRow, null);
@@ -206,27 +206,27 @@ test("5. 3-lives timeout state machine decrements 3 -> 2 -> 1 -> 0, applies rand
   assert.strictEqual(afterLoss.reason, "not_playing");
 });
 
-test("6. Adaptive timer expands to 14000ms cap, recovers toward 8000ms, and reaches 6500ms floor on Tier 4 streaks", () => {
-  // 6a. Cap at 14000ms after repeated timeouts/detours
+test("6. Adaptive timer expands to 16000ms cap, recovers toward 10000ms (12000ms Tier 1), and reaches 8000ms floor on Tier 4 streaks", () => {
+  // 6a. Cap at 16000ms after repeated timeouts/detours
   const sCap = Engine.createGameState({ tier: 3, seed: 55 });
   sCap.lives = 10;
   sCap.totalSteps = 10;
   for (let i = 0; i < 5; i++) {
     Engine.handleWaveTimeout(sCap);
   }
-  assert.strictEqual(sCap.waveDurationMs, 14000, "Adaptive timer must cap at 14000ms");
+  assert.strictEqual(sCap.waveDurationMs, 16000, "Adaptive timer must cap at 16000ms");
 
-  // 6b. Recovery toward 8000ms on consecutive optimal picks (Tiers 1-3 stop at 8000ms)
+  // 6b. Recovery toward 10000ms on consecutive optimal picks (Tiers 2-3 stop at 10000ms)
   const sRec = Engine.createGameState({ tier: 3, seed: 88 });
-  sRec.waveDurationMs = 12000;
+  sRec.waveDurationMs = 14000;
   sRec.totalSteps = 8;
   for (let i = 0; i < 6 && sRec.status === "playing"; i++) {
     const idx = sRec.activeRow.findIndex((g) => g.isOptimal);
     Engine.selectGate(sRec, idx);
   }
-  assert.strictEqual(sRec.waveDurationMs, 8000, "Tier 3 recovery must settle at 8000ms baseline");
+  assert.strictEqual(sRec.waveDurationMs, 10000, "Tier 3 recovery must settle at 10000ms baseline");
 
-  // 6c. Tier 4 consecutive optimal streak steps down to 6500ms floor
+  // 6c. Tier 4 consecutive optimal streak steps down to 8000ms floor
   const sT4 = Engine.createGameState({ tier: 4, seed: 99 });
   sT4.totalSteps = 7;
   const durations = [];
@@ -235,8 +235,8 @@ test("6. Adaptive timer expands to 14000ms cap, recovers toward 8000ms, and reac
     Engine.selectGate(sT4, idx);
     durations.push(sT4.waveDurationMs);
   }
-  assert.ok(durations.every((d) => d >= 6500 && d <= 14000), "All durations must stay in [6500, 14000]");
-  assert.strictEqual(durations[durations.length - 1], 6500, "Tier 4 streak must reach 6500ms floor");
+  assert.ok(durations.every((d) => d >= 8000 && d <= 16000), "All durations must stay in [8000, 16000]");
+  assert.strictEqual(durations[durations.length - 1], 8000, "Tier 4 streak must reach 8000ms floor");
 });
 
 test("7. 1,000-round fuzz suite across all 4 tiers (4,000 total rounds): factorability, unique operands, detours, timeouts, and 100% reachability", () => {
@@ -286,7 +286,7 @@ test("7. 1,000-round fuzz suite across all 4 tiers (4,000 total rounds): factora
         }
 
         assert.ok(
-          state.waveDurationMs >= 6500 && state.waveDurationMs <= 14000,
+          state.waveDurationMs >= 8000 && state.waveDurationMs <= 16000,
           ctx + ": waveDurationMs out of bounds (" + state.waveDurationMs + ")"
         );
         step++;
@@ -447,26 +447,37 @@ test("9. Voice command drives autoshoot, gate pop, equation popup, and preview s
   ];
 
   ctrl.startRound(1000);
-  // Advance 300ms to verify continuous veggie autoshoot
-  ctrl.handleTick(1300);
-  assert.ok(sfxLog.includes("veggie_launch"), "Autoshoot loop must trigger veggie_launch SFX");
-  assert.ok(ctrl.getVisualState(1300).projectileCount >= 1, "Autoshoot must spawn veggie projectiles");
+  // Advance 500ms BEFORE any voice command: zero projectiles must spawn
+  ctrl.handleTick(1250);
+  ctrl.handleTick(1500);
+  assert.strictEqual(ctrl.getVisualState(1500).answeredLaneIndex, -1, "No lane targeted before speech");
+  assert.strictEqual(ctrl.getVisualState(1500).projectileCount, 0, "Zero projectiles may spawn before verbalization");
+  assert.strictEqual(sfxLog.includes("veggie_launch"), false, "veggie_launch must not fire before verbalization");
 
-  // Spoken detour command ("plus won" homophone -> + 1) breaks / 3 preview factorability
-  const res = ctrl.onVoiceResult({ text: "plus won", timestampMs: 1350 });
+  // Spoken detour command ("plus won" homophone -> + 1) targets lane 1 and starts 5-shot volley
+  const res = ctrl.onVoiceResult({ text: "plus won", timestampMs: 1550 });
   assert.ok(res && res.matched, "Homophone spoken command must match active gate");
-  assert.strictEqual(res.event.rerolled, true, "Detour must trigger preview re-pathing");
+  assert.strictEqual(ctrl.getVisualState(1550).answeredLaneIndex, 1, "Spoken gate must set answeredLaneIndex");
 
-  const vis = ctrl.getVisualState(1400);
+  let clock = 1550;
+  for (let i = 0; i < 30 && ctrl.getState().squadCount === 12; i++) {
+    clock += 100;
+    ctrl.handleTick(clock);
+  }
+
+  const vis = ctrl.getVisualState(clock);
+  assert.ok(sfxLog.includes("veggie_launch"), "Verbalized autoshoot must trigger veggie_launch SFX");
   assert.strictEqual(vis.squadCount, 13);
   assert.strictEqual(vis.equationText, "12 + 1 = 13");
+  assert.strictEqual(vis.inRoundBreakDelay, true, "Gate break must enter 1.5s post-break delay");
+  assert.strictEqual(vis.answeredLaneIndex, -1, "Gate break must reset answeredLaneIndex to -1");
   assert.strictEqual(vis.shimmerActive, true, "Rerolled previewRow must activate shimmer animation");
   assert.strictEqual(vis.isSlowMo, true, "Detour must engage adaptive slow-mo");
   assert.ok(sfxLog.includes("veggie_gate_pop"), "Gate blast must play veggie_gate_pop SFX");
   assert.ok(sfxLog.includes("veggie_preview_shimmer"), "Preview reroll must play veggie_preview_shimmer SFX");
 });
 
-test("10. Timeout sequence fades squad, decrements lives 3 -> 2 -> 1 -> 0, advances randomly, and triggers Try Again", () => {
+test("10. Timeout sequence triggers life-loss animation, decrements lives 3 -> 2 -> 1 -> 0, and triggers Try Again", () => {
   const sfxLog = [];
   const endCalls = [];
   const { boardEl } = createMockDom();
@@ -476,7 +487,7 @@ test("10. Timeout sequence fades squad, decrements lives 3 -> 2 -> 1 -> 0, advan
     boardEl: boardEl,
     playSfx: (k) => sfxLog.push(k),
     onRoundWin: (filled, total, sfx, summary) => endCalls.push({ filled, total, sfx, summary }),
-    fadeDurationMs: 500,
+    lifeLossAnimMs: 500,
   });
 
   ctrl.createEngineForSession([], { tier: 4 }, { seed: 777 });
@@ -495,29 +506,30 @@ test("10. Timeout sequence fades squad, decrements lives 3 -> 2 -> 1 -> 0, advan
     }
   }
 
-  // Timeout 1 (8000ms): 3 -> 2
-  advanceMs(8000);
+  // Timeout 1 (10000ms): 3 -> 2
+  advanceMs(10000);
   assert.strictEqual(ctrl.getState().lives, 2, "First timeout must decrement lives to 2");
-  assert.strictEqual(ctrl.getVisualState(clock).isFading, true, "Squad must fade briefly on timeout");
+  assert.strictEqual(ctrl.getVisualState(clock).inLifeLossAnim, true, "Timeout must enter life-loss animation");
+  assert.strictEqual(ctrl.getVisualState(clock).isFading, true, "isFading alias must stay true during life-loss anim");
   assert.ok(sfxLog.includes("veggie_life_fade"), "Timeout must play veggie_life_fade SFX");
 
-  // Reform squad after 500ms fade
+  // Reform squad after 500ms life-loss anim
   advanceMs(500);
-  assert.strictEqual(ctrl.getVisualState(clock).isFading, false, "Squad must reform after fade completes");
+  assert.strictEqual(ctrl.getVisualState(clock).inLifeLossAnim, false, "Squad must reform after animation completes");
 
-  // Timeout 2 (10000ms slow-mo): 2 -> 1
-  advanceMs(10000);
+  // Timeout 2 (12000ms slow-mo): 2 -> 1
+  advanceMs(12000);
   assert.strictEqual(ctrl.getState().lives, 1, "Second timeout must decrement lives to 1");
   advanceMs(500);
 
-  // Timeout 3 (12000ms slow-mo): 1 -> 0 -> lost
-  advanceMs(12000);
+  // Timeout 3 (14000ms slow-mo): 1 -> 0 -> lost
+  advanceMs(14000);
   assert.strictEqual(ctrl.getState().lives, 0, "Third timeout must decrement lives to 0");
   assert.strictEqual(ctrl.getState().status, "lost", "0 lives must transition state to lost");
-  assert.strictEqual(endCalls.length, 0, "Try Again screen waits for brief life-fade completion");
+  assert.strictEqual(endCalls.length, 0, "Try Again screen waits for life-loss animation completion");
 
   advanceMs(500);
-  assert.strictEqual(endCalls.length, 1, "Try Again callback must fire after final fade completes");
+  assert.strictEqual(endCalls.length, 1, "Try Again callback must fire after final life-loss animation completes");
   assert.strictEqual(endCalls[0].filled, 0);
   assert.strictEqual(endCalls[0].summary.status, "lost");
   assert.ok(endCalls[0].summary.headline.includes("Nice Try"), "Defeat summary must use kid-friendly Try Again copy");
@@ -534,6 +546,7 @@ test("11. Victory barrage pops matching Zombie Boss shield and celebrates win", 
     playSfx: (k) => sfxLog.push(k),
     onRoundWin: (filled, total, sfx, summary) => endCalls.push({ filled, total, sfx, summary }),
     victoryBarrageMs: 600,
+    roundBreakDelayMs: 300,
   });
 
   ctrl.createEngineForSession([], { tier: 1 }, { seed: 1001 });
@@ -545,13 +558,21 @@ test("11. Victory barrage pops matching Zombie Boss shield and celebrates win", 
     const spoken = ArithmeticVoice.buildArithmeticGrammar([optGate], { includeUnk: false })[0];
     const res = ctrl.onVoiceResult({ text: spoken, timestampMs: ts });
     assert.ok(res && res.matched, "Optimal spoken command must match: " + spoken);
-    ts += 200;
+    const prevWave = ctrl.getState().waveIndex;
+    for (let i = 0; i < 30 && ctrl.getState().status === "playing" && ctrl.getState().waveIndex === prevWave; i++) {
+      ts += 100;
+      ctrl.handleTick(ts);
+    }
+    if (ctrl.getState().status === "playing") {
+      ts += 350;
+      ctrl.handleTick(ts);
+    }
   }
 
   assert.strictEqual(ctrl.getState().status, "won");
-  assert.strictEqual(ctrl.getVisualState(ts - 100).victoryBarrage, true, "Victory must trigger full-squad veggie barrage");
+  assert.strictEqual(ctrl.getVisualState(ts).victoryBarrage, true, "Victory must trigger full-squad veggie barrage");
   assert.ok(sfxLog.includes("veggie_victory"), "Victory must play veggie_victory SFX");
-  assert.ok(ctrl.getVisualState(ts - 100).projectileCount >= 6, "Victory barrage must spawn multi-veggie volley");
+  assert.ok(ctrl.getVisualState(ts).projectileCount >= 6, "Victory barrage must spawn multi-veggie volley");
 
   ctrl.handleTick(ts + 700);
   assert.strictEqual(endCalls.length, 1, "Victory summary callback must fire after barrage");
@@ -749,11 +770,102 @@ test("15. Option C Canvas renderer clips ghostly previews inside lanes, supports
   const spoken = ArithmeticVoice.buildArithmeticGrammar([optGate], { includeUnk: false })[0];
   const matched = ctrl.onVoiceResult({ text: spoken, timestampMs: 1100 });
   assert.ok(matched && matched.matched);
-  assert.ok(ctrl.getVisualState(1100).shardCount >= 10, "Gate hit must spawn Juicy Shatter shards");
-  ctrl.handleTick(1700);
-  assert.strictEqual(ctrl.getVisualState(1700).shardCount, 0, "Shatter shards must fade out cleanly");
+  let clock = 1100;
+  for (let i = 0; i < 30 && ctrl.getVisualState(clock).shardCount === 0; i++) {
+    clock += 100;
+    ctrl.handleTick(clock);
+  }
+  assert.ok(ctrl.getVisualState(clock).shardCount >= 10, "Gate break must spawn Juicy Shatter shards");
+  ctrl.handleTick(clock + 600);
+  assert.strictEqual(ctrl.getVisualState(clock + 600).shardCount, 0, "Shatter shards must fade out cleanly");
+});
+
+test("16. Issue #177: Tier 1 starts at 12000ms, Tiers 2-4 at 10000ms, computeGateY descends monotonically, and 10-cluster packing is tight", () => {
+  assert.strictEqual(Engine.BASELINE_WAVE_MS, 10000);
+  assert.strictEqual(Engine.TIER1_BASELINE_WAVE_MS, 12000);
+  assert.strictEqual(Engine.MIN_TIER4_WAVE_MS, 8000);
+  assert.strictEqual(Engine.MAX_WAVE_MS, 16000);
+
+  assert.strictEqual(Engine.createGameState({ tier: 1, seed: 11 }).waveDurationMs, 12000);
+  assert.strictEqual(Engine.createGameState({ tier: 2, seed: 12 }).waveDurationMs, 10000);
+  assert.strictEqual(Engine.createGameState({ tier: 3, seed: 13 }).waveDurationMs, 10000);
+  assert.strictEqual(Engine.createGameState({ tier: 4, seed: 14 }).waveDurationMs, 10000);
+
+  // Descending gate Y progression
+  assert.strictEqual(VeggieApp.GATE_START_Y, 128);
+  assert.strictEqual(VeggieApp.GATE_IMPACT_Y, 362);
+  assert.strictEqual(VeggieApp.computeGateY(0, 10000), 128);
+  assert.strictEqual(VeggieApp.computeGateY(10000, 10000), 362);
+  const midY = VeggieApp.computeGateY(5000, 10000);
+  assert.ok(midY > 128 && midY < 362, "Gate Y must descend monotonically");
+
+  // Tight 10-cluster packing constants & 5 Option C sprites preserved
+  assert.ok(VeggieApp.TEN_CLUSTER_RING_RATIO <= 0.48, "10-cluster ring ratio must be <= 0.48");
+  assert.ok(VeggieApp.TEN_CLUSTER_SPRITE_SCALE >= 1.15, "10-cluster sprite scale must be >= 1.15");
+  assert.strictEqual(Object.keys(VeggieApp.SPRITE_PATHS).length, 5, "All 5 Option C sprites must remain registered");
+});
+
+test("17. Issue #177: Verbalized-only shooting, mid-volley lane switch, 5-HP gate break, and 1500ms post-break delay", () => {
+  const { boardEl } = createMockDom();
+  const ctrl = VeggieApp.createController({
+    engineMod: Engine,
+    voiceMod: ArithmeticVoice,
+    boardEl: boardEl,
+  });
+
+  ctrl.createEngineForSession([], { tier: 2 }, { seed: 20261218 });
+  ctrl.startRound(1000);
+
+  // Zero projectiles before verbalization
+  let clock = 1000;
+  for (let i = 0; i < 6; i++) {
+    clock += 100;
+    ctrl.handleTick(clock);
+  }
+  const beforeSpeech = ctrl.getVisualState(clock);
+  assert.strictEqual(beforeSpeech.answeredLaneIndex, -1);
+  assert.strictEqual(beforeSpeech.projectileCount, 0);
+  assert.ok(beforeSpeech.gateY > 128, "Gates must descend while waiting for voice");
+
+  const row = ctrl.getState().activeRow;
+  assert.ok(row.length >= 2);
+  const phrase0 = ArithmeticVoice.buildArithmeticGrammar([row[0]], { includeUnk: false })[0];
+  const phrase1 = ArithmeticVoice.buildArithmeticGrammar([row[1]], { includeUnk: false })[0];
+
+  // Speak lane 0 -> fires projectiles at lane 0
+  ctrl.onVoiceResult({ text: phrase0, timestampMs: clock });
+  assert.strictEqual(ctrl.getVisualState(clock).answeredLaneIndex, 0);
+  clock += 100;
+  ctrl.handleTick(clock);
+  assert.ok(ctrl.getVisualState(clock).projectileCount >= 1);
+
+  // Mid-volley switch to lane 1 (Option 4A)
+  ctrl.onVoiceResult({ text: phrase1, timestampMs: clock });
+  assert.strictEqual(ctrl.getVisualState(clock).answeredLaneIndex, 1);
+
+  // Advance until lane 1 gate breaks (5 HP -> 0) and enters 1500ms break delay
+  const startWave = ctrl.getState().waveIndex;
+  for (let i = 0; i < 30 && ctrl.getState().waveIndex === startWave; i++) {
+    clock += 100;
+    ctrl.handleTick(clock);
+  }
+  assert.strictEqual(ctrl.getState().waveIndex, startWave + 1, "5-shot volley must break switched lane gate");
+  const duringBreak = ctrl.getVisualState(clock);
+  assert.strictEqual(duringBreak.inRoundBreakDelay, true, "Must enter 1500ms post-break delay");
+  assert.strictEqual(duringBreak.answeredLaneIndex, -1);
+
+  // Utterances during 1500ms break delay must be rejected
+  assert.strictEqual(ctrl.onVoiceResult({ text: phrase0, timestampMs: clock + 500 }), null);
+
+  // After 1500ms delay completes, next wave is ready with fresh 5-HP gates
+  clock += 1550;
+  ctrl.handleTick(clock);
+  const afterBreak = ctrl.getVisualState(clock);
+  assert.strictEqual(afterBreak.inRoundBreakDelay, false);
+  assert.strictEqual(afterBreak.answeredLaneIndex, -1);
+  assert.ok(afterBreak.gateHp.every((hp) => hp === 5), "Next wave gates must reset to 5 HP");
 });
 
 if (!process.exitCode) {
-  console.log("VEGGIE SQUAD TESTS PASSED (" + passed + "/15)");
+  console.log("VEGGIE SQUAD TESTS PASSED (" + passed + "/17)");
 }

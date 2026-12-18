@@ -844,22 +844,25 @@ async function main() {
     assert.ok(before.state.totalSteps >= 3, "Tier 3 round must have >= 3 waves");
     const waveBefore = before.state.waveIndex;
 
-    // Advance 8000ms monotonically -> triggers timeout, decrements lives 3 -> 2, and engages slow-mo
-    const stepRes = host.qa.advanceTime(8000);
+    // Advance 10000ms monotonically -> triggers timeout, decrements lives 3 -> 2, and engages slow-mo
+    const stepRes = host.qa.advanceTime(10000);
     assert.strictEqual(stepRes.ok, true);
-    assert.ok(stepRes.steps >= 16, "8000ms advanceTime must step in <=500ms chunks");
+    assert.ok(stepRes.steps >= 20, "10000ms advanceTime must step in <=500ms chunks");
     const afterTimeout = host.qa.getGameState();
-    assert.strictEqual(afterTimeout.state.lives, 2, "advanceTime(8000) must trigger wave timeout life loss");
+    assert.strictEqual(afterTimeout.state.lives, 2, "advanceTime(10000) must trigger wave timeout life loss");
     assert.strictEqual(afterTimeout.state.waveIndex, waveBefore + 1);
     assert.strictEqual(afterTimeout.visual.isSlowMo, true, "Timeout must engage adaptive slow-mo");
 
-    // Clear 650ms life fade, then inject deterministic arithmetic voice transcript for activeRow[0]
-    host.qa.advanceTime(700);
+    // Clear 1300ms life-loss animation, then inject deterministic arithmetic voice transcript for activeRow[0]
+    host.qa.advanceTime(1400);
     const activeGate = host.qa.getGameState().state.activeRow[0];
     const ArithmeticVoice = require(path.join(WEB_POC_DIR, "shared", "arithmetic-voice.js"));
     const phrase = ArithmeticVoice.buildArithmeticGrammar([activeGate], { includeUnk: false })[0];
     const injectRes = host.qa.injectVoice(phrase);
     assert.strictEqual(injectRes.ok, true);
+    for (let i = 0; i < 30 && host.qa.getGameState().state.waveIndex < waveBefore + 2; i++) {
+      host.qa.advanceTime(100);
+    }
     assert.strictEqual(
       host.qa.getGameState().state.waveIndex,
       waveBefore + 2,
