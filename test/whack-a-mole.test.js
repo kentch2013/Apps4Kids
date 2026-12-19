@@ -1491,6 +1491,40 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   );
 }
 
+// 23. Issue #187 — True 2x visual scale, tighter centered 2D honeycomb cluster, and SW v59 cache bust
+{
+  const whackCss187 = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "styles.css"), "utf8");
+  const versionJs187 = fs.readFileSync(path.join(WEB_POC_DIR, "core", "version.js"), "utf8");
+  const swJs187 = fs.readFileSync(path.join(WEB_POC_DIR, "sw.js"), "utf8");
+  const indexHtml187 = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
+
+  assert.ok(
+    versionJs187.includes('apps4kids-webpoc-v59') &&
+      swJs187.includes('apps4kids-webpoc-v59') &&
+      (indexHtml187.match(/SW v59/g) || []).length >= 2,
+    "Issue #187: SW cache version must be bumped in lockstep to SW v59 across version.js, sw.js, and index.html"
+  );
+  assert.ok(
+    whackCss187.includes("max-width: 244px;") &&
+      whackCss187.includes("width: 140%;") &&
+      whackCss187.includes("width: 44%;") &&
+      whackCss187.includes("height: 58%;"),
+    "Issue #187: critters (.mole-critter max-width: 244px), stage (width: 140%), and held cards (44% x 58%) must apply 2x scale overrides"
+  );
+  assert.ok(
+    whackCss187.includes("transform: scale(1.92);") &&
+      whackCss187.includes("transform: scale(2.05);"),
+    "Issue #187: dirt hole sprites must scale to 1.92 (mobile) and 2.05 (desktop)"
+  );
+  assert.ok(
+    whackCss187.includes("transform: translateY(22%);") &&
+      whackCss187.includes("transform: translate(16%, 11%);") &&
+      whackCss187.includes("transform: translate(-16%, -11%);") &&
+      whackCss187.includes("transform: translateY(-24%);"),
+    "Issue #187: all 7 holes must cluster toward center via 2D translate(X, Y) positioning"
+  );
+}
+
 console.log(
   "WHACK-A-MOLE POC TESTS PASSED | Launcher, direct Play + optional Mic Check + version badge, anti-confusion spawner, canonical concept dedupe & bop cooldown, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW v16, >=44px mobile touch targets / compact fold, VAD/session lifecycle guards, ARIA tab / disclosure indicator, consolidated Version B Peek-then-Pop, A1 top-held belly panels, 3-layer pop-out dirt hole, and Issue #183 borderless Sunlit Clover 7-hole 2-3-2 meadow verified."
 );
