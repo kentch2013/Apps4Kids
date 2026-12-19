@@ -111,6 +111,7 @@ function buildHarness(opts) {
     await h1.host.init();
     h1.elMap.hubMiniAppsCard.click();
     assert.strictEqual(h1.host.getActiveScreen(), "miniapps");
+    assert.strictEqual(h1.elMap.miniAppList.hidden, true);
     assert.strictEqual(h1.elMap.miniAppsEmptyState.hidden, false);
     h1.elMap.miniAppsHomeBtn.click();
     assert.strictEqual(h1.host.getActiveScreen(), "hub");
@@ -118,7 +119,9 @@ function buildHarness(opts) {
     const h2 = buildHarness({ miniAppsPayload: { schema_version: 1, miniapps: [{ id: "visual-timer", name: "Visual Timer", tagline: "Countdown clock", status: "active" }] } });
     await h2.host.init();
     assert.strictEqual(h2.elMap.hubMiniAppsCount.textContent, "1 Tool");
+    h2.elMap.miniAppList.hidden = true;
     h2.elMap.hubMiniAppsCard.click();
+    assert.strictEqual(h2.elMap.miniAppList.hidden, false);
     assert.strictEqual(h2.elMap.miniAppsEmptyState.hidden, true);
     assert.strictEqual(h2.elMap.miniAppList.children.length, 1);
     assert.strictEqual(h2.elMap.miniAppList.children[0].getAttribute("data-miniapp-id"), "visual-timer");
