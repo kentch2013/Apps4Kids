@@ -7,7 +7,7 @@
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
-  const HOLE_COUNT = 6;
+  const HOLE_COUNT = 7;
 
   const TIER_CONFIG = Object.freeze({
     1: Object.freeze({

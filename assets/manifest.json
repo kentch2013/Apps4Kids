@@ -3249,5 +3249,35 @@
       "path": "assets/visuals/veggie-squad/bridge.jpg",
       "mime": "image/jpeg"
     }
+  },
+  "whack_a_mole": {
+    "meadow": {
+      "path": "assets/visuals/whack-a-mole/meadow-sunlit-clover.webp",
+      "mime": "image/webp"
+    },
+    "hole_back": {
+      "path": "assets/visuals/whack-a-mole/hole-back.webp",
+      "mime": "image/webp"
+    },
+    "hole_front": {
+      "path": "assets/visuals/whack-a-mole/hole-front.webp",
+      "mime": "image/webp"
+    },
+    "fox": {
+      "path": "assets/visuals/whack-a-mole/fox.webp",
+      "mime": "image/webp"
+    },
+    "bunny": {
+      "path": "assets/visuals/whack-a-mole/bunny.webp",
+      "mime": "image/webp"
+    },
+    "bear": {
+      "path": "assets/visuals/whack-a-mole/bear.webp",
+      "mime": "image/webp"
+    },
+    "frog": {
+      "path": "assets/visuals/whack-a-mole/frog.webp",
+      "mime": "image/webp"
+    }
   }
 }

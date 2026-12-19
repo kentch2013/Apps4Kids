@@ -200,8 +200,8 @@ test("1. package.json wires test/initial-board-qa.test.js into npm test", () => 
 });
 
 // 2. Game #1: Whack-a-Mole initial holes & immediate active mole spawn across Tiers 1-4
-test("2. Whack-a-Mole initializes 6 holes and spawns >= 1 active mole on initial tick across Tiers 1-4", () => {
-  assert.strictEqual(WhackEngine.HOLE_COUNT, 6, "Whack-a-Mole HOLE_COUNT must be 6");
+test("2. Whack-a-Mole initializes 7 holes and spawns >= 1 active mole on initial tick across Tiers 1-4", () => {
+  assert.strictEqual(WhackEngine.HOLE_COUNT, 7, "Whack-a-Mole HOLE_COUNT must be 7");
   const hostSrc = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"), "utf8");
   assert.ok(
     hostSrc.includes("for (let i = 0; i < EngineMod.HOLE_COUNT; i++)") &&
