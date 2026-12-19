@@ -1458,6 +1458,39 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   }
 }
 
+// 22. Issue #185 — Enlarged critters, dirt holes, and paw-held cards + tightened 2-3-2 meadow clustering
+{
+  const whackCss185 = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "styles.css"), "utf8");
+  assert.ok(
+    /\.mole-grid\s*\{[^}]*column-gap\s*:\s*0\s*;/s.test(whackCss185),
+    "Issue #185: .mole-grid must set column-gap: 0 to tighten horizontal clustering"
+  );
+  const critterMaxMatch = whackCss185.match(/\.mole-critter\s*\{[^}]*max-width\s*:\s*(\d+)px/s);
+  assert.ok(
+    critterMaxMatch && Number(critterMaxMatch[1]) >= 220,
+    `Issue #185: .mole-critter max-width must be >= 220px (got ${critterMaxMatch ? critterMaxMatch[1] : "none"})`
+  );
+  assert.ok(
+    /\.whack-held-card\s*\{[^}]*width\s*:\s*40%[^}]*height\s*:\s*54%/s.test(whackCss185),
+    "Issue #185: .whack-held-card must enlarge to width: 40% and height: 54%"
+  );
+  assert.ok(
+    /\.mole-hole-back\s+\.dirt-hole-img,\s*\.mole-hole-front\s+\.dirt-hole-img\s*\{[^}]*transform\s*:\s*scale\(1\.72\)[^}]*transform-origin\s*:\s*center bottom/s.test(whackCss185),
+    "Issue #185: dirt hole sprites must scale up from center bottom while preserving height: 19% on .mole-hole-back/.mole-hole-front"
+  );
+  assert.ok(
+    whackCss185.includes('.mole-hole[data-hole-index="0"] { z-index: 2; transform: translateX(10%); }') &&
+      whackCss185.includes('.mole-hole[data-hole-index="5"] { z-index: 2; transform: translateX(-10%); }') &&
+      whackCss185.includes('.mole-hole[data-hole-index="4"] { z-index: 5; }') &&
+      /\.mole-hole\.hinted\s*\{[^}]*z-index\s*:\s*10/s.test(whackCss185),
+    "Issue #185: outer columns must nudge inward with row-based foreground z-index sorting and hinted z-index: 10"
+  );
+  assert.ok(
+    /@media\s*\(min-width:\s*600px\)\s*\{[\s\S]*transform:\s*scale\(1\.88\)/m.test(whackCss185),
+    "Issue #185: desktop breakpoint must apply scale(1.88) dirt-hole scaling and tightened cluster padding"
+  );
+}
+
 console.log(
   "WHACK-A-MOLE POC TESTS PASSED | Launcher, direct Play + optional Mic Check + version badge, anti-confusion spawner, canonical concept dedupe & bop cooldown, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW v16, >=44px mobile touch targets / compact fold, VAD/session lifecycle guards, ARIA tab / disclosure indicator, consolidated Version B Peek-then-Pop, A1 top-held belly panels, 3-layer pop-out dirt hole, and Issue #183 borderless Sunlit Clover 7-hole 2-3-2 meadow verified."
 );
