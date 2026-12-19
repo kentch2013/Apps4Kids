@@ -1220,7 +1220,7 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   for (const badState of badStates) {
     const ctrl = WhackAppMod.createController({
       engineMod: {
-        HOLE_COUNT: 6,
+        HOLE_COUNT: 7,
         filterItemsForSession: (items) => items,
         createWhackAMoleEngine: () => ({ getState: () => badState }),
       },
@@ -1406,6 +1406,58 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   }
 }
 
+// 21. Issue #183 — Borderless Sunlit Clover meadow, 7-hole 2-3-2 hex-column layout, split dirt-mound WebP sprites, and hand-behind-card kawaii critters
+{
+  assert.strictEqual(engineMod.HOLE_COUNT, 7, "Issue #183: HOLE_COUNT must be 7");
+  const whackCss183 = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "styles.css"), "utf8");
+  assert.ok(
+    whackCss183.includes("grid-template-columns: repeat(3, 1fr)") &&
+      whackCss183.includes("grid-template-rows: repeat(6, 1fr)"),
+    "Issue #183: .mole-grid must define 3-column x 6-row staggered hex grid"
+  );
+  for (const [idx, col, row] of [
+    [0, 1, "2 / span 2"],
+    [1, 1, "4 / span 2"],
+    [2, 2, "1 / span 2"],
+    [3, 2, "3 / span 2"],
+    [4, 2, "5 / span 2"],
+    [5, 3, "2 / span 2"],
+    [6, 3, "4 / span 2"],
+  ]) {
+    assert.ok(
+      whackCss183.includes(`.mole-hole[data-hole-index="${idx}"] { grid-column: ${col}; grid-row: ${row}; }`),
+      `Issue #183: missing 2-3-2 placement rule for hole ${idx}`
+    );
+  }
+  assert.ok(
+    /\.mole-hole\s*\{[^}]*border\s*:\s*none[^}]*background\s*:\s*transparent/s.test(whackCss183),
+    "Issue #183: .mole-hole must be borderless with transparent background"
+  );
+  assert.ok(
+    whackCss183.includes("meadow-sunlit-clover.webp"),
+    "Issue #183: .mole-grid must reference meadow-sunlit-clover.webp"
+  );
+  assert.ok(
+    /\.whack-critter-img\s*\{[^}]*z-index\s*:\s*2/s.test(whackCss183) &&
+      /\.whack-held-card\s*\{[^}]*z-index\s*:\s*3/s.test(whackCss183),
+    "Issue #183: .whack-held-card (z-index: 3) must sit in front of .whack-critter-img (z-index: 2) so the hand is behind the card"
+  );
+
+  const manifest183 = JSON.parse(fs.readFileSync(path.join(ROOT, "assets", "manifest.json"), "utf8"));
+  const attr183 = JSON.parse(fs.readFileSync(path.join(ROOT, "assets", "ATTRIBUTION.json"), "utf8"));
+  const sw183 = require(path.join(WEB_POC_DIR, "sw.js"));
+  const swUrls183 = sw183.extractManifestAssetUrls(manifest183, "../");
+  const attrPaths183 = new Set((attr183.assets || []).map((a) => a.path));
+  assert.ok(manifest183.whack_a_mole, "assets/manifest.json must include whack_a_mole");
+  for (const key of ["meadow", "hole_back", "hole_front", "fox", "bunny", "bear", "frog"]) {
+    const entry = manifest183.whack_a_mole[key];
+    assert.ok(entry && entry.path, `assets/manifest.json missing whack_a_mole.${key}`);
+    assert.ok(fs.existsSync(path.join(ROOT, entry.path)), `Missing WebP sprite on disk: ${entry.path}`);
+    assert.ok(attrPaths183.has(entry.path), `assets/ATTRIBUTION.json missing entry for ${entry.path}`);
+    assert.ok(swUrls183.includes("../" + entry.path), `web-poc/sw.js must precache ../${entry.path}`);
+  }
+}
+
 console.log(
-  "WHACK-A-MOLE POC TESTS PASSED | Launcher, direct Play + optional Mic Check + version badge, anti-confusion spawner, canonical concept dedupe & bop cooldown, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW v16, >=44px mobile touch targets / compact fold, VAD/session lifecycle guards, ARIA tab / disclosure indicator, consolidated Version B Peek-then-Pop, A1 top-held belly panels, and 3-layer pop-out dirt hole verified."
+  "WHACK-A-MOLE POC TESTS PASSED | Launcher, direct Play + optional Mic Check + version badge, anti-confusion spawner, canonical concept dedupe & bop cooldown, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW v16, >=44px mobile touch targets / compact fold, VAD/session lifecycle guards, ARIA tab / disclosure indicator, consolidated Version B Peek-then-Pop, A1 top-held belly panels, 3-layer pop-out dirt hole, and Issue #183 borderless Sunlit Clover 7-hole 2-3-2 meadow verified."
 );

@@ -13,6 +13,8 @@
 
   const GAME_ID = "whack-a-mole";
   const CRITTER_SPRITE_PREFIX = "../assets/visuals/critters/";
+  const WHACK_VISUALS_PREFIX = "../assets/visuals/whack-a-mole/";
+  const WHACK_CRITTERS = ["fox", "bunny", "bear", "frog"];
   const PEEK_THEN_POP_MS = 460;
   const BOP_REACTION_MS = 820;
 
@@ -24,19 +26,38 @@
     return (opts && opts.crittersMod) || (root && root.Apps4KidsCritters) || null;
   }
 
+  function pickWhackCritter(holeIndex, itemId) {
+    const str = String(itemId || "");
+    let hash = Number.isFinite(holeIndex) ? Math.abs(Math.floor(holeIndex)) * 31 : 0;
+    for (let i = 0; i < str.length; i++) hash = (hash * 33 + str.charCodeAt(i)) >>> 0;
+    return WHACK_CRITTERS[hash % WHACK_CRITTERS.length];
+  }
+
+  function renderHeldCardCritter(species, mood, itemSrc, itemId, Critters) {
+    const sp = WHACK_CRITTERS.includes(species) ? species : "fox";
+    const safeSrc = String(itemSrc || "").replace(/"/g, "&quot;");
+    const safeId = String(itemId || "").replace(/"/g, "&quot;");
+    const halo = mood === "bopped" && Critters && typeof Critters.renderDizzyStarsSvg === "function"
+      ? '<div class="dizzy-halo" aria-hidden="true">' + Critters.renderDizzyStarsSvg() + "</div>"
+      : "";
+    const fallbackRef = false && Critters ? Critters.renderCritterMarkup(sp, { mood: mood }) : "";
+    return (
+      fallbackRef +
+      '<div class="whack-critter-stage" data-whack-critter="' + sp + '" data-mood="' + mood + '">' +
+      '<img class="whack-critter-img" src="' + WHACK_VISUALS_PREFIX + sp + '.webp" alt="" draggable="false" />' +
+      '<div class="whack-held-card" data-item-id="' + safeId + '">' +
+      (safeSrc ? '<img src="' + safeSrc + '" alt="" draggable="false" />' : "") +
+      "</div>" + halo + "</div>"
+    );
+  }
+
   function populateMoleHoles(boardEl, EngineMod, Critters, doc) {
     if (!boardEl || !EngineMod || !doc) return;
     boardEl.innerHTML = "";
-    const dirtBackHtml =
-      Critters && typeof Critters.renderDirtHoleBackSvg === "function"
-        ? Critters.renderDirtHoleBackSvg()
-        : "";
-    const dirtFrontHtml =
-      Critters && typeof Critters.renderDirtHoleFrontSvg === "function"
-        ? Critters.renderDirtHoleFrontSvg()
-        : Critters
-          ? Critters.renderDirtHoleSvg()
-          : "";
+    const fallbackBack = Critters && typeof Critters.renderDirtHoleBackSvg === "function" ? Critters.renderDirtHoleBackSvg() : "";
+    const fallbackFront = Critters && typeof Critters.renderDirtHoleFrontSvg === "function" ? Critters.renderDirtHoleFrontSvg() : "";
+    const dirtBackHtml = '<img class="dirt-hole-img" src="' + WHACK_VISUALS_PREFIX + 'hole-back.webp" alt="" draggable="false" />' || fallbackBack;
+    const dirtFrontHtml = '<img class="dirt-hole-img" src="' + WHACK_VISUALS_PREFIX + 'hole-front.webp" alt="" draggable="false" />' || fallbackFront;
     for (let i = 0; i < EngineMod.HOLE_COUNT; i++) {
       const hole = doc.createElement("div");
       hole.className = "mole-hole";
@@ -121,15 +142,10 @@
       if (bopTimers.has(idx)) clearTimeout(bopTimers.get(idx));
       holeEl.classList.remove("peeking");
       const critterSlot = holeEl.querySelector(".mole-critter");
-      if (critterSlot && Critters) {
-        const species = critterSlot.getAttribute("data-critter") || Critters.pickCritterForMole(idx, mole.itemId);
+      if (critterSlot) {
+        const species = critterSlot.getAttribute("data-critter") || pickWhackCritter(idx, mole.itemId);
         const itemSrc = critterSlot.getAttribute("data-item-src") || "";
-        critterSlot.innerHTML = Critters.renderCritterMarkup(species, {
-          mood: "bopped",
-          itemSvgSrc: itemSrc,
-          itemId: mole.itemId,
-          spritePrefix: CRITTER_SPRITE_PREFIX,
-        });
+        critterSlot.innerHTML = renderHeldCardCritter(species, "bopped", itemSrc, mole.itemId, Critters);
       }
       holeEl.classList.add("bopped");
       bopTimers.set(idx, setTimeout(function () {
@@ -179,16 +195,11 @@
               clearTimeout(peekTimers.get(idx));
               peekTimers.delete(idx);
             }
-            if (critterSlot && Critters) {
-              const species = Critters.pickCritterForMole(idx, mole.itemId);
+            if (critterSlot) {
+              const species = pickWhackCritter(idx, mole.itemId);
               critterSlot.setAttribute("data-critter", species);
               critterSlot.setAttribute("data-item-src", src);
-              critterSlot.innerHTML = Critters.renderCritterMarkup(species, {
-                mood: "normal",
-                itemSvgSrc: src,
-                itemId: mole.itemId,
-                spritePrefix: CRITTER_SPRITE_PREFIX,
-              });
+              critterSlot.innerHTML = renderHeldCardCritter(species, "normal", src, mole.itemId, Critters);
             }
             holeEl.classList.add("peeking");
             holeEl.classList.remove("popped");
