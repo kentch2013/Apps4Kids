@@ -363,3 +363,85 @@
     transform: scale(1.88);
   }
 }
+/* Issue #187: True 2x scale for critters, dirt holes, held cards & tighter centered 2D honeycomb cluster */
+.mole-grid {
+  padding: 12px 6px 14px;
+}
+.mole-hole[data-hole-index="2"] {
+  transform: translateY(22%);
+}
+.mole-hole[data-hole-index="0"] {
+  transform: translate(16%, 11%);
+}
+.mole-hole[data-hole-index="5"] {
+  transform: translate(-16%, 11%);
+}
+.mole-hole[data-hole-index="3"] {
+  transform: none;
+}
+.mole-hole[data-hole-index="1"] {
+  transform: translate(16%, -11%);
+}
+.mole-hole[data-hole-index="6"] {
+  transform: translate(-16%, -11%);
+}
+.mole-hole[data-hole-index="4"] {
+  transform: translateY(-22%);
+}
+.mole-hole::before {
+  width: 175%;
+  height: 96%;
+}
+.mole-stage {
+  width: 140%;
+  margin-bottom: 18px;
+}
+.mole-critter {
+  max-width: 244px;
+}
+.whack-held-card {
+  width: 44%;
+  height: 58%;
+  border: 3px solid #78350f;
+  border-radius: 10px;
+}
+.whack-critter-stage[data-whack-critter="fox"] .whack-held-card { left: 53%; top: 11%; }
+.whack-critter-stage[data-whack-critter="bunny"] .whack-held-card { left: 52%; top: 17%; }
+.whack-critter-stage[data-whack-critter="bear"] .whack-held-card { left: 53%; top: 14%; }
+.whack-critter-stage[data-whack-critter="frog"] .whack-held-card { left: 52%; top: 4%; }
+.mole-hole-back .dirt-hole-img,
+.mole-hole-front .dirt-hole-img {
+  transform: scale(1.92);
+  transform-origin: center bottom;
+}
+@media (min-width: 600px) {
+  .mole-grid {
+    padding: 16px 12px 18px;
+  }
+  .mole-hole[data-hole-index="2"] {
+    transform: translateY(24%);
+  }
+  .mole-hole[data-hole-index="0"] {
+    transform: translate(15%, 12%);
+  }
+  .mole-hole[data-hole-index="5"] {
+    transform: translate(-15%, 12%);
+  }
+  .mole-hole[data-hole-index="1"] {
+    transform: translate(15%, -12%);
+  }
+  .mole-hole[data-hole-index="6"] {
+    transform: translate(-15%, -12%);
+  }
+  .mole-hole[data-hole-index="4"] {
+    transform: translateY(-24%);
+  }
+  .mole-stage {
+    width: 140%;
+    margin-bottom: 18px;
+  }
+  .mole-hole-back .dirt-hole-img,
+  .mole-hole-front .dirt-hole-img {
+    transform: scale(2.05);
+  }
+}
