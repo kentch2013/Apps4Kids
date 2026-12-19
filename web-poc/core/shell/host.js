@@ -355,6 +355,7 @@
           ? miniAppsManifest.miniapps
           : [];
       els.miniAppList.innerHTML = "";
+      els.miniAppList.hidden = list.length === 0;
       if (els.miniAppsEmptyState) {
         els.miniAppsEmptyState.hidden = list.length > 0;
       }
