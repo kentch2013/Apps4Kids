@@ -165,7 +165,7 @@ async function main() {
     const reg = RegistryMod.createRegistry();
 
     const gameMods = [
-      { file: "whack-a-mole", boardId: "moleGrid", frameSize: 4096, inputMode: "voice_only" },
+      { file: "whack-a-mole", boardId: "moleGrid", frameSize: 2048, inputMode: "voice_only" },
       { file: "stepping-stones", boardId: "trailBoard", frameSize: 4096, inputMode: "voice_only" },
       { file: "memory-match", boardId: "memoryBoard", frameSize: 4096, inputMode: "voice_only" },
       { file: "fact-bubble-shooter", boardId: "bubbleBoard", frameSize: 4096, inputMode: "voice_only" },
@@ -187,6 +187,8 @@ async function main() {
     }
 
     assert.strictEqual(reg.list().length, 7, "All 7 games must register cleanly");
+    assert.strictEqual(reg.get("whack-a-mole").supportsPartialResults, true);
+    assert.strictEqual(reg.get("whack-a-mole").focusedGrammarOnSkipCalib, true);
     assert.strictEqual(reg.get("sequence-snake").supportsPartialResults, true);
     assert.strictEqual(reg.get("sequence-snake").focusedGrammarOnSkipCalib, true);
     assert.strictEqual(reg.get("fact-bubble-shooter").supportsPartialResults, true);
