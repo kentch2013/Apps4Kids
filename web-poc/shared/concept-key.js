@@ -59,7 +59,7 @@
   function normalizeConceptText(raw) {
     return String(raw == null ? "" : raw)
       .toLowerCase()
-      .replace(/\b(five-frame|ten-frame|five frame|ten frame)\b/g, " ")
+      .replace(/\b(five|ten|5|10)[\s-]+frames?\b/g, " ")
       .replace(/[^a-z0-9\s-]/g, " ")
       .replace(/\s+/g, " ")
       .trim();
@@ -97,6 +97,24 @@
     return null;
   }
 
+  function extractTrailingIdNumber(rawId) {
+    if (!rawId) return null;
+    const idMatch = String(rawId).match(
+      /(?:^|[-_])(\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)$/i
+    );
+    if (!idMatch) return null;
+    return extractNumberFromText(idMatch[1]);
+  }
+
+  function extractFromUtterances(utterances, extractor) {
+    if (!Array.isArray(utterances)) return null;
+    for (const utt of utterances) {
+      const val = extractor(utt);
+      if (val !== null) return val;
+    }
+    return null;
+  }
+
   function getCanonicalConceptKey(item) {
     if (!item || typeof item !== "object") {
       return "concept:unknown";
@@ -104,8 +122,10 @@
 
     const ord =
       extractOrdinalFromText(item.spoken_text) ??
-      extractOrdinalFromText(item.label) ??
-      extractOrdinalFromText(item.id);
+      extractFromUtterances(item.accepted_utterances, extractOrdinalFromText) ??
+      extractOrdinalFromText(item.display_token) ??
+      extractOrdinalFromText(item.id) ??
+      extractOrdinalFromText(item.label);
     if (ord !== null) {
       return `ord:${ord}`;
     }
@@ -115,35 +135,36 @@
       return `num:${numFromDisplay}`;
     }
 
-    const numFromSpokenOrLabel =
-      extractNumberFromText(item.spoken_text) ??
-      extractNumberFromText(item.label);
-    if (numFromSpokenOrLabel !== null) {
-      return `num:${numFromSpokenOrLabel}`;
+    const numFromSpoken = extractNumberFromText(item.spoken_text);
+    if (numFromSpoken !== null) {
+      return `num:${numFromSpoken}`;
     }
 
-    if (item.id) {
-      const idMatch = String(item.id).match(/-(\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)$/i);
-      if (idMatch) {
-        const numFromId = extractNumberFromText(idMatch[1]);
-        if (numFromId !== null) {
-          return `num:${numFromId}`;
-        }
-      }
+    const numFromUtt = extractFromUtterances(item.accepted_utterances, extractNumberFromText);
+    if (numFromUtt !== null) {
+      return `num:${numFromUtt}`;
     }
 
-    if (Array.isArray(item.accepted_utterances)) {
-      for (const utt of item.accepted_utterances) {
-        const numFromUtt = extractNumberFromText(utt);
-        if (numFromUtt !== null) {
-          return `num:${numFromUtt}`;
-        }
-      }
+    const numFromId = extractTrailingIdNumber(item.id);
+    if (numFromId !== null) {
+      return `num:${numFromId}`;
+    }
+
+    const numFromLabel = extractNumberFromText(item.label);
+    if (numFromLabel !== null) {
+      return `num:${numFromLabel}`;
     }
 
     const spokenNorm = normalizeConceptText(item.spoken_text);
     if (spokenNorm) {
       return `concept:${spokenNorm}`;
+    }
+
+    if (Array.isArray(item.accepted_utterances)) {
+      for (const utt of item.accepted_utterances) {
+        const uttNorm = normalizeConceptText(utt);
+        if (uttNorm) return `concept:${uttNorm}`;
+      }
     }
 
     const labelNorm = normalizeConceptText(item.label);
@@ -164,6 +185,18 @@
     return "concept:unknown";
   }
 
+  function areConceptKeysEquivalent(keyA, keyB) {
+    if (!keyA || !keyB || keyA === "concept:unknown" || keyB === "concept:unknown") {
+      return false;
+    }
+    if (keyA === keyB) {
+      return true;
+    }
+    const numA = /^(?:num|ord):(\d+)$/.exec(keyA);
+    const numB = /^(?:num|ord):(\d+)$/.exec(keyB);
+    return Boolean(numA && numB && numA[1] === numB[1]);
+  }
+
   function extractCanonicalNumber(item) {
     const key = getCanonicalConceptKey(item);
     if (key.startsWith("num:") || key.startsWith("ord:")) {
@@ -179,6 +212,7 @@
     extractOrdinalFromText,
     extractNumberFromText,
     getCanonicalConceptKey,
+    areConceptKeysEquivalent,
     extractCanonicalNumber,
   };
 });

@@ -49,84 +49,28 @@
   });
 
   const DEFAULT_BOP_COOLDOWN_MS = 820;
+  const BASE_BOP_POINTS = 100;
+  const QUICK_BOP_BONUS = 50;
+  const QUICK_BOP_RATIO = 0.4;
+  const GOLDEN_SPAWN_CHANCE = 0.18;
+  const FINAL_RAMP_REMAINING_BOPS = 3;
+  const FINAL_RAMP_PACE_FACTOR = 0.85;
+  const DEFAULT_PARTIAL_DEDUPE_MS = 1400;
+  const BEST_SCORE_STORAGE_KEY = "apps4kids.whack-a-mole.bestScore.v1";
 
-  const CONCEPT_WORD_TO_NUMBER = Object.freeze({
-    zero: 0,
-    one: 1,
-    two: 2,
-    three: 3,
-    four: 4,
-    five: 5,
-    six: 6,
-    seven: 7,
-    eight: 8,
-    nine: 9,
-    ten: 10,
-    eleven: 11,
-    twelve: 12,
-    thirteen: 13,
-    fourteen: 14,
-    fifteen: 15,
-    sixteen: 16,
-    seventeen: 17,
-    eighteen: 18,
-    nineteen: 19,
-    twenty: 20,
-  });
-
-  const CONCEPT_ORDINAL_TO_NUMBER = Object.freeze({
-    first: 1,
-    "1st": 1,
-    second: 2,
-    "2nd": 2,
-    third: 3,
-    "3rd": 3,
-    fourth: 4,
-    "4th": 4,
-    fifth: 5,
-    "5th": 5,
-    sixth: 6,
-    "6th": 6,
-    seventh: 7,
-    "7th": 7,
-    eighth: 8,
-    "8th": 8,
-    ninth: 9,
-    "9th": 9,
-    tenth: 10,
-    "10th": 10,
-  });
-
-  function normalizeConceptText(raw) {
-    return String(raw || "")
-      .toLowerCase()
-      .replace(/\b(five|ten)[\s-]+frame(s)?\b/g, " ")
-      .replace(/[^a-z0-9\s]+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-  }
-
-  function extractOrdinalFromText(raw) {
-    const tokens = normalizeConceptText(raw).split(" ").filter(Boolean);
-    for (const tok of tokens) {
-      if (Object.prototype.hasOwnProperty.call(CONCEPT_ORDINAL_TO_NUMBER, tok)) {
-        return CONCEPT_ORDINAL_TO_NUMBER[tok];
-      }
+  let cachedConceptKeyMod = null;
+  function getConceptKeyMod() {
+    if (cachedConceptKeyMod) return cachedConceptKeyMod;
+    if (typeof globalThis !== "undefined" && globalThis.Apps4KidsConceptKey) {
+      cachedConceptKeyMod = globalThis.Apps4KidsConceptKey;
+      return cachedConceptKeyMod;
     }
-    return null;
-  }
-
-  function extractNumberFromText(raw) {
-    const cleaned = normalizeConceptText(raw);
-    if (!cleaned) return null;
-    const tokens = cleaned.split(" ");
-    for (const tok of tokens) {
-      if (/^\d+$/.test(tok)) {
-        const n = parseInt(tok, 10);
-        if (n >= 0 && n <= 20) return n;
-      }
-      if (Object.prototype.hasOwnProperty.call(CONCEPT_WORD_TO_NUMBER, tok)) {
-        return CONCEPT_WORD_TO_NUMBER[tok];
+    if (typeof require === "function") {
+      try {
+        cachedConceptKeyMod = require("../../shared/concept-key.js");
+        return cachedConceptKeyMod;
+      } catch (_err) {
+        return null;
       }
     }
     return null;
@@ -134,59 +78,92 @@
 
   function getCanonicalConceptKey(item) {
     if (!item || typeof item !== "object") return "";
-
-    const ordinalSources = [item.spoken_text, item.label, item.display_token, item.id];
-    for (const src of ordinalSources) {
-      const ord = extractOrdinalFromText(src);
-      if (ord !== null) return `ord:${ord}`;
+    const mod = getConceptKeyMod();
+    if (mod && typeof mod.getCanonicalConceptKey === "function") {
+      const key = mod.getCanonicalConceptKey(item);
+      return key === "concept:unknown" ? "" : key;
     }
+    return "";
+  }
 
-    if (typeof item.display_token === "string" && /^\d+$/.test(item.display_token.trim())) {
-      const n = parseInt(item.display_token.trim(), 10);
-      if (n >= 0 && n <= 20) return `num:${n}`;
+  function areConceptKeysEquivalent(keyA, keyB) {
+    if (!keyA || !keyB) return false;
+    const mod = getConceptKeyMod();
+    if (mod && typeof mod.areConceptKeysEquivalent === "function") {
+      return mod.areConceptKeysEquivalent(keyA, keyB);
     }
+    if (keyA === keyB) return true;
+    const numA = /^(?:num|ord):(\d+)$/.exec(keyA);
+    const numB = /^(?:num|ord):(\d+)$/.exec(keyB);
+    return Boolean(numA && numB && numA[1] === numB[1]);
+  }
 
-    const textSources = [item.spoken_text, item.label];
-    for (const src of textSources) {
-      const n = extractNumberFromText(src);
-      if (n !== null) return `num:${n}`;
+  function getStreakMultiplier(streak) {
+    if (streak >= 5) return 3;
+    if (streak >= 3) return 2;
+    return 1;
+  }
+
+  function normalizeSpokenSimple(raw) {
+    return String(raw || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function readBestScore(storage) {
+    const store = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+    if (!store || typeof store.getItem !== "function") return 0;
+    try {
+      const val = parseInt(store.getItem(BEST_SCORE_STORAGE_KEY), 10);
+      return Number.isFinite(val) && val > 0 ? val : 0;
+    } catch (_err) {
+      return 0;
     }
+  }
 
-    if (typeof item.id === "string") {
-      const idMatch = item.id.toLowerCase().match(/(?:^|[-_])(\d+|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)$/);
-      if (idMatch) {
-        const tok = idMatch[1];
-        if (/^\d+$/.test(tok)) {
-          const n = parseInt(tok, 10);
-          if (n >= 0 && n <= 20) return `num:${n}`;
-        } else if (Object.prototype.hasOwnProperty.call(CONCEPT_WORD_TO_NUMBER, tok)) {
-          return `num:${CONCEPT_WORD_TO_NUMBER[tok]}`;
+  function updateBestScore(score, storage) {
+    const safeScore = Number.isFinite(score) && score > 0 ? Math.floor(score) : 0;
+    const prevBest = readBestScore(storage);
+    const isNewBest = safeScore > 0 && safeScore > prevBest;
+    const bestScore = isNewBest ? safeScore : prevBest;
+    if (isNewBest) {
+      const store = storage || (typeof localStorage !== "undefined" ? localStorage : null);
+      if (store && typeof store.setItem === "function") {
+        try {
+          store.setItem(BEST_SCORE_STORAGE_KEY, String(bestScore));
+        } catch (_err) {
+          // Ignore storage quota/private-mode errors
         }
       }
     }
+    return { bestScore, isNewBest, previousBest: prevBest };
+  }
 
-    if (Array.isArray(item.accepted_utterances)) {
-      for (const utt of item.accepted_utterances) {
-        const n = extractNumberFromText(utt);
-        if (n !== null) return `num:${n}`;
-      }
-    }
+  function formatScoreSummary(result, bestInfo) {
+    const score = result && Number.isFinite(result.score) ? result.score : 0;
+    const maxStreak = result && Number.isFinite(result.maxStreak) ? result.maxStreak : 0;
+    const best = bestInfo && Number.isFinite(bestInfo.bestScore) ? bestInfo.bestScore : score;
+    const isNewBest = Boolean(bestInfo && bestInfo.isNewBest);
+    return {
+      headline: isNewBest ? "NEW BEST! " + score + " pts" : "Score: " + score + " pts",
+      detail: "Best: " + best + " pts \u00b7 Best Streak: " + maxStreak,
+      cheeringCritters: ["fox", "bunny", "bear", "frog"],
+    };
+  }
 
-    const spokenNorm = normalizeConceptText(item.spoken_text);
-    if (spokenNorm) return `concept:${spokenNorm}`;
-
-    const labelNorm = normalizeConceptText(item.label);
-    if (labelNorm) return `concept:${labelNorm}`;
-
-    if (typeof item.id === "string") {
-      const prefixMatch = item.id.toLowerCase().match(/^(?:color|shape-2d|shape-3d|letter)-([a-z0-9-]+)$/);
-      if (prefixMatch) {
-        const cleanedId = normalizeConceptText(prefixMatch[1]);
-        if (cleanedId) return `concept:${cleanedId}`;
-      }
-    }
-
-    return "";
+  function formatHudHtml(state) {
+    const scoreVal = state && Number.isFinite(state.score) ? state.score : 0;
+    const bestVal = Math.max(readBestScore(), scoreVal);
+    const mult = (state && state.streakMultiplier) || 1;
+    const streakVal = (state && state.streak) || 0;
+    return (
+      '<span class="whack-hud-score">' + scoreVal + " pts</span>" +
+      (streakVal >= 2 ? '<span class="whack-hud-streak' + (mult >= 3 ? " streak-x3" : "") + '">' + (mult > 1 ? "x" + mult + " " : "") + "&#9733;" + streakVal + "</span>" : "") +
+      (state && state.isFinalRamp ? '<span class="whack-hud-ramp">FINAL 3!</span>' : "") +
+      (bestVal > 0 ? '<span class="whack-hud-best">Best ' + bestVal + "</span>" : "")
+    );
   }
 
   function normalizeUtteranceSet(item) {
@@ -217,7 +194,7 @@
 
     const conceptA = getCanonicalConceptKey(itemA);
     const conceptB = getCanonicalConceptKey(itemB);
-    if (conceptA && conceptB && conceptA === conceptB) {
+    if (conceptA && conceptB && areConceptKeysEquivalent(conceptA, conceptB)) {
       return true;
     }
 
@@ -278,6 +255,14 @@
         typeof opts.bopCooldownMs === "number"
           ? Math.max(0, opts.bopCooldownMs)
           : DEFAULT_BOP_COOLDOWN_MS,
+      goldenSpawnChance:
+        typeof opts.goldenSpawnChance === "number"
+          ? Math.max(0, Math.min(1, opts.goldenSpawnChance))
+          : GOLDEN_SPAWN_CHANCE,
+      partialDedupeMs:
+        typeof opts.partialDedupeMs === "number"
+          ? Math.max(0, opts.partialDedupeMs)
+          : DEFAULT_PARTIAL_DEDUPE_MS,
     };
 
     const matcherMod = opts.voiceMatcher;
@@ -292,11 +277,16 @@
 
     let status = "idle"; // idle | playing | round_complete | stopped
     let bops = 0;
+    let score = 0;
+    let streak = 0;
+    let maxStreak = 0;
+    let goldenSpawnedInRound = false;
     let totalSpawns = 0;
     let totalHints = 0;
     let unrecognizedCount = 0;
     let micGated = false;
     let lastSpawnMs = -Infinity;
+    let lastPartialBop = null;
     let activeMoles = [];
     let recentBops = [];
     let requeueIds = [];
@@ -391,14 +381,36 @@
       return free[Math.min(free.length - 1, Math.max(0, pick))];
     }
 
+    function isInFinalRamp() {
+      return config.roundTargetBops - bops <= FINAL_RAMP_REMAINING_BOPS;
+    }
+
+    function getEffectivePacing() {
+      const ramp = isInFinalRamp();
+      return {
+        isFinalRamp: ramp,
+        spawnIntervalMs: ramp
+          ? Math.round(config.spawnIntervalMs * FINAL_RAMP_PACE_FACTOR)
+          : config.spawnIntervalMs,
+        dwellMs: ramp
+          ? Math.round(config.dwellMs * FINAL_RAMP_PACE_FACTOR)
+          : config.dwellMs,
+      };
+    }
+
     function start(nowMs) {
       const t = typeof nowMs === "number" ? nowMs : Date.now();
       status = "playing";
       bops = 0;
+      score = 0;
+      streak = 0;
+      maxStreak = 0;
+      goldenSpawnedInRound = false;
       totalSpawns = 0;
       totalHints = 0;
       unrecognizedCount = 0;
       micGated = false;
+      lastPartialBop = null;
       activeMoles = [];
       recentBops = [];
       requeueIds = [];
@@ -425,6 +437,7 @@
         const remaining = [];
         for (const mole of activeMoles) {
           if (t >= mole.expiresAtMs) {
+            streak = 0;
             if (!requeueIds.includes(mole.itemId)) {
               requeueIds.push(mole.itemId);
             }
@@ -442,8 +455,9 @@
       }
 
       // Spawn a new mole if below concurrency cap and interval elapsed (or board is empty)
+      const pacing = getEffectivePacing();
       const needsImmediate = activeMoles.length === 0;
-      const intervalElapsed = t - lastSpawnMs >= config.spawnIntervalMs;
+      const intervalElapsed = t - lastSpawnMs >= pacing.spawnIntervalMs;
       if (
         activeMoles.length < config.maxSimultaneousMoles &&
         (needsImmediate || intervalElapsed)
@@ -451,14 +465,29 @@
         const holeIndex = pickFreeHoleIndex();
         const item = pickNextCandidateItem();
         if (holeIndex !== -1 && item) {
+          const hasActiveGolden = activeMoles.some(function (m) {
+            return Boolean(m.isGolden);
+          });
+          const remainingBops = Math.max(0, config.roundTargetBops - bops);
+          const mustGuaranteeGolden =
+            !goldenSpawnedInRound &&
+            (remainingBops <= 2 || totalSpawns + 1 >= config.roundTargetBops);
+          const isGolden =
+            mustGuaranteeGolden ||
+            (!hasActiveGolden && config.goldenSpawnChance > 0 && rng() < config.goldenSpawnChance);
+          if (isGolden) {
+            goldenSpawnedInRound = true;
+          }
           const mole = {
             uid: `mole-${++totalSpawns}`,
             holeIndex,
             itemId: item.id,
             item,
             spawnedAtMs: t,
-            expiresAtMs: t + config.dwellMs,
+            dwellMs: pacing.dwellMs,
+            expiresAtMs: t + pacing.dwellMs,
             hinted: false,
+            isGolden: Boolean(isGolden),
           };
           activeMoles.push(mole);
           lastSpawnMs = t;
@@ -467,12 +496,121 @@
             sfx: "pop_up",
             holeIndex: mole.holeIndex,
             itemId: mole.itemId,
+            isGolden: mole.isGolden,
             mole,
           });
         }
       }
 
       return events;
+    }
+
+    function applyBopAtIndex(idx, t, match, isPartial, rawText) {
+      const bopped = activeMoles.splice(idx, 1)[0];
+      if (config.bopCooldownMs > 0) {
+        recentBops.push({
+          item: bopped.item,
+          holeIndex: bopped.holeIndex,
+          expiresAtMs: t + config.bopCooldownMs,
+        });
+      }
+      bops++;
+      streak++;
+      if (streak > maxStreak) maxStreak = streak;
+      const elapsedMs = Math.max(0, t - bopped.spawnedAtMs);
+      const moleDwellMs = bopped.dwellMs || config.dwellMs;
+      const isQuickBop = elapsedMs <= moleDwellMs * QUICK_BOP_RATIO;
+      const basePoints = BASE_BOP_POINTS + (isQuickBop ? QUICK_BOP_BONUS : 0);
+      const streakMultiplier = getStreakMultiplier(streak);
+      const goldenMultiplier = bopped.isGolden ? 2 : 1;
+      const pointsAwarded = basePoints * streakMultiplier * goldenMultiplier;
+      score += pointsAwarded;
+      unrecognizedCount = 0;
+      if (isPartial && config.partialDedupeMs > 0) {
+        lastPartialBop = {
+          itemId: bopped.itemId,
+          normalizedText: normalizeSpokenSimple(rawText),
+          matchedPhrase: normalizeSpokenSimple(match && match.matchedPhrase),
+          expiresAtMs: t + config.partialDedupeMs,
+        };
+      } else {
+        lastPartialBop = null;
+      }
+      const roundComplete = bops >= config.roundTargetBops;
+      if (roundComplete) {
+        status = "round_complete";
+      }
+      return {
+        action: "bop",
+        sfx: "bop",
+        winSfx: roundComplete ? "round_win" : null,
+        roundComplete,
+        isPartial: Boolean(isPartial),
+        mole: bopped,
+        match,
+        bops,
+        roundTargetBops: config.roundTargetBops,
+        pointsAwarded,
+        isQuickBop,
+        isGolden: Boolean(bopped.isGolden),
+        streak,
+        maxStreak,
+        streakMultiplier,
+        score,
+      };
+    }
+
+    function isDuplicateOfRecentPartial(rawText, t) {
+      if (!lastPartialBop || t > lastPartialBop.expiresAtMs) {
+        return false;
+      }
+      const norm = normalizeSpokenSimple(rawText);
+      if (!norm) return false;
+      if (
+        (lastPartialBop.normalizedText &&
+          (norm === lastPartialBop.normalizedText ||
+            norm.includes(lastPartialBop.normalizedText) ||
+            lastPartialBop.normalizedText.includes(norm))) ||
+        (lastPartialBop.matchedPhrase &&
+          (norm === lastPartialBop.matchedPhrase || norm.includes(lastPartialBop.matchedPhrase)))
+      ) {
+        return true;
+      }
+      const prevMatch = matcher.matchActiveMoles(rawText, [lastPartialBop.itemId]);
+      return Boolean(prevMatch && prevMatch.matched && prevMatch.matchedId === lastPartialBop.itemId);
+    }
+
+    function handlePartialUtterance(rawText, options) {
+      const callOpts = options || {};
+      const t = typeof callOpts.nowMs === "number" ? callOpts.nowMs : Date.now();
+      if (status !== "playing") {
+        return { action: "ignored_not_playing", status };
+      }
+      if (micGated) {
+        return { action: "ignored_mic_gated" };
+      }
+      const activeIds = activeMoles.map(function (m) {
+        return m.itemId;
+      });
+      if (activeIds.length === 0) {
+        return { action: "ignored_partial" };
+      }
+      const match = matcher.matchActiveMoles(rawText, activeIds, {
+        confidence: callOpts.confidence,
+        minConfidence: callOpts.minConfidence,
+      });
+      if (match.command) {
+        return { action: "ignored_partial_command", match };
+      }
+      if (match.matched && match.matchedId) {
+        const idx = activeMoles.findIndex(function (m) {
+          return m.itemId === match.matchedId;
+        });
+        if (idx !== -1) {
+          return applyBopAtIndex(idx, t, match, true, rawText);
+        }
+      }
+      return { action: "ignored_partial", match };
     }
 
     function handleUtterance(rawText, options) {
@@ -507,31 +645,14 @@
           return m.itemId === match.matchedId;
         });
         if (idx !== -1) {
-          const bopped = activeMoles.splice(idx, 1)[0];
-          if (config.bopCooldownMs > 0) {
-            recentBops.push({
-              item: bopped.item,
-              holeIndex: bopped.holeIndex,
-              expiresAtMs: t + config.bopCooldownMs,
-            });
-          }
-          bops++;
-          unrecognizedCount = 0;
-          const roundComplete = bops >= config.roundTargetBops;
-          if (roundComplete) {
-            status = "round_complete";
-          }
-          return {
-            action: "bop",
-            sfx: "bop",
-            winSfx: roundComplete ? "round_win" : null,
-            roundComplete,
-            mole: bopped,
-            match,
-            bops,
-            roundTargetBops: config.roundTargetBops,
-          };
+          return applyBopAtIndex(idx, t, match, false, rawText);
         }
+      }
+
+      if (isDuplicateOfRecentPartial(rawText, t)) {
+        const dedupedId = lastPartialBop.itemId;
+        lastPartialBop = null;
+        return { action: "ignored_partial_dedupe", itemId: dedupedId, match };
       }
 
       // Unrecognized speech while moles are visible -> 2 retries then gentle prerecorded hint
@@ -539,6 +660,7 @@
         unrecognizedCount++;
         if (unrecognizedCount >= config.maxRetriesBeforeHint) {
           unrecognizedCount = 0;
+          streak = 0;
           const oldest = activeMoles[0];
           oldest.hinted = true;
           oldest.expiresAtMs = Math.max(oldest.expiresAtMs, t) + config.postHintGraceMs;
@@ -586,6 +708,12 @@
         tier: config.tier,
         bops,
         roundTargetBops: config.roundTargetBops,
+        score,
+        streak,
+        maxStreak,
+        streakMultiplier: getStreakMultiplier(streak),
+        isFinalRamp: isInFinalRamp(),
+        goldenSpawnedInRound,
         totalSpawns,
         totalHints,
         unrecognizedCount,
@@ -600,6 +728,7 @@
       start,
       stop,
       tick,
+      handlePartialUtterance,
       handleUtterance,
       finishHintPlayback,
       getGrammar,
@@ -610,8 +739,22 @@
   return {
     HOLE_COUNT,
     DEFAULT_BOP_COOLDOWN_MS,
+    BASE_BOP_POINTS,
+    QUICK_BOP_BONUS,
+    QUICK_BOP_RATIO,
+    GOLDEN_SPAWN_CHANCE,
+    FINAL_RAMP_REMAINING_BOPS,
+    FINAL_RAMP_PACE_FACTOR,
+    DEFAULT_PARTIAL_DEDUPE_MS,
+    BEST_SCORE_STORAGE_KEY,
     TIER_CONFIG,
+    getStreakMultiplier,
+    readBestScore,
+    updateBestScore,
+    formatScoreSummary,
+    formatHudHtml,
     getCanonicalConceptKey,
+    areConceptKeysEquivalent,
     normalizeUtteranceSet,
     isConfusablePair,
     filterItemsForSession,
