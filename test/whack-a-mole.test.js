@@ -1498,11 +1498,13 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   const swJs187 = fs.readFileSync(path.join(WEB_POC_DIR, "sw.js"), "utf8");
   const indexHtml187 = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
 
+  const swVerMatch187 = versionJs187.match(/apps4kids-webpoc-v(\d+)/);
+  const swVerNum187 = swVerMatch187 ? Number(swVerMatch187[1]) : 0;
   assert.ok(
-    versionJs187.includes('apps4kids-webpoc-v59') &&
-      swJs187.includes('apps4kids-webpoc-v59') &&
-      (indexHtml187.match(/SW v59/g) || []).length >= 2,
-    "Issue #187: SW cache version must be bumped in lockstep to SW v59 across version.js, sw.js, and index.html"
+    swVerNum187 >= 59 &&
+      swJs187.includes(`apps4kids-webpoc-v${swVerNum187}`) &&
+      (indexHtml187.match(new RegExp(`SW v${swVerNum187}`, "g")) || []).length >= 2,
+    `Issue #187: SW cache version must remain in lockstep (>= SW v59) across version.js, sw.js, and index.html`
   );
   assert.ok(
     whackCss187.includes("max-width: 244px;") &&
@@ -1525,6 +1527,180 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   );
 }
 
+// 24. Issue #191 — Arcade scoring/streaks/golden critter, instant partial-result voice, strict zero-duplicate concepts, and SW v60 lockstep
+{
+  const ConceptKey191 = require(path.join(WEB_POC_DIR, "shared", "concept-key.js"));
+  const WhackApp191 = require(path.join(WEB_POC_DIR, "games", "whack-a-mole", "app.js"));
+  const whackCss191 = fs.readFileSync(path.join(WEB_POC_DIR, "games", "whack-a-mole", "styles.css"), "utf8");
+  const versionJs191 = fs.readFileSync(path.join(WEB_POC_DIR, "core", "version.js"), "utf8");
+  const swJs191 = fs.readFileSync(path.join(WEB_POC_DIR, "sw.js"), "utf8");
+  const indexHtml191 = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
+
+  // 24a. SW v60 lockstep & plugin partial-voice flags
+  assert.ok(
+    versionJs191.includes("apps4kids-webpoc-v60") &&
+      swJs191.includes("apps4kids-webpoc-v60") &&
+      (indexHtml191.match(/SW v60/g) || []).length >= 2,
+    "Issue #191: SW cache version must be bumped in lockstep to SW v60 across version.js, sw.js, and index.html"
+  );
+  assert.strictEqual(WhackApp191.plugin.supportsPartialResults, true, "Issue #191: supportsPartialResults must be true");
+  assert.strictEqual(WhackApp191.plugin.focusedGrammarOnSkipCalib, true, "Issue #191: focusedGrammarOnSkipCalib must be true");
+  assert.strictEqual(WhackApp191.plugin.captureFrameSize, 2048, "Issue #191: captureFrameSize must be 2048");
+
+  // 24b. Strict zero-duplicate concept spawning (all forms of 7 including 10-frame 7 and 7th)
+  const sevenForms = [
+    { id: "num-digit-7", display_token: "7", spoken_text: "seven", label: "Number 7", accepted_utterances: ["seven", "7"] },
+    { id: "qty-tenframe-7", label: "10-frame 7", spoken_text: "seven", accepted_utterances: ["seven", "7"] },
+    { id: "qty-tenframe-label-only", label: "10-frame 7", accepted_utterances: ["seven"] },
+    { id: "qty-fingers-7", label: "7 fingers", spoken_text: "seven", accepted_utterances: ["seven"] },
+    { id: "qty-tally-7", label: "7 tally marks", spoken_text: "seven", accepted_utterances: ["seven"] },
+    { id: "qty-domino-7", label: "Domino 5 and 2", spoken_text: "seven", accepted_utterances: ["seven"] },
+    { id: "qty-dice-7", label: "Dice 6 and 1", spoken_text: "seven", accepted_utterances: ["seven"] },
+    { id: "num-word-seven", label: "seven", spoken_text: "seven", accepted_utterances: ["seven"] },
+    { id: "ord-7th", label: "7th", spoken_text: "seventh", accepted_utterances: ["seventh", "7th"] },
+  ];
+  for (const form of sevenForms) {
+    const key = ConceptKey191.getCanonicalConceptKey(form);
+    assert.ok(key === "num:7" || key === "ord:7", `Issue #191: ${form.id} must resolve to num:7 or ord:7 (got ${key})`);
+  }
+  for (let i = 0; i < sevenForms.length; i++) {
+    for (let j = i + 1; j < sevenForms.length; j++) {
+      assert.strictEqual(
+        engineMod.isConfusablePair(sevenForms[i], sevenForms[j]),
+        true,
+        `Issue #191: ${sevenForms[i].id} and ${sevenForms[j].id} must be confusable`
+      );
+    }
+  }
+  const sevenOnlyEng = engineMod.createWhackAMoleEngine({
+    items: sevenForms,
+    tier: 3,
+    voiceMatcher,
+    rng: () => 0,
+  });
+  sevenOnlyEng.start(0);
+  sevenOnlyEng.tick(0);
+  sevenOnlyEng.tick(2000);
+  sevenOnlyEng.tick(4000);
+  assert.strictEqual(
+    sevenOnlyEng.getState().activeMoles.length,
+    1,
+    "Issue #191: spawner must never co-spawn two forms of 7 (including 10-frame 7 and 7th)"
+  );
+
+  // 24c. Arcade scoring: quick-bop (+150), streak multipliers (x2 at 3+, x3 at 5+), golden 2x, duck-down reset, final-3 ramp, and Best Score storage
+  const arcadeItems = [
+    { id: "color-red", tier: 1, label: "Red", spoken_text: "red", accepted_utterances: ["red"] },
+    { id: "color-blue", tier: 1, label: "Blue", spoken_text: "blue", accepted_utterances: ["blue"] },
+    { id: "color-green", tier: 1, label: "Green", spoken_text: "green", accepted_utterances: ["green"] },
+    { id: "color-yellow", tier: 1, label: "Yellow", spoken_text: "yellow", accepted_utterances: ["yellow"] },
+    { id: "color-orange", tier: 1, label: "Orange", spoken_text: "orange", accepted_utterances: ["orange"] },
+    { id: "color-purple", tier: 1, label: "Purple", spoken_text: "purple", accepted_utterances: ["purple"] },
+  ];
+  const arcadeEng = engineMod.createWhackAMoleEngine({
+    items: arcadeItems,
+    tier: 1,
+    roundTargetBops: 6,
+    goldenSpawnChance: 0,
+    voiceMatcher,
+    rng: () => 0.5,
+  });
+  arcadeEng.start(1000);
+  arcadeEng.tick(1000);
+  const m1 = arcadeEng.getState().activeMoles[0];
+  // Quick bop (within 40% dwell) at streak 1 -> 150
+  const r1 = arcadeEng.handleUtterance(m1.item.spoken_text, { nowMs: 2000 });
+  assert.strictEqual(r1.action, "bop");
+  assert.strictEqual(r1.isQuickBop, true);
+  assert.strictEqual(r1.pointsAwarded, 150);
+  assert.strictEqual(r1.streak, 1);
+
+  // Slow bop (after 40% dwell) at streak 2 -> 100
+  arcadeEng.tick(3000);
+  const m2 = arcadeEng.getState().activeMoles[0];
+  const r2 = arcadeEng.handleUtterance(m2.item.spoken_text, { nowMs: 9000 });
+  assert.strictEqual(r2.isQuickBop, false);
+  assert.strictEqual(r2.pointsAwarded, 100);
+  assert.strictEqual(r2.streak, 2);
+
+  // Quick bop at streak 3 -> 150 * 2 = 300
+  arcadeEng.tick(10000);
+  const m3 = arcadeEng.getState().activeMoles[0];
+  const r3 = arcadeEng.handleUtterance(m3.item.spoken_text, { nowMs: 10500 });
+  assert.strictEqual(r3.streak, 3);
+  assert.strictEqual(r3.streakMultiplier, 2);
+  assert.strictEqual(r3.pointsAwarded, 300);
+  // Final-3 ramp engages when <= 3 bops remain (6 - 3 = 3)
+  assert.strictEqual(arcadeEng.getState().isFinalRamp, true, "Issue #191: final-3 speed ramp must engage when <= 3 bops remain");
+
+  // Guaranteed golden critter spawns when goldenSpawnChance=0 and remaining bops <= 2
+  arcadeEng.tick(11000);
+  const m4 = arcadeEng.getState().activeMoles[0];
+  const r4 = arcadeEng.handleUtterance(m4.item.spoken_text, { nowMs: 11500 });
+  assert.strictEqual(r4.streak, 4);
+  arcadeEng.tick(12000);
+  const m5 = arcadeEng.getState().activeMoles[0];
+  assert.strictEqual(m5.isGolden, true, "Issue #191: Golden Critter must be guaranteed at least once per round");
+  const r5 = arcadeEng.handleUtterance(m5.item.spoken_text, { nowMs: 12500 });
+  assert.strictEqual(r5.streak, 5);
+  assert.strictEqual(r5.streakMultiplier, 3);
+  assert.strictEqual(r5.isGolden, true);
+  assert.strictEqual(r5.pointsAwarded, 150 * 3 * 2, "Issue #191: Golden quick bop at streak 5 must award 900 pts");
+
+  // Streak resets gently on duck-down
+  arcadeEng.tick(13000);
+  arcadeEng.tick(30000);
+  assert.strictEqual(arcadeEng.getState().streak, 0, "Issue #191: streak must reset gently on mole duck-down");
+
+  // Best score persistence helper
+  const memStore = { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = String(v); } };
+  const b1 = engineMod.updateBestScore(1200, memStore);
+  assert.strictEqual(b1.isNewBest, true);
+  assert.strictEqual(b1.bestScore, 1200);
+  const b2 = engineMod.updateBestScore(900, memStore);
+  assert.strictEqual(b2.isNewBest, false);
+  assert.strictEqual(b2.bestScore, 1200);
+  assert.ok(engineMod.formatScoreSummary({ score: 1200, maxStreak: 5 }, b1).headline.includes("NEW BEST!"));
+
+  // 24d. Instant partial-result voice matching, no stop/retry on partials, and dedupe window on trailing final
+  const partialEng = engineMod.createWhackAMoleEngine({
+    items: arcadeItems,
+    tier: 1,
+    voiceMatcher,
+    rng: () => 0,
+  });
+  partialEng.start(1000);
+  partialEng.tick(1000);
+  const pMole = partialEng.getState().activeMoles[0];
+  // Partial "stop" must be ignored
+  const pStop = partialEng.handlePartialUtterance("stop", { nowMs: 1100 });
+  assert.strictEqual(pStop.action, "ignored_partial_command");
+  assert.strictEqual(partialEng.getState().status, "playing");
+  // Unrecognized partial must NOT increment retry counter
+  const pNoise = partialEng.handlePartialUtterance("banana", { nowMs: 1200 });
+  assert.strictEqual(pNoise.action, "ignored_partial");
+  assert.strictEqual(partialEng.getState().unrecognizedCount, 0);
+  // Matching partial bops immediately
+  const pBop = partialEng.handlePartialUtterance(pMole.item.spoken_text, { nowMs: 1300 });
+  assert.strictEqual(pBop.action, "bop");
+  assert.strictEqual(pBop.isPartial, true);
+  assert.strictEqual(partialEng.getState().bops, 1);
+  // Trailing final transcript within dedupe window must NOT double-count or increment retry
+  const trailingFinal = partialEng.handleUtterance(pMole.item.spoken_text, { nowMs: 1600 });
+  assert.strictEqual(trailingFinal.action, "ignored_partial_dedupe");
+  assert.strictEqual(partialEng.getState().bops, 1);
+  assert.strictEqual(partialEng.getState().unrecognizedCount, 0);
+
+  // 24e. CSS classes for HUD pill, golden critter, and floating +points popup
+  assert.ok(
+    whackCss191.includes(".whack-hud-pill") &&
+      whackCss191.includes(".mole-hole.golden") &&
+      whackCss191.includes(".golden-crown") &&
+      whackCss191.includes(".bop-score-pop"),
+    "Issue #191: styles.css must define .whack-hud-pill, .mole-hole.golden, .golden-crown, and .bop-score-pop"
+  );
+}
+
 console.log(
-  "WHACK-A-MOLE POC TESTS PASSED | Launcher, direct Play + optional Mic Check + version badge, anti-confusion spawner, canonical concept dedupe & bop cooldown, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW v16, >=44px mobile touch targets / compact fold, VAD/session lifecycle guards, ARIA tab / disclosure indicator, consolidated Version B Peek-then-Pop, A1 top-held belly panels, 3-layer pop-out dirt hole, and Issue #183 borderless Sunlit Clover 7-hole 2-3-2 meadow verified."
+  "WHACK-A-MOLE POC TESTS PASSED | Launcher, direct Play + optional Mic Check + version badge, anti-confusion spawner, canonical concept dedupe & bop cooldown, multi-mole voice matching, 2-retry hint + mic-gating, tier scaling, offline CSP/SW v16, >=44px mobile touch targets / compact fold, VAD/session lifecycle guards, ARIA tab / disclosure indicator, consolidated Version B Peek-then-Pop, A1 top-held belly panels, 3-layer pop-out dirt hole, Issue #183 borderless Sunlit Clover 7-hole 2-3-2 meadow, and Issue #191 arcade scoring/partial voice/zero-duplicate concepts verified."
 );

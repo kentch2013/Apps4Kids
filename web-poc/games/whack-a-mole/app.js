@@ -33,17 +33,19 @@
     return WHACK_CRITTERS[hash % WHACK_CRITTERS.length];
   }
 
-  function renderHeldCardCritter(species, mood, itemSrc, itemId, Critters) {
+  function renderHeldCardCritter(species, mood, itemSrc, itemId, Critters, isGolden) {
     const sp = WHACK_CRITTERS.includes(species) ? species : "fox";
     const safeSrc = String(itemSrc || "").replace(/"/g, "&quot;");
     const safeId = String(itemId || "").replace(/"/g, "&quot;");
     const halo = mood === "bopped" && Critters && typeof Critters.renderDizzyStarsSvg === "function"
       ? '<div class="dizzy-halo" aria-hidden="true">' + Critters.renderDizzyStarsSvg() + "</div>"
       : "";
+    const crown = isGolden ? '<span class="golden-crown" aria-hidden="true">&#9733;</span>' : "";
     const fallbackRef = false && Critters ? Critters.renderCritterMarkup(sp, { mood: mood }) : "";
     return (
       fallbackRef +
       '<div class="whack-critter-stage" data-whack-critter="' + sp + '" data-mood="' + mood + '">' +
+      crown +
       '<img class="whack-critter-img" src="' + WHACK_VISUALS_PREFIX + sp + '.webp" alt="" draggable="false" />' +
       '<div class="whack-held-card" data-item-id="' + safeId + '">' +
       (safeSrc ? '<img src="' + safeSrc + '" alt="" draggable="false" />' : "") +
@@ -68,6 +70,11 @@
         '<div class="mole-hole-front" aria-hidden="true">' + dirtFrontHtml + "</div>";
       boardEl.appendChild(hole);
     }
+    const hud = doc.createElement("div");
+    hud.className = "whack-hud-pill";
+    hud.setAttribute("aria-live", "polite");
+    hud.innerHTML = '<span class="whack-hud-score">0 pts</span>';
+    boardEl.appendChild(hud);
   }
 
   function createController(options) {
@@ -119,43 +126,44 @@
       peekTimers.clear();
       if (!boardEl) return;
       boardEl.querySelectorAll(".mole-hole").forEach(function (holeEl) {
-        holeEl.classList.remove("bopped", "peeking", "popped");
+        holeEl.classList.remove("bopped", "peeking", "popped", "golden");
         holeEl.removeAttribute("data-item-id");
-        const critterSlot = holeEl.querySelector(".mole-critter");
-        if (critterSlot) {
-          critterSlot.removeAttribute("data-critter");
-          critterSlot.removeAttribute("data-item-src");
-          critterSlot.innerHTML = "";
-        }
+        const popEl = holeEl.querySelector(".bop-score-pop");
+        if (popEl && popEl.parentNode) popEl.parentNode.removeChild(popEl);
+        const slot = holeEl.querySelector(".mole-critter");
+        if (slot) { slot.removeAttribute("data-critter"); slot.removeAttribute("data-item-src"); slot.innerHTML = ""; }
       });
     }
 
-    function triggerBopReaction(mole) {
+    function triggerBopReaction(mole, bopRes) {
       if (!boardEl || !mole || typeof mole.holeIndex !== "number") return;
       const idx = mole.holeIndex;
       const holeEl = boardEl.querySelectorAll(".mole-hole")[idx];
       if (!holeEl) return;
-      if (peekTimers.has(idx)) {
-        clearTimeout(peekTimers.get(idx));
-        peekTimers.delete(idx);
-      }
+      if (peekTimers.has(idx)) { clearTimeout(peekTimers.get(idx)); peekTimers.delete(idx); }
       if (bopTimers.has(idx)) clearTimeout(bopTimers.get(idx));
       holeEl.classList.remove("peeking");
-      const critterSlot = holeEl.querySelector(".mole-critter");
-      if (critterSlot) {
-        const species = critterSlot.getAttribute("data-critter") || pickWhackCritter(idx, mole.itemId);
-        const itemSrc = critterSlot.getAttribute("data-item-src") || "";
-        critterSlot.innerHTML = renderHeldCardCritter(species, "bopped", itemSrc, mole.itemId, Critters);
+      const slot = holeEl.querySelector(".mole-critter");
+      if (slot) {
+        const sp = slot.getAttribute("data-critter") || pickWhackCritter(idx, mole.itemId);
+        slot.innerHTML = renderHeldCardCritter(sp, "bopped", slot.getAttribute("data-item-src") || "", mole.itemId, Critters, Boolean(mole.isGolden));
+      }
+      const oldPop = holeEl.querySelector(".bop-score-pop");
+      if (oldPop && oldPop.parentNode) oldPop.parentNode.removeChild(oldPop);
+      if (doc && bopRes && bopRes.pointsAwarded > 0) {
+        const pop = doc.createElement("div");
+        pop.className = "bop-score-pop" + (bopRes.isGolden ? " golden-pop" : bopRes.isQuickBop ? " quick-pop" : "");
+        pop.setAttribute("aria-hidden", "true");
+        pop.textContent = "+" + bopRes.pointsAwarded + (bopRes.streakMultiplier > 1 ? " x" + bopRes.streakMultiplier : "");
+        holeEl.appendChild(pop);
       }
       holeEl.classList.add("bopped");
       bopTimers.set(idx, setTimeout(function () {
         bopTimers.delete(idx);
-        holeEl.classList.remove("bopped");
-        if (!holeEl.classList.contains("active") && critterSlot) {
-          critterSlot.removeAttribute("data-critter");
-          critterSlot.removeAttribute("data-item-src");
-          critterSlot.innerHTML = "";
-        }
+        holeEl.classList.remove("bopped", "golden");
+        const popEl = holeEl.querySelector(".bop-score-pop");
+        if (popEl && popEl.parentNode) popEl.parentNode.removeChild(popEl);
+        if (!holeEl.classList.contains("active") && slot) { slot.removeAttribute("data-critter"); slot.removeAttribute("data-item-src"); slot.innerHTML = ""; }
       }, BOP_REACTION_MS));
     }
 
@@ -167,6 +175,8 @@
       const isGated = Boolean(state.micGated || isPromptMicGated());
       renderStars(state.bops, state.roundTargetBops);
       setMicIndicator(isGated);
+      const hudEl = boardEl && typeof boardEl.querySelector === "function" ? boardEl.querySelector(".whack-hud-pill") : null;
+      if (hudEl && EngineMod && typeof EngineMod.formatHudHtml === "function") hudEl.innerHTML = EngineMod.formatHudHtml(state);
 
       const moleByHole = new Map();
       for (const m of activeMoles) {
@@ -187,19 +197,17 @@
           const isNewSpawn = holeEl.getAttribute("data-item-id") !== mole.itemId;
           holeEl.classList.add("active");
           holeEl.classList.toggle("hinted", Boolean(mole.hinted));
+          holeEl.classList.toggle("golden", Boolean(mole.isGolden));
           const asset = assetsManifest && assetsManifest.items && assetsManifest.items[mole.itemId];
           const src = asset && asset.visual ? "../" + asset.visual.svg : "";
           if (isNewSpawn) {
             holeEl.setAttribute("data-item-id", mole.itemId);
-            if (peekTimers.has(idx)) {
-              clearTimeout(peekTimers.get(idx));
-              peekTimers.delete(idx);
-            }
+            if (peekTimers.has(idx)) { clearTimeout(peekTimers.get(idx)); peekTimers.delete(idx); }
             if (critterSlot) {
               const species = pickWhackCritter(idx, mole.itemId);
               critterSlot.setAttribute("data-critter", species);
               critterSlot.setAttribute("data-item-src", src);
-              critterSlot.innerHTML = renderHeldCardCritter(species, "normal", src, mole.itemId, Critters);
+              critterSlot.innerHTML = renderHeldCardCritter(species, "normal", src, mole.itemId, Critters, Boolean(mole.isGolden));
             }
             holeEl.classList.add("peeking");
             holeEl.classList.remove("popped");
@@ -212,11 +220,8 @@
             }, PEEK_THEN_POP_MS));
           }
         } else {
-          if (peekTimers.has(idx)) {
-            clearTimeout(peekTimers.get(idx));
-            peekTimers.delete(idx);
-          }
-          holeEl.classList.remove("active", "hinted", "peeking", "popped");
+          if (peekTimers.has(idx)) { clearTimeout(peekTimers.get(idx)); peekTimers.delete(idx); }
+          holeEl.classList.remove("active", "hinted", "peeking", "popped", "golden");
           holeEl.removeAttribute("data-item-id");
           if (!bopTimers.has(idx) && critterSlot) {
             holeEl.classList.remove("bopped");
@@ -301,22 +306,28 @@
       }
     }
 
-    function onVoiceResult(payload) {
-      if (!engine) return;
-      const text = payload && payload.text ? payload.text : "";
-      if (!text) return;
-      const res = engine.handleUtterance(text, { nowMs: Date.now() });
-      if (res.action === "bop") {
-        playSfx("bop");
-        triggerBopReaction(res.mole);
-        renderBoard();
-        if (res.roundComplete) onRoundWin();
-      } else if (res.action === "hint") {
-        renderBoard();
-        playHintSequence(res.audioSequence);
-      } else if (res.action === "command" && res.command === "stop") {
-        onStopCommand();
+    function handleBopResult(res) {
+      playSfx("bop");
+      triggerBopReaction(res.mole, res);
+      renderBoard();
+      if (res.roundComplete) {
+        const best = EngineMod && typeof EngineMod.updateBestScore === "function" ? EngineMod.updateBestScore(res.score) : null;
+        onRoundWin(res.bops, res.roundTargetBops, "round_win", EngineMod && typeof EngineMod.formatScoreSummary === "function" ? EngineMod.formatScoreSummary(res, best) : null);
       }
+    }
+
+    function onPartialVoiceResult(payload) {
+      if (!engine || typeof engine.handlePartialUtterance !== "function" || !payload || !payload.text) return;
+      const res = engine.handlePartialUtterance(payload.text, { nowMs: Date.now() });
+      if (res.action === "bop") handleBopResult(res);
+    }
+
+    function onVoiceResult(payload) {
+      if (!engine || !payload || !payload.text) return;
+      const res = engine.handleUtterance(payload.text, { nowMs: Date.now() });
+      if (res.action === "bop") handleBopResult(res);
+      else if (res.action === "hint") { renderBoard(); playHintSequence(res.audioSequence); }
+      else if (res.action === "command" && res.command === "stop") onStopCommand();
     }
 
     function finishHintPlayback(nowMs) {
@@ -339,6 +350,7 @@
       renderBoard: renderBoard,
       handleTick: handleTick,
       onVoiceResult: onVoiceResult,
+      onPartialVoiceResult: onPartialVoiceResult,
       finishHintPlayback: finishHintPlayback,
       clearBopReactions: clearBopReactions,
       triggerBopReaction: triggerBopReaction,
@@ -351,9 +363,9 @@
     id: GAME_ID,
     boardId: "moleGrid",
     inputMode: "voice_only",
-    captureFrameSize: 4096,
-    focusedGrammarOnSkipCalib: false,
-    supportsPartialResults: false,
+    captureFrameSize: 2048,
+    focusedGrammarOnSkipCalib: true,
+    supportsPartialResults: true,
     tickIntervalMs: 250,
     initSetupUI: function (doc) {
       const boardEl = doc && typeof doc.getElementById === "function" ? doc.getElementById("moleGrid") : null;
