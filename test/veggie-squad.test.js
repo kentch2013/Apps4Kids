@@ -53,9 +53,9 @@ function assertRowInvariants(row, squadCount, tierConfig, ctx) {
 test("1. 4-tier curriculum ladder configs match Ages 5-9 specification", () => {
   const t1 = Engine.getTierConfig(1);
   assert.deepStrictEqual(t1.ops, ["+", "-"]);
-  assert.strictEqual(t1.minGates, 2);
-  assert.strictEqual(t1.maxGates, 2);
-  assert.strictEqual(t1.minSteps, 1);
+  assert.strictEqual(t1.minGates, 3);
+  assert.strictEqual(t1.maxGates, 3);
+  assert.strictEqual(t1.minSteps, 2);
   assert.strictEqual(t1.maxSteps, 2);
   assert.strictEqual(t1.maxSquad, 20);
   assert.strictEqual(t1.minTargets, 2);
@@ -64,7 +64,7 @@ test("1. 4-tier curriculum ladder configs match Ages 5-9 specification", () => {
   const t2 = Engine.getTierConfig(2);
   assert.deepStrictEqual(t2.ops, ["+", "-", "*", "/"]);
   assert.deepStrictEqual(t2.mulDivFactors, [2]);
-  assert.strictEqual(t2.minGates, 2);
+  assert.strictEqual(t2.minGates, 3);
   assert.strictEqual(t2.maxGates, 3);
   assert.strictEqual(t2.minSteps, 2);
   assert.strictEqual(t2.maxSteps, 2);
@@ -553,23 +553,39 @@ test("11. Victory barrage pops matching Zombie Boss shield and celebrates win", 
   ctrl.startRound(1000);
 
   let ts = 1100;
-  while (ctrl.getState().status === "playing") {
+  let safety = 0;
+  while (ctrl.getState().status === "playing" && safety < 25) {
+    safety += 1;
     const optGate = ctrl.getState().activeRow.find((g) => g.isOptimal);
     const spoken = ArithmeticVoice.buildArithmeticGrammar([optGate], { includeUnk: false })[0];
     const res = ctrl.onVoiceResult({ text: spoken, timestampMs: ts });
     assert.ok(res && res.matched, "Optimal spoken command must match: " + spoken);
     const prevWave = ctrl.getState().waveIndex;
-    for (let i = 0; i < 30 && ctrl.getState().status === "playing" && ctrl.getState().waveIndex === prevWave; i++) {
+    const prevBosses = ctrl.getState().bossesDefeated;
+    for (
+      let i = 0;
+      i < 30 &&
+      ctrl.getState().status === "playing" &&
+      ctrl.getState().waveIndex === prevWave &&
+      ctrl.getState().bossesDefeated === prevBosses;
+      i++
+    ) {
       ts += 100;
       ctrl.handleTick(ts);
     }
     if (ctrl.getState().status === "playing") {
-      ts += 350;
-      ctrl.handleTick(ts);
+      if (ctrl.getVisualState(ts).victoryBarrage) {
+        ts += 650;
+        ctrl.handleTick(ts);
+      } else {
+        ts += 350;
+        ctrl.handleTick(ts);
+      }
     }
   }
 
   assert.strictEqual(ctrl.getState().status, "won");
+  assert.strictEqual(ctrl.getState().bossesDefeated, 3, "Must defeat 3 bosses to win");
   assert.strictEqual(ctrl.getVisualState(ts).victoryBarrage, true, "Victory must trigger full-squad veggie barrage");
   assert.ok(sfxLog.includes("veggie_victory"), "Victory must play veggie_victory SFX");
   assert.ok(ctrl.getVisualState(ts).projectileCount >= 6, "Victory barrage must spawn multi-veggie volley");
@@ -866,6 +882,114 @@ test("17. Issue #177: Verbalized-only shooting, mid-volley lane switch, 5-HP gat
   assert.ok(afterBreak.gateHp.every((hp) => hp === 5), "Next wave gates must reset to 5 HP");
 });
 
+test("18. Issue #182: min-3 lanes, min-2-step 1-answer unreachability (4,000 rounds), 3-boss win run, and forgiving missed-boss retry", () => {
+  assert.strictEqual(Engine.BOSSES_TO_WIN, 3, "BOSSES_TO_WIN must equal 3");
+
+  // Fuzz 1,000 rounds per tier (4,000 total) for >= 3 lanes and 1-answer unreachability
+  for (const tier of [1, 2, 3, 4]) {
+    for (let i = 0; i < 1000; i++) {
+      const s = Engine.createGameState({ tier: tier, seed: tier * 20000 + i + 1 });
+      assert.strictEqual(s.bossesDefeated, 0);
+      assert.strictEqual(s.targetBosses, 3);
+      assert.ok(s.totalSteps >= 2, `Tier ${tier} seed ${i}: totalSteps must be >= 2`);
+      assert.ok(
+        Array.isArray(s.activeRow) && s.activeRow.length >= 3,
+        `Tier ${tier} seed ${i}: activeRow must have >= 3 lanes`
+      );
+      assert.strictEqual(
+        s.targets.includes(s.startSquad),
+        false,
+        `Tier ${tier} seed ${i}: startSquad ${s.startSquad} must not already be a target`
+      );
+      for (const g of s.activeRow) {
+        const out = Engine.applyGate(s.squadCount, g);
+        assert.strictEqual(
+          s.targets.includes(out),
+          false,
+          `Tier ${tier} seed ${i}: Wave 0 gate ${g.label} (${s.squadCount} -> ${out}) must not reach a target in 1 answer`
+        );
+      }
+    }
+  }
+
+  // 3-boss victory progression: Boss 1 and Boss 2 continue playing; Boss 3 wins
+  const run = Engine.createGameState({ tier: 1, seed: 18201 });
+  let bossesSeen = 0;
+  let guard = 0;
+  while (run.status === "playing" && guard < 20) {
+    guard += 1;
+    const optIdx = run.activeRow.findIndex((g) => g.isOptimal);
+    assert.ok(optIdx >= 0, "Each wave must have an optimal gate");
+    const ev = Engine.selectGate(run, optIdx);
+    assert.strictEqual(ev.ok, true);
+    if (ev.bossOutcome === "boss_defeated") {
+      bossesSeen += 1;
+      assert.strictEqual(run.status, "playing", "Defeating Boss " + bossesSeen + " must continue run");
+      assert.strictEqual(run.waveIndex, 0, "Next boss must start at wave 0");
+      assert.ok(run.activeRow.length >= 3, "Next boss must have >= 3 lanes");
+    }
+  }
+  assert.strictEqual(bossesSeen, 2, "Must pass through 2 intermediate boss defeats before winning");
+  assert.strictEqual(run.bossesDefeated, 3);
+  assert.strictEqual(run.status, "won");
+  assert.strictEqual(run.lives, 3);
+
+  // Forgiving missed-boss rule (Option B): missing final wave costs 1 life and retries same boss until lives === 0
+  const retryState = Engine.createGameState({ tier: 1, seed: 18202 });
+  let livesBefore = retryState.lives;
+  let missedRetries = 0;
+  for (let attempt = 0; attempt < 12 && retryState.status === "playing"; attempt++) {
+    while (retryState.waveIndex < retryState.totalSteps - 1 && retryState.status === "playing") {
+      const optIdx = retryState.activeRow.findIndex((g) => g.isOptimal);
+      Engine.selectGate(retryState, optIdx >= 0 ? optIdx : 0);
+    }
+    const nonTargetIdx = retryState.activeRow.findIndex(
+      (g) => !retryState.targets.includes(Engine.applyGate(retryState.squadCount, g))
+    );
+    assert.ok(nonTargetIdx >= 0, "Final wave must have a non-target distractor gate");
+    const missEv = Engine.selectGate(retryState, nonTargetIdx);
+    assert.strictEqual(retryState.lives, livesBefore - 1, "Missed boss must deduct exactly 1 life");
+    livesBefore = retryState.lives;
+    if (retryState.lives > 0) {
+      missedRetries += 1;
+      assert.strictEqual(missEv.bossOutcome, "boss_missed_retry");
+      assert.strictEqual(retryState.status, "playing");
+      assert.strictEqual(retryState.bossesDefeated, 0);
+      assert.strictEqual(retryState.waveIndex, 0);
+    } else {
+      assert.strictEqual(missEv.bossOutcome, "run_lost");
+      assert.strictEqual(retryState.status, "lost");
+    }
+  }
+  assert.strictEqual(missedRetries, 2, "Player must get 2 retries before losing on 3rd life");
+  assert.strictEqual(retryState.status, "lost");
+  assert.strictEqual(retryState.lives, 0);
+
+  // HUD boss pill + stars tracking during 3-boss run
+  const starCalls = [];
+  const { boardEl } = createMockDom();
+  const ctrl = VeggieApp.createController({
+    engineMod: Engine,
+    voiceMod: ArithmeticVoice,
+    boardEl: boardEl,
+    renderStars: (filled, total) => starCalls.push({ filled, total }),
+    victoryBarrageMs: 400,
+    roundBreakDelayMs: 200,
+  });
+  ctrl.createEngineForSession([], { tier: 1 }, { seed: 18203 });
+  ctrl.startRound(1000);
+  const hud = boardEl.children[0];
+  const bossPill = hud.children.find((el) => el.className === "veggie-boss-pill");
+  assert.ok(bossPill, "HUD must render .veggie-boss-pill");
+  assert.strictEqual(bossPill.textContent, "Boss 1/3");
+  assert.deepStrictEqual(starCalls[starCalls.length - 1], { filled: 0, total: 3 });
+
+  // Verbalized-only shooting invariant: zero projectiles while silent
+  ctrl.handleTick(1400);
+  assert.strictEqual(ctrl.getVisualState(1400).answeredLaneIndex, -1);
+  assert.strictEqual(ctrl.getVisualState(1400).projectileCount, 0);
+});
+
 if (!process.exitCode) {
-  console.log("VEGGIE SQUAD TESTS PASSED (" + passed + "/17)");
+  console.log("VEGGIE SQUAD TESTS PASSED (" + passed + "/18)");
 }

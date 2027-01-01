@@ -272,13 +272,27 @@
     const squad = state ? state.squadCount : 0;
     const targets = state && Array.isArray(state.targets) ? state.targets.join(", ") : "";
     const lives = state ? state.lives : 0;
+    const bossesDefeated = state ? Number(state.bossesDefeated) || 0 : 0;
+    const targetBosses = state ? Number(state.targetBosses) || 3 : 3;
     if (won) {
       return {
         status: "won",
         headline: "Boss Shield Popped!",
-        detail: "Final Squad: " + squad + " \u00b7 Lives Left: " + lives + "/" + (state.maxLives || 3),
+        detail:
+          "Bosses: " +
+          bossesDefeated +
+          "/" +
+          targetBosses +
+          " \u00b7 Final Squad: " +
+          squad +
+          " \u00b7 Lives Left: " +
+          lives +
+          "/" +
+          (state.maxLives || 3),
         squadCount: squad,
         livesRemaining: lives,
+        bossesDefeated: bossesDefeated,
+        targetBosses: targetBosses,
         cheeringCritters: CHEERING_CRITTERS.slice(),
       };
     }
@@ -287,16 +301,22 @@
       headline: "Nice Try, Veggie Squad!",
       detail:
         lives <= 0
-          ? "Out of lives \u2014 let's run the bridge again!"
+          ? "Bosses: " +
+            bossesDefeated +
+            "/" +
+            targetBosses +
+            " \u00b7 Out of lives \u2014 let's run the bridge again!"
           : "Final Squad: " + squad + " (Targets: " + targets + ")",
       squadCount: squad,
       livesRemaining: lives,
+      bossesDefeated: bossesDefeated,
+      targetBosses: targetBosses,
       cheeringCritters: CHEERING_CRITTERS.slice(),
     };
   }
 
   function computeLaneCenterX(laneIndex, laneCount, widthAtY, canvasWidth) {
-    const count = Math.max(1, Number(laneCount) || 2);
+    const count = Math.max(1, Number(laneCount) || 3);
     const idx = Math.max(0, Math.min(count - 1, Number(laneIndex) || 0));
     const leftEdge = (canvasWidth - widthAtY) / 2;
     const laneW = widthAtY / count;
@@ -491,7 +511,7 @@
         ? state.activeRow.length
         : state && state.tierConfig
           ? state.tierConfig.maxGates
-          : 2;
+          : 3;
 
     const waveProgress =
       typeof snapshot.waveProgress === "number"
@@ -724,7 +744,7 @@
     const activeGateTop = gateY - activeBoxH / 2;
 
     // 4. Pedagogical Ghostly Lane Result Previews (strictly bounded behind each descending gate)
-    if (!inRoundBreakDelay && state && Array.isArray(state.activeRow) && state.activeRow.length > 0) {
+    if (!inRoundBreakDelay && !snapshot.victoryBarrage && state && Array.isArray(state.activeRow) && state.activeRow.length > 0) {
       const ghostHeight = Math.round(44 + waveProgress * 32);
       const ghostTop = Math.max(BRIDGE_TOP_Y + 2, activeGateTop - ghostHeight - 4);
       const ghostMidY = ghostTop + ghostHeight / 2;
@@ -748,7 +768,7 @@
     }
 
     // 5. Active Descending Chunky Jelly-Glass Math Gates
-    if (!inRoundBreakDelay && state && Array.isArray(state.activeRow) && state.activeRow.length > 0) {
+    if (!inRoundBreakDelay && !snapshot.victoryBarrage && state && Array.isArray(state.activeRow) && state.activeRow.length > 0) {
       const gateW = bridgeWidthAtY(gateY);
       const count = state.activeRow.length;
       const slotW = gateW / count;
@@ -1056,7 +1076,7 @@
           ? state.activeRow.length
           : state && state.tierConfig
             ? state.tierConfig.maxGates
-            : 2;
+            : 3;
       return computeLaneCenterX(laneIdx, count, bridgeWidthAtY(420), CANVAS_WIDTH);
     }
 
@@ -1151,11 +1171,16 @@
       timerWrap.appendChild(timerLabel);
       timerWrap.appendChild(timerBar);
 
+      const bossPill = doc.createElement("span");
+      bossPill.className = "veggie-boss-pill";
+      bossPill.setAttribute("aria-label", "Boss progress");
+
       const heardPill = doc.createElement("div");
       heardPill.className = "veggie-heard-pill";
       heardPill.setAttribute("aria-live", "polite");
 
       hud.appendChild(livesEl);
+      hud.appendChild(bossPill);
       hud.appendChild(timerWrap);
       hud.appendChild(heardPill);
 
@@ -1187,6 +1212,7 @@
         hud,
         livesEl,
         lifeIcons,
+        bossPill,
         waveTag,
         speedTag,
         timerBar,
@@ -1254,6 +1280,8 @@
         squadCount: state ? state.squadCount : 0,
         lives: state ? state.lives : 0,
         maxLives: state ? state.maxLives : 3,
+        bossesDefeated: state ? Number(state.bossesDefeated) || 0 : 0,
+        targetBosses: state ? Number(state.targetBosses) || 3 : 3,
         waveIndex: state ? state.waveIndex : 0,
         totalSteps: state ? state.totalSteps : 0,
         waveDurationMs: dur,
@@ -1289,7 +1317,9 @@
       const ts = typeof nowMs === "number" ? nowMs : lastTickMs;
       const vis = getVisualState(ts);
 
-      renderStars(state.waveIndex, Math.max(1, state.totalSteps));
+      const targetBosses = Math.max(1, Number(state.targetBosses) || 3);
+      const bossesDefeated = Math.max(0, Number(state.bossesDefeated) || 0);
+      renderStars(bossesDefeated, targetBosses);
       setMicIndicator(
         vis.inLifeLossAnim || vis.inRoundBreakDelay || vis.victoryBarrage || state.status !== "playing"
       );
@@ -1310,6 +1340,10 @@
           }
         }
 
+        if (nodes.bossPill) {
+          const shownBoss = Math.min(bossesDefeated + 1, targetBosses);
+          nodes.bossPill.textContent = "Boss " + shownBoss + "/" + targetBosses;
+        }
         const shownWave = Math.min(state.waveIndex + 1, Math.max(1, state.totalSteps));
         nodes.waveTag.textContent = "Wave " + shownWave + "/" + Math.max(1, state.totalSteps);
         nodes.speedTag.textContent = vis.isSlowMo ? "Slow-Mo" : (state.waveDurationMs / 1000).toFixed(1) + "s";
@@ -1430,7 +1464,7 @@
 
     function breakGate(laneIndex, hitGateY, ts) {
       const prevLaneCount =
-        Array.isArray(state.activeRow) && state.activeRow.length > 0 ? state.activeRow.length : 2;
+        Array.isArray(state.activeRow) && state.activeRow.length > 0 ? state.activeRow.length : 3;
       const matchedGate = state.activeRow && state.activeRow[laneIndex];
       const matchedOp = matchedGate ? matchedGate.op : "+";
 
@@ -1464,6 +1498,20 @@
         playSfx("veggie_life_fade");
         pendingEndSummary = buildRoundSummary(state);
         dispatchEndIfReady(ts);
+      } else if (ev.bossOutcome === "boss_defeated") {
+        victoryBarrageUntilMs = victoryBarrageMs > 0 ? ts + victoryBarrageMs : 0;
+        spawnVictoryBarrage();
+        playSfx("veggie_victory");
+        if (victoryBarrageUntilMs === 0) {
+          initGateHpForState();
+        }
+      } else if (ev.bossOutcome === "boss_missed_retry") {
+        lifeLossAnimStartMs = ts;
+        lifeLossAnimUntilMs = lifeLossAnimMs > 0 ? ts + lifeLossAnimMs : 0;
+        playSfx("veggie_life_fade");
+        if (lifeLossAnimUntilMs === 0) {
+          initGateHpForState();
+        }
       } else {
         roundBreakUntilMs = roundBreakDelayMs > 0 ? ts + roundBreakDelayMs : 0;
         if (roundBreakUntilMs === 0) {
@@ -1546,10 +1594,28 @@
         }
       }
 
-      const isBarrage = victoryBarrageUntilMs > 0 && ts < victoryBarrageUntilMs;
+      let inVictoryBarrage = false;
+      if (victoryBarrageUntilMs > 0) {
+        if (ts < victoryBarrageUntilMs) {
+          inVictoryBarrage = true;
+        } else {
+          victoryBarrageUntilMs = 0;
+          if (state.status === "playing") {
+            waveElapsedMs = 0;
+            answeredLaneIndex = -1;
+            projectiles = [];
+            initGateHpForState();
+            currentLaneIndex = 0;
+            targetSquadX = computeLaneXForState(0);
+            squadX = targetSquadX;
+            inVictoryBarrage = true;
+          }
+        }
+      }
+      const isBarrage = inVictoryBarrage;
       let gateBrokenThisTick = false;
 
-      if (state.status === "playing" && !inRoundBreakDelay && !inLifeLossAnim) {
+      if (state.status === "playing" && !inRoundBreakDelay && !inLifeLossAnim && !inVictoryBarrage) {
         waveElapsedMs += dt;
         const currentGateY = computeGateY(waveElapsedMs, state.waveDurationMs);
 
@@ -1631,10 +1697,10 @@
         }
         projectiles = nextProjectiles;
 
+        if (isBarrage && dt > 0) {
+          spawnProjectile(squadX + ((projectileSeq % 3) - 1) * 18, 386, 8, -1);
+        }
         if (pendingEndSummary && !endDispatched) {
-          if (isBarrage && dt > 0) {
-            spawnProjectile(squadX + ((projectileSeq % 3) - 1) * 18, 386, 8, -1);
-          }
           dispatchEndIfReady(ts);
         }
       }
@@ -1661,10 +1727,11 @@
         return { matched: false, stopped: true };
       }
 
-      // Reject utterances during post-break delay or active life-loss animation
+      // Reject utterances during post-break delay, life-loss animation, or boss victory barrage
       if (
         (roundBreakUntilMs > 0 && ts < roundBreakUntilMs) ||
-        (lifeLossAnimUntilMs > 0 && ts < lifeLossAnimUntilMs)
+        (lifeLossAnimUntilMs > 0 && ts < lifeLossAnimUntilMs) ||
+        (victoryBarrageUntilMs > 0 && ts < victoryBarrageUntilMs)
       ) {
         return null;
       }

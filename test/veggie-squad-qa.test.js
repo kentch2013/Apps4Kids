@@ -153,13 +153,27 @@ function testFourTierStressAndVoiceCollisions() {
       totalRounds += 1;
 
       let safety = 0;
-      while (state.status === "playing" && safety < 32) {
+      while (state.status === "playing" && safety < 48) {
         safety += 1;
         const row = state.activeRow;
         assert.ok(
-          Array.isArray(row) && row.length >= 2,
-          `Tier ${tier} seed ${seed}: activeRow must have >= 2 gates`
+          Array.isArray(row) && row.length >= 3,
+          `Tier ${tier} seed ${seed}: activeRow must have >= 3 gates`
         );
+        if (state.waveIndex === 0) {
+          assert.strictEqual(
+            state.targets.includes(state.startSquad),
+            false,
+            `Tier ${tier} seed ${seed}: startSquad must not be a target`
+          );
+          for (const g0 of row) {
+            assert.strictEqual(
+              state.targets.includes(Engine.applyGate(state.squadCount, g0)),
+              false,
+              `Tier ${tier} seed ${seed}: Wave 0 gate ${g0.label} must not reach target in 1 step`
+            );
+          }
+        }
 
         for (let gIdx = 0; gIdx < row.length; gIdx++) {
           const g = row[gIdx];
