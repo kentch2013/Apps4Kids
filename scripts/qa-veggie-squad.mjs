@@ -208,10 +208,23 @@ async function speakAndBreakGate(page, phrase, opts = {}) {
   for (let i = 0; i < 30; i++) {
     await page.evaluate(() => window.__APPS4KIDS_QA__.advanceTime(100));
     gs = await page.evaluate(() => window.__APPS4KIDS_QA__.getGameState());
-    if (gs.state.status !== "playing" || gs.visual.inRoundBreakDelay) break;
+    if (
+      gs.state.status !== "playing" ||
+      gs.visual.inRoundBreakDelay ||
+      gs.visual.victoryBarrage ||
+      gs.visual.inLifeLossAnim
+    ) {
+      break;
+    }
   }
-  if (gs && gs.state.status === "playing" && gs.visual.inRoundBreakDelay) {
-    await page.evaluate(() => window.__APPS4KIDS_QA__.advanceTime(1600));
+  if (gs && gs.state.status === "playing") {
+    if (gs.visual.inRoundBreakDelay) {
+      await page.evaluate(() => window.__APPS4KIDS_QA__.advanceTime(1600));
+    } else if (gs.visual.victoryBarrage) {
+      await page.evaluate(() => window.__APPS4KIDS_QA__.advanceTime(1200));
+    } else if (gs.visual.inLifeLossAnim) {
+      await page.evaluate(() => window.__APPS4KIDS_QA__.advanceTime(1100));
+    }
   }
   return page.evaluate(() => window.__APPS4KIDS_QA__.getGameState());
 }
@@ -392,12 +405,14 @@ async function main() {
       let isOfflineMode = false;
       page.on("requestfailed", (req) => {
         if (isOfflineMode) return;
+        const errText = req.failure() ? req.failure().errorText : "";
+        if (errText === "net::ERR_ABORTED") return;
         const u = req.url();
         if (
           !u.includes("/spike-voice/vendor/vosk/") &&
           !u.includes("/assets/audio/sfx/veggie_")
         ) {
-          networkFailures.push(`[${vp.name}] FAILED ${u}`);
+          networkFailures.push(`[${vp.name}] FAILED ${u} (${errText || "unknown"})`);
         }
       });
 
@@ -407,9 +422,10 @@ async function main() {
       });
       await page.locator("#hubGamesCard").waitFor({ state: "visible" });
       const badge = await page.locator("#appVersionBadge").textContent();
+      const swMatch = badge ? badge.match(/SW v(\d+)/) : null;
       assert.ok(
-        badge && badge.includes("SW v57"),
-        `Expected SW v57 in badge, got: ${badge}`
+        swMatch && Number(swMatch[1]) >= 62,
+        `Expected SW v62+ in badge, got: ${badge}`
       );
       await page.evaluate(() => navigator.serviceWorker.ready);
       await openGamesFromHubIfVisible(page);
@@ -624,15 +640,23 @@ async function main() {
           await auditLayout(page, vp.width, `${vp.name}-tier34-active`);
         }
 
-        // Complete tier to won
-        for (let step = 0; step < 20; step++) {
+        // Complete 3-boss tier run to won
+        for (let step = 0; step < 25; step++) {
           const st = await page.evaluate(() =>
             window.__APPS4KIDS_QA__.getGameState()
           );
           if (st.state.status !== "playing") break;
+          assert.ok(
+            Array.isArray(st.state.activeRow) && st.state.activeRow.length >= 3,
+            `Tier ${tier}: expected >= 3 lanes`
+          );
           const opt = st.state.activeRow.find((g) => g.isOptimal);
           await speakAndBreakGate(page, phraseForGate(opt));
         }
+        const wonState = await page.evaluate(() =>
+          window.__APPS4KIDS_QA__.getGameState()
+        );
+        assert.equal(wonState.state.bossesDefeated, 3, `Tier ${tier}: expected 3 bosses defeated`);
         await page.evaluate(() => window.__APPS4KIDS_QA__.advanceTime(1200));
         await page.locator("#screenWin:not([hidden])").waitFor({ state: "visible" });
         const winSummary = await page.locator("#winSummary").textContent();
@@ -744,9 +768,17 @@ async function main() {
         window.__APPS4KIDS_QA__.getGameState()
       );
       assert.equal(replayState.state.lives, 3);
+      assert.equal(replayState.state.bossesDefeated, 0);
       assert.equal(replayState.state.waveIndex, 0);
       assert.equal(replayState.state.status, "playing");
-      assert.ok(replayState.state.activeRow.length >= 2);
+      assert.ok(replayState.state.activeRow.length >= 3);
+      await page.waitForFunction(
+        () => {
+          const gs = window.__APPS4KIDS_QA__ && window.__APPS4KIDS_QA__.getGameState();
+          return gs && gs.visual && gs.visual.spritesLoaded === gs.visual.spritesTotal;
+        },
+        { timeout: 4000 }
+      );
 
       // Collect telemetry from this viewport
       await collectTelemetry(page, aggTelemetry);
@@ -776,7 +808,7 @@ async function main() {
     console.log("\n## Veggie Squad E2E QA Summary\n");
     console.log("| Pillar | Status | Details |");
     console.log("| --- | --- | --- |");
-    console.log("| 1. Hub, Wizard & Offline SW v57 | PASS | 375x667 & 1280x800, offline reload 200, 5 WAVs + 5 Option C sprites fetched offline |");
+    console.log("| 1. Hub, Wizard & Offline SW v62+ | PASS | 375x667 & 1280x800, offline reload 200, 5 WAVs + 5 Option C sprites fetched offline |");
     console.log("| 2. Live 4-Tier Gameplay | PASS | Tiers 1-4 won, voice-only canvas, distractor/partial, 3-lives timeout & replay |");
     console.log(`| 3. WebAudio SFX Telemetry | PASS | decodeSuccesses=${aggTelemetry.decodeSuccesses}, decodeErrors=${aggTelemetry.decodeErrors}, bufferSourceStarts=${aggTelemetry.bufferSourceStarts} |`);
     console.log(`| 4. Layout & Canvas | PASS | 0 overflow, 0 [hidden] leaks, 0 <44px targets, distinctColors=${canvasStatsReport?.distinctColors} |`);

@@ -10,6 +10,7 @@
   "use strict";
 
   const INITIAL_LIVES = 3;
+  const BOSSES_TO_WIN = 3;
   const BASELINE_WAVE_MS = 10000;
   const TIER1_BASELINE_WAVE_MS = 12000;
   const SLOW_MO_STEP_MS = 2000;
@@ -32,9 +33,9 @@
       label: "Tier 1 (Ages 5-6)",
       ops: Object.freeze(["+", "-"]),
       mulDivFactors: Object.freeze([]),
-      minGates: 2,
-      maxGates: 2,
-      minSteps: 1,
+      minGates: 3,
+      maxGates: 3,
+      minSteps: 2,
       maxSteps: 2,
       minSquad: MIN_SQUAD_COUNT,
       maxSquad: 20,
@@ -49,7 +50,7 @@
       label: "Tier 2 (Ages 6-7)",
       ops: Object.freeze(["+", "-", "*", "/"]),
       mulDivFactors: Object.freeze([2]),
-      minGates: 2,
+      minGates: 3,
       maxGates: 3,
       minSteps: 2,
       maxSteps: 2,
@@ -322,6 +323,7 @@
     const targets = Array.isArray(options.targets) ? options.targets : [];
     const remainingSteps = Number(options.remainingSteps) || 1;
     const forcedOptimalGate = options.forcedOptimalGate || null;
+    const forbidTargets = Boolean(options.forbidTargets);
 
     const chosen = [];
     const usedOperands = new Set();
@@ -381,8 +383,9 @@
         if (preferDifferentOp && chosen.some(function (c) { return c.op === g.op; })) {
           continue;
         }
-        // Avoid accidental duplicate target-hitting gates on final wave unless needed
+        // Avoid accidental duplicate target-hitting gates on final wave or Wave 0 1-step hits
         const nextN = applyGate(squadCount, g);
+        if (forbidTargets && targets.includes(nextN)) continue;
         const isAlsoOptimal =
           remainingSteps === 1 ? targets.includes(nextN) : false;
         chosen.push(makeGate(g.op, g.operand, isAlsoOptimal));
@@ -447,9 +450,10 @@
     const targetCount = randInt(rng, tierConfig.minTargets, tierConfig.maxTargets);
     const startSquad = pickStartSquad(tierConfig, rng);
 
-    // Build a primary optimal path of length totalSteps
+    // Build a primary optimal path of length totalSteps (guaranteeing >= 2 steps to reach target)
     const plannedGates = [];
     let cursor = startSquad;
+    let firstStepSquad = null;
     for (let step = 0; step < totalSteps; step++) {
       const cands = buildCandidateGates(cursor, tierConfig, { allowWideAddSub: false });
       shuffleInPlace(cands, rng);
@@ -457,12 +461,24 @@
       const preferred = cands.filter(function (g) {
         const nextN = applyGate(cursor, g);
         if (nextN === cursor) return false;
+        if (isLast && (nextN === startSquad || nextN === firstStepSquad)) {
+          return false;
+        }
         if (!isLast && tierConfig.mulDivFactors.length > 0) {
           return hasDivisibleFactor(nextN, tierConfig);
         }
         return true;
       });
-      const pool = preferred.length > 0 ? preferred : cands;
+      let pool = preferred;
+      if (pool.length === 0 && isLast) {
+        pool = cands.filter(function (g) {
+          const nextN = applyGate(cursor, g);
+          return nextN !== startSquad && nextN !== firstStepSquad;
+        });
+      }
+      if (pool.length === 0) {
+        pool = cands;
+      }
       const mulDiv = pool.filter(function (g) {
         return g.op === "*" || g.op === "/";
       });
@@ -472,6 +488,9 @@
           : pool[0];
       plannedGates.push(makeGate(chosenGate.op, chosenGate.operand, true));
       cursor = applyGate(cursor, chosenGate);
+      if (step === 0) {
+        firstStepSquad = cursor;
+      }
     }
 
     const primaryTarget = cursor;
@@ -488,7 +507,12 @@
         const g = cands[randInt(rng, 0, cands.length - 1)];
         alt = applyGate(alt, g);
       }
-      if (alt >= tierConfig.minSquad && alt <= tierConfig.maxSquad) {
+      if (
+        alt >= tierConfig.minSquad &&
+        alt <= tierConfig.maxSquad &&
+        alt !== startSquad &&
+        alt !== firstStepSquad
+      ) {
         targetSet.add(alt);
       }
     }
@@ -496,14 +520,20 @@
     // Fallback to guarantee targetCount distinct targets in [minSquad, maxSquad]
     let fallbackVal = tierConfig.minSquad;
     while (targetSet.size < targetCount && fallbackVal <= tierConfig.maxSquad) {
-      if (!targetSet.has(fallbackVal)) {
+      if (
+        !targetSet.has(fallbackVal) &&
+        fallbackVal !== startSquad &&
+        fallbackVal !== firstStepSquad
+      ) {
         targetSet.add(fallbackVal);
       }
       fallbackVal += 2;
     }
     fallbackVal = tierConfig.minSquad;
     while (targetSet.size < targetCount && fallbackVal <= tierConfig.maxSquad) {
-      targetSet.add(fallbackVal);
+      if (fallbackVal !== startSquad && fallbackVal !== firstStepSquad) {
+        targetSet.add(fallbackVal);
+      }
       fallbackVal += 1;
     }
 
@@ -515,6 +545,7 @@
       targets: targets,
       remainingSteps: totalSteps,
       forcedOptimalGate: plannedGates[0],
+      forbidTargets: true,
     });
 
     let previewRow = null;
@@ -549,6 +580,8 @@
       status: "playing",
       lives: INITIAL_LIVES,
       maxLives: INITIAL_LIVES,
+      bossesDefeated: 0,
+      targetBosses: BOSSES_TO_WIN,
       waveDurationMs: tierConfig.initialWaveMs || BASELINE_WAVE_MS,
       optimalStreak: 0,
       waveIndex: 0,
@@ -592,17 +625,57 @@
     return state.waveDurationMs;
   }
 
-  function advanceToNextWave(state, nextSquad) {
+  function advanceToNextWave(state, nextSquad, opts) {
+    const options = opts || {};
+    const fromTimeout = Boolean(options.fromTimeout);
     const tierConfig = state.tierConfig;
     const rng = state._rng;
     const nextWaveIndex = state.waveIndex + 1;
 
     if (nextWaveIndex >= state.totalSteps) {
-      state.waveIndex = nextWaveIndex;
-      state.activeRow = [];
-      state.previewRow = null;
-      state.status = state.targets.includes(nextSquad) ? "won" : "lost";
-      return { rerolled: false };
+      const hitTarget = state.targets.includes(nextSquad);
+      if (hitTarget) {
+        state.bossesDefeated = (Number(state.bossesDefeated) || 0) + 1;
+        const targetBosses = Number(state.targetBosses) || BOSSES_TO_WIN;
+        if (state.bossesDefeated >= targetBosses) {
+          state.waveIndex = nextWaveIndex;
+          state.activeRow = [];
+          state.previewRow = null;
+          state.status = "won";
+          return { rerolled: false, bossOutcome: "run_won" };
+        }
+        const nextRound = buildPlannedRound(tierConfig, rng);
+        state.waveIndex = 0;
+        state.totalSteps = nextRound.totalSteps;
+        state.startSquad = nextRound.startSquad;
+        state.squadCount = nextRound.startSquad;
+        state.targets = nextRound.targets;
+        state.activeRow = nextRound.activeRow;
+        state.previewRow = nextRound.previewRow;
+        state.status = "playing";
+        return { rerolled: false, bossOutcome: "boss_defeated" };
+      }
+
+      if (!fromTimeout) {
+        state.lives = Math.max(0, state.lives - 1);
+      }
+      if (state.lives === 0) {
+        state.waveIndex = nextWaveIndex;
+        state.activeRow = [];
+        state.previewRow = null;
+        state.status = "lost";
+        return { rerolled: false, bossOutcome: "run_lost" };
+      }
+      const retryRound = buildPlannedRound(tierConfig, rng);
+      state.waveIndex = 0;
+      state.totalSteps = retryRound.totalSteps;
+      state.startSquad = retryRound.startSquad;
+      state.squadCount = retryRound.startSquad;
+      state.targets = retryRound.targets;
+      state.activeRow = retryRound.activeRow;
+      state.previewRow = retryRound.previewRow;
+      state.status = "playing";
+      return { rerolled: false, bossOutcome: "boss_missed_retry" };
     }
 
     const remainingSteps = state.totalSteps - nextWaveIndex;
@@ -681,7 +754,7 @@
     state.squadCount = nextSquad;
     adjustWaveDuration(state, isOptimal);
 
-    const advanceResult = advanceToNextWave(state, nextSquad);
+    const advanceResult = advanceToNextWave(state, nextSquad, { fromTimeout: false });
     const equationText =
       previousSquad + " " + gate.symbol + " " + gate.operand + " = " + nextSquad;
 
@@ -695,6 +768,9 @@
       nextSquad: nextSquad,
       isOptimal: isOptimal,
       rerolled: advanceResult.rerolled,
+      bossOutcome: advanceResult.bossOutcome || null,
+      bossesDefeated: state.bossesDefeated,
+      targetBosses: state.targetBosses,
       livesRemaining: state.lives,
       waveDurationMs: state.waveDurationMs,
       status: state.status,
@@ -723,13 +799,16 @@
     adjustWaveDuration(state, false);
 
     let rerolled = false;
+    let bossOutcome = null;
     if (state.lives === 0) {
       state.status = "lost";
       state.activeRow = [];
       state.previewRow = null;
+      bossOutcome = "run_lost";
     } else {
-      const advanceResult = advanceToNextWave(state, nextSquad);
+      const advanceResult = advanceToNextWave(state, nextSquad, { fromTimeout: true });
       rerolled = advanceResult.rerolled;
+      bossOutcome = advanceResult.bossOutcome || null;
     }
 
     const equationText =
@@ -746,6 +825,9 @@
       nextSquad: nextSquad,
       isOptimal: false,
       rerolled: rerolled,
+      bossOutcome: bossOutcome,
+      bossesDefeated: state.bossesDefeated,
+      targetBosses: state.targetBosses,
       livesRemaining: state.lives,
       waveDurationMs: state.waveDurationMs,
       status: state.status,
@@ -758,6 +840,7 @@
 
   return {
     INITIAL_LIVES: INITIAL_LIVES,
+    BOSSES_TO_WIN: BOSSES_TO_WIN,
     BASELINE_WAVE_MS: BASELINE_WAVE_MS,
     TIER1_BASELINE_WAVE_MS: TIER1_BASELINE_WAVE_MS,
     SLOW_MO_STEP_MS: SLOW_MO_STEP_MS,
