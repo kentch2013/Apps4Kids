@@ -1536,12 +1536,14 @@ assert.ok(engineMod.TIER_CONFIG && engineMod.TIER_CONFIG[1] && engineMod.TIER_CO
   const swJs191 = fs.readFileSync(path.join(WEB_POC_DIR, "sw.js"), "utf8");
   const indexHtml191 = fs.readFileSync(path.join(WEB_POC_DIR, "index.html"), "utf8");
 
-  // 24a. SW v60 lockstep & plugin partial-voice flags
+  // 24a. SW >= v60 lockstep & plugin partial-voice flags
+  const swVerMatch191 = versionJs191.match(/apps4kids-webpoc-v(\d+)/);
+  const swVerNum191 = swVerMatch191 ? Number(swVerMatch191[1]) : 0;
   assert.ok(
-    versionJs191.includes("apps4kids-webpoc-v60") &&
-      swJs191.includes("apps4kids-webpoc-v60") &&
-      (indexHtml191.match(/SW v60/g) || []).length >= 2,
-    "Issue #191: SW cache version must be bumped in lockstep to SW v60 across version.js, sw.js, and index.html"
+    swVerNum191 >= 60 &&
+      swJs191.includes(`apps4kids-webpoc-v${swVerNum191}`) &&
+      (indexHtml191.match(new RegExp(`SW v${swVerNum191}`, "g")) || []).length >= 2,
+    "Issue #191: SW cache version must remain in lockstep (>= SW v60) across version.js, sw.js, and index.html"
   );
   assert.strictEqual(WhackApp191.plugin.supportsPartialResults, true, "Issue #191: supportsPartialResults must be true");
   assert.strictEqual(WhackApp191.plugin.focusedGrammarOnSkipCalib, true, "Issue #191: focusedGrammarOnSkipCalib must be true");

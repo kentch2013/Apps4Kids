@@ -1026,4 +1026,54 @@ assert.strictEqual(/\bwindow\./.test(engineSrc), false, "engine.js must not refe
   assert.ok(Array.from(tier1RuleIds).some((id) => id.startsWith("num_fact_")), "Expected real-world number fact clues on Tier 1");
 }
 
+// 15. Issue #181: Permanent spoken-clue placeholder regression guard (all 185 trail_*.wav clips) & SW v61 lockstep
+{
+  const { TRAIL_PROMPT_DEFS } = require(path.join(ROOT, "scripts", "generate-stepping-stones-audio.js"));
+  const assetsManifest = JSON.parse(fs.readFileSync(path.join(ROOT, "assets", "manifest.json"), "utf8"));
+  const attribution = JSON.parse(fs.readFileSync(path.join(ROOT, "assets", "ATTRIBUTION.json"), "utf8"));
+  const attrByPath = new Map((attribution.assets || []).map((entry) => [entry.path, entry]));
+
+  const trailKeys = Object.keys(TRAIL_PROMPT_DEFS).filter((k) => k.startsWith("trail_"));
+  assert.ok(trailKeys.length >= 185, `Issue #181: expected >= 185 trail_* prompt keys, got ${trailKeys.length}`);
+
+  for (const key of trailKeys) {
+    const relPath = `assets/audio/prompts/${key}.wav`;
+    const absPath = path.join(ROOT, "assets", "audio", "prompts", `${key}.wav`);
+    assert.ok(fs.existsSync(absPath), `Issue #181: missing trail prompt audio file on disk: ${relPath}`);
+
+    const sizeBytes = fs.statSync(absPath).size;
+    assert.ok(
+      sizeBytes > 10000,
+      `Issue #181: ${relPath} is ${sizeBytes} bytes (<= 10,000 bytes; likely 8,044-byte procedural tone placeholder)`
+    );
+
+    const manifestEntry = assetsManifest.prompts && assetsManifest.prompts[key];
+    assert.ok(manifestEntry, `Issue #181: missing assets/manifest.json prompts entry for ${key}`);
+    assert.ok(
+      typeof manifestEntry.duration_ms === "number" && manifestEntry.duration_ms > 300,
+      `Issue #181: ${key} has duration_ms=${manifestEntry.duration_ms} (expected > 300 ms in assets/manifest.json)`
+    );
+
+    const attrEntry = attrByPath.get(relPath);
+    assert.ok(attrEntry, `Issue #181: missing assets/ATTRIBUTION.json entry for ${relPath}`);
+    assert.notStrictEqual(
+      attrEntry.creation_method,
+      "procedural_tone_fallback",
+      `Issue #181: ${relPath} must not use creation_method === "procedural_tone_fallback" in assets/ATTRIBUTION.json`
+    );
+  }
+
+  const versionJs181 = fs.readFileSync(path.join(ROOT, "web-poc", "core", "version.js"), "utf8");
+  const swJs181 = fs.readFileSync(path.join(ROOT, "web-poc", "sw.js"), "utf8");
+  const indexHtml181 = fs.readFileSync(path.join(ROOT, "web-poc", "index.html"), "utf8");
+  const swVerMatch181 = versionJs181.match(/apps4kids-webpoc-v(\d+)/);
+  const swVerNum181 = swVerMatch181 ? Number(swVerMatch181[1]) : 0;
+  assert.ok(
+    swVerNum181 >= 61 &&
+      swJs181.includes(`apps4kids-webpoc-v${swVerNum181}`) &&
+      (indexHtml181.match(new RegExp(`SW v${swVerNum181}`, "g")) || []).length >= 2,
+    "Issue #181: SW cache version must be bumped in lockstep (>= SW v61) across version.js, sw.js, and index.html"
+  );
+}
+
 console.log("STEPPING STONES RULE-DRIVEN RIVER CROSSING TESTS PASSED | domains=3 tiers=1..4");
