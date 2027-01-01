@@ -329,1111 +329,1111 @@
       "path": "assets/audio/prompts/trail_hop_to.wav",
       "text": "Hop to",
       "format": "wav",
-      "duration_ms": 1132
+      "duration_ms": 729
     },
     "trail_num_bigger": {
       "path": "assets/audio/prompts/trail_num_bigger.wav",
       "text": "Bigger number!",
       "format": "wav",
-      "duration_ms": 1773
+      "duration_ms": 803
     },
     "trail_num_smaller": {
       "path": "assets/audio/prompts/trail_num_smaller.wav",
       "text": "Smaller number!",
       "format": "wav",
-      "duration_ms": 2673
+      "duration_ms": 1036
     },
     "trail_num_after": {
       "path": "assets/audio/prompts/trail_num_after.wav",
       "text": "After",
       "format": "wav",
-      "duration_ms": 2485
+      "duration_ms": 569
     },
     "trail_shape_round": {
       "path": "assets/audio/prompts/trail_shape_round.wav",
       "text": "Round shape!",
       "format": "wav",
-      "duration_ms": 2211
+      "duration_ms": 896
     },
     "trail_shape_3_sides": {
       "path": "assets/audio/prompts/trail_shape_3_sides.wav",
       "text": "Three sides!",
       "format": "wav",
-      "duration_ms": 3147
+      "duration_ms": 934
     },
     "trail_shape_4_equal_sides": {
       "path": "assets/audio/prompts/trail_shape_4_equal_sides.wav",
       "text": "Four equal sides!",
       "format": "wav",
-      "duration_ms": 3509
+      "duration_ms": 1289
     },
     "trail_shape_rectangle": {
       "path": "assets/audio/prompts/trail_shape_rectangle.wav",
       "text": "Two long, two short!",
       "format": "wav",
-      "duration_ms": 6283
+      "duration_ms": 1860
     },
     "trail_shape_star": {
       "path": "assets/audio/prompts/trail_shape_star.wav",
       "text": "Shines in the sky!",
       "format": "wav",
-      "duration_ms": 3825
+      "duration_ms": 1171
     },
     "trail_shape_heart": {
       "path": "assets/audio/prompts/trail_shape_heart.wav",
       "text": "Means love!",
       "format": "wav",
-      "duration_ms": 2333
+      "duration_ms": 822
     },
     "trail_shape_oval": {
       "path": "assets/audio/prompts/trail_shape_oval.wav",
       "text": "Eggs are...",
       "format": "wav",
-      "duration_ms": 3769
+      "duration_ms": 658
     },
     "trail_shape_diamond": {
       "path": "assets/audio/prompts/trail_shape_diamond.wav",
       "text": "Kites are...",
       "format": "wav",
-      "duration_ms": 3627
+      "duration_ms": 766
     },
     "trail_shape_5_sides": {
       "path": "assets/audio/prompts/trail_shape_5_sides.wav",
       "text": "Five sides!",
       "format": "wav",
-      "duration_ms": 3128
+      "duration_ms": 1033
     },
     "trail_shape_6_sides": {
       "path": "assets/audio/prompts/trail_shape_6_sides.wav",
       "text": "Six sides!",
       "format": "wav",
-      "duration_ms": 2841
+      "duration_ms": 995
     },
     "trail_shape_8_sides": {
       "path": "assets/audio/prompts/trail_shape_8_sides.wav",
       "text": "Eight sides!",
       "format": "wav",
-      "duration_ms": 2744
+      "duration_ms": 904
     },
     "trail_shape_crescent": {
       "path": "assets/audio/prompts/trail_shape_crescent.wav",
       "text": "Moon sliver!",
       "format": "wav",
-      "duration_ms": 3176
+      "duration_ms": 862
     },
     "trail_shape_sphere": {
       "path": "assets/audio/prompts/trail_shape_sphere.wav",
       "text": "Balls are...",
       "format": "wav",
-      "duration_ms": 2921
+      "duration_ms": 711
     },
     "trail_shape_cube": {
       "path": "assets/audio/prompts/trail_shape_cube.wav",
       "text": "Boxes are...",
       "format": "wav",
-      "duration_ms": 3443
+      "duration_ms": 852
     },
     "trail_shape_cone": {
       "path": "assets/audio/prompts/trail_shape_cone.wav",
       "text": "Pointy hats are...",
       "format": "wav",
-      "duration_ms": 3824
+      "duration_ms": 1229
     },
     "trail_shape_cylinder": {
       "path": "assets/audio/prompts/trail_shape_cylinder.wav",
       "text": "Soup cans are...",
       "format": "wav",
-      "duration_ms": 3330
+      "duration_ms": 1168
     },
     "trail_color_red": {
       "path": "assets/audio/prompts/trail_color_red.wav",
       "text": "Fire trucks are...",
       "format": "wav",
-      "duration_ms": 3941
+      "duration_ms": 1268
     },
     "trail_color_blue": {
       "path": "assets/audio/prompts/trail_color_blue.wav",
       "text": "The sky is...",
       "format": "wav",
-      "duration_ms": 2304
+      "duration_ms": 978
     },
     "trail_color_yellow": {
       "path": "assets/audio/prompts/trail_color_yellow.wav",
       "text": "The sun is...",
       "format": "wav",
-      "duration_ms": 2446
+      "duration_ms": 907
     },
     "trail_color_green": {
       "path": "assets/audio/prompts/trail_color_green.wav",
       "text": "Grass is...",
       "format": "wav",
-      "duration_ms": 3410
+      "duration_ms": 885
     },
     "trail_color_orange": {
       "path": "assets/audio/prompts/trail_color_orange.wav",
       "text": "Pumpkins are...",
       "format": "wav",
-      "duration_ms": 2569
+      "duration_ms": 935
     },
     "trail_color_purple": {
       "path": "assets/audio/prompts/trail_color_purple.wav",
       "text": "Grapes are...",
       "format": "wav",
-      "duration_ms": 2863
+      "duration_ms": 811
     },
     "trail_color_pink": {
       "path": "assets/audio/prompts/trail_color_pink.wav",
       "text": "Flamingos are...",
       "format": "wav",
-      "duration_ms": 3136
+      "duration_ms": 1098
     },
     "trail_color_brown": {
       "path": "assets/audio/prompts/trail_color_brown.wav",
       "text": "Teddy bears are...",
       "format": "wav",
-      "duration_ms": 2599
+      "duration_ms": 1042
     },
     "trail_color_white": {
       "path": "assets/audio/prompts/trail_color_white.wav",
       "text": "Snow is...",
       "format": "wav",
-      "duration_ms": 2160
+      "duration_ms": 933
     },
     "trail_color_black": {
       "path": "assets/audio/prompts/trail_color_black.wav",
       "text": "Night skies are...",
       "format": "wav",
-      "duration_ms": 3093
+      "duration_ms": 1138
     },
     "trail_color_gray": {
       "path": "assets/audio/prompts/trail_color_gray.wav",
       "text": "Rain clouds are...",
       "format": "wav",
-      "duration_ms": 3675
+      "duration_ms": 1139
     },
     "trail_and": {
       "path": "assets/audio/prompts/trail_and.wav",
       "text": "and",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 499
     },
     "trail_num_biggest": {
       "path": "assets/audio/prompts/trail_num_biggest.wav",
       "text": "Biggest number!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 908
     },
     "trail_num_smallest": {
       "path": "assets/audio/prompts/trail_num_smallest.wav",
       "text": "Smallest number!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1141
     },
     "trail_num_before": {
       "path": "assets/audio/prompts/trail_num_before.wav",
       "text": "Before",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 725
     },
     "trail_num_between": {
       "path": "assets/audio/prompts/trail_num_between.wav",
       "text": "Between",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 744
     },
     "trail_shape_circle_wheel": {
       "path": "assets/audio/prompts/trail_shape_circle_wheel.wav",
       "text": "Wheels are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 726
     },
     "trail_shape_circle_clock": {
       "path": "assets/audio/prompts/trail_shape_circle_clock.wav",
       "text": "Wall clocks are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1178
     },
     "trail_shape_triangle_pizza": {
       "path": "assets/audio/prompts/trail_shape_triangle_pizza.wav",
       "text": "Pizza slices are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1423
     },
     "trail_shape_triangle_roof": {
       "path": "assets/audio/prompts/trail_shape_triangle_roof.wav",
       "text": "House roofs are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1062
     },
     "trail_shape_square_window": {
       "path": "assets/audio/prompts/trail_shape_square_window.wav",
       "text": "Windowpanes are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1121
     },
     "trail_shape_square_checker": {
       "path": "assets/audio/prompts/trail_shape_square_checker.wav",
       "text": "Checker tiles are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1278
     },
     "trail_shape_rectangle_door": {
       "path": "assets/audio/prompts/trail_shape_rectangle_door.wav",
       "text": "Doors are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 721
     },
     "trail_shape_rectangle_book": {
       "path": "assets/audio/prompts/trail_shape_rectangle_book.wav",
       "text": "Storybooks are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1231
     },
     "trail_shape_star_points": {
       "path": "assets/audio/prompts/trail_shape_star_points.wav",
       "text": "Five pointy tips!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1439
     },
     "trail_shape_heart_valentine": {
       "path": "assets/audio/prompts/trail_shape_heart_valentine.wav",
       "text": "Valentine shape!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1293
     },
     "trail_shape_oval_stretched": {
       "path": "assets/audio/prompts/trail_shape_oval_stretched.wav",
       "text": "Stretched round!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1076
     },
     "trail_shape_diamond_jewel": {
       "path": "assets/audio/prompts/trail_shape_diamond_jewel.wav",
       "text": "Sparkling jewel!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1305
     },
     "trail_shape_pentagon_house": {
       "path": "assets/audio/prompts/trail_shape_pentagon_house.wav",
       "text": "Five-sided house!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1342
     },
     "trail_shape_hexagon_honeycomb": {
       "path": "assets/audio/prompts/trail_shape_hexagon_honeycomb.wav",
       "text": "Honeycombs are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1015
     },
     "trail_shape_octagon_stop": {
       "path": "assets/audio/prompts/trail_shape_octagon_stop.wav",
       "text": "Stop signs are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1271
     },
     "trail_shape_crescent_banana": {
       "path": "assets/audio/prompts/trail_shape_crescent_banana.wav",
       "text": "Curved banana!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 980
     },
     "trail_color_red_strawberry": {
       "path": "assets/audio/prompts/trail_color_red_strawberry.wav",
       "text": "Strawberries are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1229
     },
     "trail_color_red_ladybug": {
       "path": "assets/audio/prompts/trail_color_red_ladybug.wav",
       "text": "Ladybugs are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1099
     },
     "trail_color_red_stopsign": {
       "path": "assets/audio/prompts/trail_color_red_stopsign.wav",
       "text": "Stop signs are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1271
     },
     "trail_color_blue_ocean": {
       "path": "assets/audio/prompts/trail_color_blue_ocean.wav",
       "text": "The ocean is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1059
     },
     "trail_color_blue_blueberry": {
       "path": "assets/audio/prompts/trail_color_blue_blueberry.wav",
       "text": "Raindrops are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1084
     },
     "trail_color_blue_whale": {
       "path": "assets/audio/prompts/trail_color_blue_whale.wav",
       "text": "Whales are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 760
     },
     "trail_color_yellow_banana": {
       "path": "assets/audio/prompts/trail_color_yellow_banana.wav",
       "text": "Bananas are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 855
     },
     "trail_color_yellow_duck": {
       "path": "assets/audio/prompts/trail_color_yellow_duck.wav",
       "text": "Rubber ducks are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1073
     },
     "trail_color_yellow_bus": {
       "path": "assets/audio/prompts/trail_color_yellow_bus.wav",
       "text": "School buses are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1287
     },
     "trail_color_green_frog": {
       "path": "assets/audio/prompts/trail_color_green_frog.wav",
       "text": "Frogs are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 847
     },
     "trail_color_green_tree": {
       "path": "assets/audio/prompts/trail_color_green_tree.wav",
       "text": "Tree leaves are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 968
     },
     "trail_color_green_broccoli": {
       "path": "assets/audio/prompts/trail_color_green_broccoli.wav",
       "text": "Broccoli is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 961
     },
     "trail_color_orange_carrot": {
       "path": "assets/audio/prompts/trail_color_orange_carrot.wav",
       "text": "Carrots are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 848
     },
     "trail_color_orange_cone": {
       "path": "assets/audio/prompts/trail_color_orange_cone.wav",
       "text": "Traffic cones are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1314
     },
     "trail_color_orange_basketball": {
       "path": "assets/audio/prompts/trail_color_orange_basketball.wav",
       "text": "Basketballs are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1212
     },
     "trail_color_purple_eggplant": {
       "path": "assets/audio/prompts/trail_color_purple_eggplant.wav",
       "text": "Eggplants are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1036
     },
     "trail_color_purple_plum": {
       "path": "assets/audio/prompts/trail_color_purple_plum.wav",
       "text": "Plums are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 795
     },
     "trail_color_pink_cottoncandy": {
       "path": "assets/audio/prompts/trail_color_pink_cottoncandy.wav",
       "text": "Cotton candy is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1349
     },
     "trail_color_pink_bubblegum": {
       "path": "assets/audio/prompts/trail_color_pink_bubblegum.wav",
       "text": "Bubblegum is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1064
     },
     "trail_color_brown_chocolate": {
       "path": "assets/audio/prompts/trail_color_brown_chocolate.wav",
       "text": "Chocolate is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1068
     },
     "trail_color_brown_trunk": {
       "path": "assets/audio/prompts/trail_color_brown_trunk.wav",
       "text": "Tree trunks are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1131
     },
     "trail_color_white_cloud": {
       "path": "assets/audio/prompts/trail_color_white_cloud.wav",
       "text": "Fluffy clouds are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1318
     },
     "trail_color_white_milk": {
       "path": "assets/audio/prompts/trail_color_white_milk.wav",
       "text": "Milk is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 812
     },
     "trail_color_black_tire": {
       "path": "assets/audio/prompts/trail_color_black_tire.wav",
       "text": "Car tires are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1180
     },
     "trail_color_black_crow": {
       "path": "assets/audio/prompts/trail_color_black_crow.wav",
       "text": "Crows are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 780
     },
     "trail_color_gray_elephant": {
       "path": "assets/audio/prompts/trail_color_gray_elephant.wav",
       "text": "Elephants are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 933
     },
     "trail_color_gray_pebble": {
       "path": "assets/audio/prompts/trail_color_gray_pebble.wav",
       "text": "Pebbles are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 825
     },
     "trail_num_plus_one": {
       "path": "assets/audio/prompts/trail_num_plus_one.wav",
       "text": "One more than",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 987
     },
     "trail_num_minus_one": {
       "path": "assets/audio/prompts/trail_num_minus_one.wav",
       "text": "One less than",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1054
     },
     "trail_num_fact_1_nose": {
       "path": "assets/audio/prompts/trail_num_fact_1_nose.wav",
       "text": "How many noses?",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1145
     },
     "trail_num_fact_2_eyes": {
       "path": "assets/audio/prompts/trail_num_fact_2_eyes.wav",
       "text": "How many eyes?",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 999
     },
     "trail_num_fact_2_bike": {
       "path": "assets/audio/prompts/trail_num_fact_2_bike.wav",
       "text": "Wheels on a bike!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1003
     },
     "trail_num_fact_3_trike": {
       "path": "assets/audio/prompts/trail_num_fact_3_trike.wav",
       "text": "Wheels on a trike!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1096
     },
     "trail_num_fact_3_triangle": {
       "path": "assets/audio/prompts/trail_num_fact_3_triangle.wav",
       "text": "Sides on a triangle!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1574
     },
     "trail_num_fact_4_dog": {
       "path": "assets/audio/prompts/trail_num_fact_4_dog.wav",
       "text": "Legs on a dog!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1015
     },
     "trail_num_fact_4_car": {
       "path": "assets/audio/prompts/trail_num_fact_4_car.wav",
       "text": "Wheels on a car!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1015
     },
     "trail_num_fact_5_hand": {
       "path": "assets/audio/prompts/trail_num_fact_5_hand.wav",
       "text": "Fingers on one hand!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1466
     },
     "trail_num_fact_5_star": {
       "path": "assets/audio/prompts/trail_num_fact_5_star.wav",
       "text": "Points on a star!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1102
     },
     "trail_num_fact_6_bug": {
       "path": "assets/audio/prompts/trail_num_fact_6_bug.wav",
       "text": "Legs on a bug!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 982
     },
     "trail_num_fact_8_spider": {
       "path": "assets/audio/prompts/trail_num_fact_8_spider.wav",
       "text": "Legs on a spider!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1179
     },
     "trail_num_fact_10_hands": {
       "path": "assets/audio/prompts/trail_num_fact_10_hands.wav",
       "text": "Fingers on two hands!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1709
     },
     "trail_shape_circle_coin": {
       "path": "assets/audio/prompts/trail_shape_circle_coin.wav",
       "text": "Coins are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 766
     },
     "trail_shape_triangle_sail": {
       "path": "assets/audio/prompts/trail_shape_triangle_sail.wav",
       "text": "Sailboat sails are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1441
     },
     "trail_shape_square_cracker": {
       "path": "assets/audio/prompts/trail_shape_square_cracker.wav",
       "text": "Crackers are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 917
     },
     "trail_shape_rectangle_ruler": {
       "path": "assets/audio/prompts/trail_shape_rectangle_ruler.wav",
       "text": "Rulers are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 876
     },
     "trail_shape_star_twinkle": {
       "path": "assets/audio/prompts/trail_shape_star_twinkle.wav",
       "text": "Twinkles at night!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1168
     },
     "trail_shape_heart_hugs": {
       "path": "assets/audio/prompts/trail_shape_heart_hugs.wav",
       "text": "Hugs and kisses!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1183
     },
     "trail_shape_oval_football": {
       "path": "assets/audio/prompts/trail_shape_oval_football.wav",
       "text": "Footballs are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1016
     },
     "trail_shape_diamond_baseball": {
       "path": "assets/audio/prompts/trail_shape_diamond_baseball.wav",
       "text": "Baseball field!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1064
     },
     "trail_shape_pentagon_plate": {
       "path": "assets/audio/prompts/trail_shape_pentagon_plate.wav",
       "text": "Home plate shape!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1210
     },
     "trail_shape_hexagon_bolt": {
       "path": "assets/audio/prompts/trail_shape_hexagon_bolt.wav",
       "text": "Six-sided nut!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1227
     },
     "trail_shape_octagon_sign": {
       "path": "assets/audio/prompts/trail_shape_octagon_sign.wav",
       "text": "Eight-sided sign!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1176
     },
     "trail_shape_crescent_night": {
       "path": "assets/audio/prompts/trail_shape_crescent_night.wav",
       "text": "Night moon!",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 813
     },
     "trail_shape_sphere_globe": {
       "path": "assets/audio/prompts/trail_shape_sphere_globe.wav",
       "text": "Globes are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 793
     },
     "trail_shape_sphere_marble": {
       "path": "assets/audio/prompts/trail_shape_sphere_marble.wav",
       "text": "Marbles are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 933
     },
     "trail_shape_cube_dice": {
       "path": "assets/audio/prompts/trail_shape_cube_dice.wav",
       "text": "Dice are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 713
     },
     "trail_shape_cube_block": {
       "path": "assets/audio/prompts/trail_shape_cube_block.wav",
       "text": "Toy blocks are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1149
     },
     "trail_shape_cone_hat": {
       "path": "assets/audio/prompts/trail_shape_cone_hat.wav",
       "text": "Birthday hats are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1233
     },
     "trail_shape_cone_funnel": {
       "path": "assets/audio/prompts/trail_shape_cone_funnel.wav",
       "text": "Funnels are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 826
     },
     "trail_shape_cylinder_drum": {
       "path": "assets/audio/prompts/trail_shape_cylinder_drum.wav",
       "text": "Drums are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 801
     },
     "trail_shape_cylinder_cup": {
       "path": "assets/audio/prompts/trail_shape_cylinder_cup.wav",
       "text": "Cups are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 774
     },
     "trail_color_red_cherry": {
       "path": "assets/audio/prompts/trail_color_red_cherry.wav",
       "text": "Cherries are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 888
     },
     "trail_color_red_tomato": {
       "path": "assets/audio/prompts/trail_color_red_tomato.wav",
       "text": "Tomatoes are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 998
     },
     "trail_color_red_apple": {
       "path": "assets/audio/prompts/trail_color_red_apple.wav",
       "text": "Apples are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 817
     },
     "trail_color_red_crab": {
       "path": "assets/audio/prompts/trail_color_red_crab.wav",
       "text": "Crabs are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 817
     },
     "trail_color_red_ketchup": {
       "path": "assets/audio/prompts/trail_color_red_ketchup.wav",
       "text": "Ketchup is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 948
     },
     "trail_color_red_santa": {
       "path": "assets/audio/prompts/trail_color_red_santa.wav",
       "text": "Santa's suit is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1324
     },
     "trail_color_blue_jeans": {
       "path": "assets/audio/prompts/trail_color_blue_jeans.wav",
       "text": "Denim jeans are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1116
     },
     "trail_color_blue_pool": {
       "path": "assets/audio/prompts/trail_color_blue_pool.wav",
       "text": "Pool water is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1175
     },
     "trail_color_blue_jay": {
       "path": "assets/audio/prompts/trail_color_blue_jay.wav",
       "text": "Peacocks are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1016
     },
     "trail_color_blue_lake": {
       "path": "assets/audio/prompts/trail_color_blue_lake.wav",
       "text": "Lakes are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 771
     },
     "trail_color_blue_dolphin": {
       "path": "assets/audio/prompts/trail_color_blue_dolphin.wav",
       "text": "Dolphins are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 927
     },
     "trail_color_blue_wave": {
       "path": "assets/audio/prompts/trail_color_blue_wave.wav",
       "text": "Ocean waves are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1129
     },
     "trail_color_yellow_lemon": {
       "path": "assets/audio/prompts/trail_color_yellow_lemon.wav",
       "text": "Lemons are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 828
     },
     "trail_color_yellow_corn": {
       "path": "assets/audio/prompts/trail_color_yellow_corn.wav",
       "text": "Corn is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 809
     },
     "trail_color_yellow_sunflower": {
       "path": "assets/audio/prompts/trail_color_yellow_sunflower.wav",
       "text": "Sunflowers are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1282
     },
     "trail_color_yellow_bee": {
       "path": "assets/audio/prompts/trail_color_yellow_bee.wav",
       "text": "Bumblebees are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1079
     },
     "trail_color_yellow_butter": {
       "path": "assets/audio/prompts/trail_color_yellow_butter.wav",
       "text": "Butter is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 832
     },
     "trail_color_yellow_chick": {
       "path": "assets/audio/prompts/trail_color_yellow_chick.wav",
       "text": "Baby chicks are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1074
     },
     "trail_color_green_peas": {
       "path": "assets/audio/prompts/trail_color_green_peas.wav",
       "text": "Peas are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 728
     },
     "trail_color_green_turtle": {
       "path": "assets/audio/prompts/trail_color_green_turtle.wav",
       "text": "Turtles are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 860
     },
     "trail_color_green_lime": {
       "path": "assets/audio/prompts/trail_color_green_lime.wav",
       "text": "Limes are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 799
     },
     "trail_color_green_pickle": {
       "path": "assets/audio/prompts/trail_color_green_pickle.wav",
       "text": "Pickles are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 833
     },
     "trail_color_green_cactus": {
       "path": "assets/audio/prompts/trail_color_green_cactus.wav",
       "text": "Cacti are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 951
     },
     "trail_color_green_clover": {
       "path": "assets/audio/prompts/trail_color_green_clover.wav",
       "text": "Clovers are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 900
     },
     "trail_color_orange_tiger": {
       "path": "assets/audio/prompts/trail_color_orange_tiger.wav",
       "text": "Tigers are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 889
     },
     "trail_color_orange_goldfish": {
       "path": "assets/audio/prompts/trail_color_orange_goldfish.wav",
       "text": "Goldfish are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1017
     },
     "trail_color_orange_tangerine": {
       "path": "assets/audio/prompts/trail_color_orange_tangerine.wav",
       "text": "Tangerines are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1090
     },
     "trail_color_orange_fox": {
       "path": "assets/audio/prompts/trail_color_orange_fox.wav",
       "text": "Foxes are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 949
     },
     "trail_color_orange_peach": {
       "path": "assets/audio/prompts/trail_color_orange_peach.wav",
       "text": "Peaches are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 879
     },
     "trail_color_orange_clementine": {
       "path": "assets/audio/prompts/trail_color_orange_clementine.wav",
       "text": "Clementines are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1310
     },
     "trail_color_purple_lavender": {
       "path": "assets/audio/prompts/trail_color_purple_lavender.wav",
       "text": "Lavender is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1071
     },
     "trail_color_purple_lilac": {
       "path": "assets/audio/prompts/trail_color_purple_lilac.wav",
       "text": "Lilacs are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 917
     },
     "trail_color_purple_violet": {
       "path": "assets/audio/prompts/trail_color_purple_violet.wav",
       "text": "Violets are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1003
     },
     "trail_color_purple_jelly": {
       "path": "assets/audio/prompts/trail_color_purple_jelly.wav",
       "text": "Grape jelly is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1183
     },
     "trail_color_purple_amethyst": {
       "path": "assets/audio/prompts/trail_color_purple_amethyst.wav",
       "text": "Amethysts are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1057
     },
     "trail_color_purple_beet": {
       "path": "assets/audio/prompts/trail_color_purple_beet.wav",
       "text": "Beets are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 680
     },
     "trail_color_purple_iris": {
       "path": "assets/audio/prompts/trail_color_purple_iris.wav",
       "text": "Irises are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 992
     },
     "trail_color_pink_pig": {
       "path": "assets/audio/prompts/trail_color_pink_pig.wav",
       "text": "Pigs are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 734
     },
     "trail_color_pink_tongue": {
       "path": "assets/audio/prompts/trail_color_pink_tongue.wav",
       "text": "Tongues are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 736
     },
     "trail_color_pink_eraser": {
       "path": "assets/audio/prompts/trail_color_pink_eraser.wav",
       "text": "Erasers are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 936
     },
     "trail_color_pink_blossom": {
       "path": "assets/audio/prompts/trail_color_pink_blossom.wav",
       "text": "Cherry blossoms are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1394
     },
     "trail_color_pink_milk": {
       "path": "assets/audio/prompts/trail_color_pink_milk.wav",
       "text": "Berry milk is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1101
     },
     "trail_color_pink_ham": {
       "path": "assets/audio/prompts/trail_color_pink_ham.wav",
       "text": "Ham is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 803
     },
     "trail_color_pink_shrimp": {
       "path": "assets/audio/prompts/trail_color_pink_shrimp.wav",
       "text": "Shrimp are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 813
     },
     "trail_color_brown_mud": {
       "path": "assets/audio/prompts/trail_color_brown_mud.wav",
       "text": "Mud is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 846
     },
     "trail_color_brown_acorn": {
       "path": "assets/audio/prompts/trail_color_brown_acorn.wav",
       "text": "Acorns are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 877
     },
     "trail_color_brown_cocoa": {
       "path": "assets/audio/prompts/trail_color_brown_cocoa.wav",
       "text": "Hot cocoa is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1228
     },
     "trail_color_brown_pretzel": {
       "path": "assets/audio/prompts/trail_color_brown_pretzel.wav",
       "text": "Pretzels are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 938
     },
     "trail_color_brown_pinecone": {
       "path": "assets/audio/prompts/trail_color_brown_pinecone.wav",
       "text": "Pinecones are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1142
     },
     "trail_color_brown_peanut": {
       "path": "assets/audio/prompts/trail_color_brown_peanut.wav",
       "text": "Peanuts are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 852
     },
     "trail_color_brown_wood": {
       "path": "assets/audio/prompts/trail_color_brown_wood.wav",
       "text": "Wood is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 739
     },
     "trail_color_white_snowman": {
       "path": "assets/audio/prompts/trail_color_white_snowman.wav",
       "text": "Snowmen are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1008
     },
     "trail_color_white_polarbear": {
       "path": "assets/audio/prompts/trail_color_white_polarbear.wav",
       "text": "Polar bears are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1121
     },
     "trail_color_white_teeth": {
       "path": "assets/audio/prompts/trail_color_white_teeth.wav",
       "text": "Teeth are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 727
     },
     "trail_color_white_cotton": {
       "path": "assets/audio/prompts/trail_color_white_cotton.wav",
       "text": "Cotton balls are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1145
     },
     "trail_color_white_marshmallow": {
       "path": "assets/audio/prompts/trail_color_white_marshmallow.wav",
       "text": "Marshmallows are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1226
     },
     "trail_color_white_sheep": {
       "path": "assets/audio/prompts/trail_color_white_sheep.wav",
       "text": "Sheep are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 789
     },
     "trail_color_white_sugar": {
       "path": "assets/audio/prompts/trail_color_white_sugar.wav",
       "text": "Sugar is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 971
     },
     "trail_color_black_bat": {
       "path": "assets/audio/prompts/trail_color_black_bat.wav",
       "text": "Bats are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 731
     },
     "trail_color_black_coal": {
       "path": "assets/audio/prompts/trail_color_black_coal.wav",
       "text": "Coal is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 822
     },
     "trail_color_black_shadow": {
       "path": "assets/audio/prompts/trail_color_black_shadow.wav",
       "text": "Shadows are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1006
     },
     "trail_color_black_spider": {
       "path": "assets/audio/prompts/trail_color_black_spider.wav",
       "text": "Spiders are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1058
     },
     "trail_color_black_panther": {
       "path": "assets/audio/prompts/trail_color_black_panther.wav",
       "text": "Panthers are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 920
     },
     "trail_color_black_skunk": {
       "path": "assets/audio/prompts/trail_color_black_skunk.wav",
       "text": "Skunks are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 921
     },
     "trail_color_black_raven": {
       "path": "assets/audio/prompts/trail_color_black_raven.wav",
       "text": "Ravens are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 887
     },
     "trail_color_gray_koala": {
       "path": "assets/audio/prompts/trail_color_gray_koala.wav",
       "text": "Koalas are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 927
     },
     "trail_color_gray_rhino": {
       "path": "assets/audio/prompts/trail_color_gray_rhino.wav",
       "text": "Rhinos are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 901
     },
     "trail_color_gray_hippo": {
       "path": "assets/audio/prompts/trail_color_gray_hippo.wav",
       "text": "Hippos are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 845
     },
     "trail_color_gray_shark": {
       "path": "assets/audio/prompts/trail_color_gray_shark.wav",
       "text": "Sharks are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 902
     },
     "trail_color_gray_mouse": {
       "path": "assets/audio/prompts/trail_color_gray_mouse.wav",
       "text": "Mice are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 760
     },
     "trail_color_gray_smoke": {
       "path": "assets/audio/prompts/trail_color_gray_smoke.wav",
       "text": "Smoke is...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 976
     },
     "trail_color_gray_sidewalk": {
       "path": "assets/audio/prompts/trail_color_gray_sidewalk.wav",
       "text": "Sidewalks are...",
       "format": "wav",
-      "duration_ms": 250
+      "duration_ms": 1138
     }
   },
   "items": {
